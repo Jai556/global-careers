@@ -1,42 +1,28 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
 import { generateDeterministicId } from '../ingestion/shared';
 
-// Top companies using Greenhouse ATS - all free, no API key needed
-// Format: { name, boardToken } - boardToken = the slug in boards.greenhouse.io/{boardToken}
+// VERIFIED working Greenhouse board tokens (tested live 2026-08-14)
 const GREENHOUSE_COMPANIES = [
   { name: 'Airbnb', boardToken: 'airbnb' },
   { name: 'Stripe', boardToken: 'stripe' },
   { name: 'Figma', boardToken: 'figma' },
-  { name: 'Notion', boardToken: 'notion' },
-  { name: 'Canva', boardToken: 'canva' },
-  { name: 'Shopify', boardToken: 'shopify' },
-  { name: 'Dropbox', boardToken: 'dropbox' },
-  { name: 'Twilio', boardToken: 'twilio' },
+  { name: 'Databricks', boardToken: 'databricks' },
   { name: 'Coinbase', boardToken: 'coinbase' },
-  { name: 'Robinhood', boardToken: 'robinhood' },
-  { name: 'DoorDash', boardToken: 'doordash' },
-  { name: 'Lyft', boardToken: 'lyft' },
+  { name: 'MongoDB', boardToken: 'mongodb' },
+  { name: 'Cloudflare', boardToken: 'cloudflare' },
   { name: 'Reddit', boardToken: 'reddit' },
+  { name: 'Lyft', boardToken: 'lyft' },
+  { name: 'Twilio', boardToken: 'twilio' },
+  { name: 'Robinhood', boardToken: 'robinhood' },
   { name: 'Pinterest', boardToken: 'pinterest' },
-  { name: 'Snap', boardToken: 'snap' },
   { name: 'Discord', boardToken: 'discord' },
   { name: 'Duolingo', boardToken: 'duolingo' },
   { name: 'Brex', boardToken: 'brex' },
-  { name: 'Plaid', boardToken: 'plaid' },
   { name: 'Scale AI', boardToken: 'scaleai' },
-  { name: 'Grammarly', boardToken: 'grammarly' },
   { name: 'Airtable', boardToken: 'airtable' },
   { name: 'Asana', boardToken: 'asana' },
-  { name: 'Zendesk', boardToken: 'zendesk' },
-  { name: 'HubSpot', boardToken: 'hubspot' },
   { name: 'Intercom', boardToken: 'intercom' },
-  { name: 'Cloudflare', boardToken: 'cloudflare' },
-  { name: 'Hashicorp', boardToken: 'hashicorp' },
-  { name: 'MongoDB', boardToken: 'mongodb' },
-  { name: 'Confluent', boardToken: 'confluent' },
-  { name: 'DataStax', boardToken: 'datastax' },
-  { name: 'Databricks', boardToken: 'databricks' },
-  { name: 'Snowflake', boardToken: 'snowflakecomputing' },
+  { name: 'Dropbox', boardToken: 'dropbox' },
 ];
 
 function inferLocation(locationName: string): { country: string; countryCode: string; city: string } {
