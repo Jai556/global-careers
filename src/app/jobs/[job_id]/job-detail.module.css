@@ -1,0 +1,267 @@
+.detailContainer {
+  padding-top: 2rem;
+  padding-bottom: 5rem;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  margin-bottom: 1.5rem;
+  transition: color 0.2s;
+}
+
+.backLink:hover {
+  color: var(--color-primary);
+}
+
+.contentGrid {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 2rem;
+  align-items: start;
+}
+
+.headerCard, .detailsCard, .infoCard, .metaCard {
+  background-color: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.demoNotice {
+  display: inline-block;
+  background-color: #fee2e2;
+  color: #ef4444;
+  padding: 0.25rem 0.75rem;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 1rem;
+}
+
+.jobTitle {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--color-primary);
+  margin-bottom: 1rem;
+  line-height: 1.2;
+}
+
+.companyRow, .locationRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text-secondary);
+  margin-bottom: 0.75rem;
+  font-size: 1.05rem;
+}
+
+.icon {
+  color: var(--color-text-muted);
+}
+
+.companyName {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.companyLogo {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.dot {
+  color: var(--color-border);
+}
+
+.remoteStatus {
+  background-color: var(--color-background-alt);
+  padding: 0.2rem 0.6rem;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.salaryHighlight {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  background-color: var(--color-success-light);
+  border-radius: 8px;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.salaryBig {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-success);
+}
+
+.salaryPeriod {
+  color: var(--color-success);
+  opacity: 0.8;
+}
+
+.salaryConverted {
+  color: var(--color-success);
+  font-size: 0.9rem;
+  font-weight: 500;
+  opacity: 0.9;
+  margin-left: 0.5rem;
+}
+
+.applyWrapper {
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.applyButton {
+  display: block;
+  width: 100%;
+  text-align: center;
+  background-color: var(--color-primary);
+  color: var(--color-white);
+  padding: 1rem;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 1.1rem;
+  transition: background-color 0.2s;
+}
+
+.applyButton:hover {
+  background-color: var(--color-primary-hover);
+}
+
+.sourceText {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.sectionTitle {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.descriptionText {
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+  margin-bottom: 2rem;
+}
+
+.skillsList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.skillTag {
+  background-color: var(--color-background-alt);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  padding: 0.4rem 0.8rem;
+  border-radius: 6px;
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.infoCardTitle {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  margin-bottom: 1.5rem;
+}
+
+.infoItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.infoIcon {
+  color: var(--color-accent);
+  margin-top: 0.15rem;
+}
+
+.infoIconWarning {
+  color: var(--color-warning);
+  margin-top: 0.15rem;
+}
+
+.infoLabel {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  margin-bottom: 0.2rem;
+}
+
+.infoValue {
+  display: block;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.infoValueWarning {
+  display: block;
+  font-weight: 600;
+  color: var(--color-warning);
+}
+
+.metaCard {
+  padding: 1.5rem;
+}
+
+.metaItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.metaItem:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.metaLabel {
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}
+
+.metaValue {
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.metaValueVerified {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--color-success);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 992px) {
+  .contentGrid {
+    grid-template-columns: 1fr;
+  }
+}

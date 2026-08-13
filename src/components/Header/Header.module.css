@@ -56,35 +56,62 @@
   color: var(--color-primary);
 }
 
-.navLinkButton {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background-color: var(--color-primary);
-  color: var(--color-white);
-  padding: 0.6rem 1.2rem;
-  border-radius: 8px;
-  text-decoration: none;
-  font-size: 0.95rem;
-  font-weight: 500;
-  transition: background-color 0.2s ease, transform 0.1s ease;
+.menuContainer {
+  position: relative;
 }
 
-.navLinkButton:hover {
-  background-color: var(--color-primary-hover);
-  transform: translateY(-1px);
+.iconButton {
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0.5rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.iconButton:hover {
+  background-color: var(--color-background-alt);
+  color: var(--color-primary);
+}
+
+.dropdownMenu {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  background-color: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+  min-width: 200px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  z-index: 101;
+}
+
+.dropdownItem {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.dropdownItem:hover {
+  background-color: var(--color-background-alt);
+  color: var(--color-primary);
 }
 
 @media (max-width: 768px) {
   .navLink span {
     display: none;
-  }
-  
-  .navLinkButton span {
-    display: none;
-  }
-  
-  .navLinkButton {
-    padding: 0.6rem;
   }
 }

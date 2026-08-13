@@ -59,6 +59,13 @@
   font-weight: 500;
 }
 
+.companyLogo {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
 .applyButton {
   display: inline-flex;
   align-items: center;
@@ -155,6 +162,19 @@
   border-top: 1px solid var(--color-border-light);
   font-size: 0.8rem;
   color: var(--color-text-muted);
+}
+
+.postedDate {
+  font-size: 0.85rem;
+  color: var(--color-text-light);
+}
+
+.sourceDisclaimer {
+  font-size: 0.75rem;
+  color: var(--color-warning);
+  background-color: rgba(245, 158, 11, 0.1);
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
 }
 
 .metaData {

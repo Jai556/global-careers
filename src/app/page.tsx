@@ -1,69 +1,103 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import Link from 'next/link';
+import { Search } from 'lucide-react';
+import CountryGrid from '../components/CountryGrid/CountryGrid';
+import JobCard from '../components/JobCard/JobCard';
+import { prisma } from '../lib/prisma';
+import styles from './page.module.css';
 
-export default function Home() {
+export default async function Home() {
+  // Get 3 recent jobs for the homepage
+  const recentJobsRaw = await prisma.job.findMany({
+    orderBy: { posted_date: 'desc' },
+    take: 3
+  });
+  
+  const recentJobs = recentJobsRaw.map(j => ({
+    ...j,
+    posted_date: j.posted_date.toISOString(),
+    last_checked: j.last_checked.toISOString(),
+    lastSeenAt: j.lastSeenAt?.toISOString() || null
+  }));
+    
+  // Get 3 high paying jobs
+  const highPayingJobsRaw = await prisma.job.findMany({
+    orderBy: { salary_inr_max: 'desc' },
+    take: 3
+  });
+
+  const highPayingJobs = highPayingJobsRaw.map(j => ({
+    ...j,
+    posted_date: j.posted_date.toISOString(),
+    last_checked: j.last_checked.toISOString(),
+    lastSeenAt: j.lastSeenAt?.toISOString() || null
+  }));
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="container">
+      {/* Hero Section */}
+      <section className={styles.hero}>
+        <div className={styles.heroContent}>
+          <h1 className={styles.heroTitle}>Find Your Next Global Career</h1>
+          <p className={styles.heroSubtitle}>
+            Discover top-tier roles from the world's most innovative companies. 
+            Relocate or work remotely.
           </p>
+          
+          <div className={styles.searchContainer}>
+            <form action="/jobs" className={styles.searchForm}>
+              <Search className={styles.searchIcon} size={20} />
+              <input 
+                type="text" 
+                name="skill" 
+                placeholder="Job title, skill, or company..." 
+                className={styles.searchInput}
+              />
+              <button type="submit" className={styles.searchButton}>
+                Search Jobs
+              </button>
+            </form>
+          </div>
+          
+          <div className={styles.popularTags}>
+            <span>Popular:</span>
+            <Link href="/jobs?skill=React">React</Link>
+            <Link href="/jobs?skill=Python">Python</Link>
+            <Link href="/jobs?remote=remote">Remote</Link>
+            <Link href="/jobs?country=Japan">Japan</Link>
+          </div>
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </section>
+
+      {/* Demo Notice */}
+      <div className={styles.demoNotice}>
+        <strong>Phase 1 Prototype:</strong> All listings currently displayed are mock data for UI demonstration purposes.
+      </div>
+
+      <CountryGrid />
+
+      <section className={styles.jobSection}>
+        <div className={styles.sectionHeader}>
+          <h2 className={styles.sectionTitle}>Recently Added</h2>
+          <Link href="/jobs" className={styles.viewAll}>View all →</Link>
         </div>
-      </main>
+        <div className={styles.jobList}>
+          {recentJobs.map(job => (
+            <JobCard key={`recent-${job.job_id}`} job={job} />
+          ))}
+        </div>
+      </section>
+
+      <section className={styles.jobSection}>
+        <div className={styles.sectionHeader}>
+          <h2 className={styles.sectionTitle}>Premium Roles (₹30 LPA+)</h2>
+          <Link href="/jobs?minSalary=3000000" className={styles.viewAll}>View all →</Link>
+        </div>
+        <div className={styles.jobList}>
+          {highPayingJobs.map(job => (
+            <JobCard key={`high-${job.job_id}`} job={job} />
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

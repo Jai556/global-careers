@@ -1,0 +1,123 @@
+import Link from 'next/link';
+import { Search, MapPin, Briefcase } from 'lucide-react';
+import { prisma } from '../../lib/prisma';
+import styles from './companies.module.css';
+import Filters from '../../components/Filters/Filters';
+
+export default async function CompaniesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+  const params = await searchParams;
+  
+  const skill = typeof params.skill === 'string' ? params.skill.toLowerCase() : '';
+  const countryParam = typeof params.country === 'string' ? params.country : '';
+
+  // Build Prisma where clause
+  const where: any = {};
+  if (skill) {
+    where.OR = [
+      { company_name: { contains: skill, mode: 'insensitive' } },
+      { job_title: { contains: skill, mode: 'insensitive' } }
+    ];
+  }
+  if (countryParam) {
+    where.country = countryParam;
+  }
+
+  // Fetch jobs from Prisma
+  const jobs = await prisma.job.findMany({
+    where,
+    select: {
+      company_name: true,
+      company_website: true,
+      country: true,
+      job_title: true,
+    }
+  });
+
+  // Aggregate jobs into unique companies
+  const companiesMap = new Map();
+  
+  jobs.forEach(job => {
+    if (!companiesMap.has(job.company_name)) {
+      companiesMap.set(job.company_name, {
+        name: job.company_name,
+        domain: job.company_website,
+        jobsCount: 1,
+        locations: new Set([job.country]),
+        roles: new Set([job.job_title]),
+      });
+    } else {
+      const c = companiesMap.get(job.company_name);
+      c.jobsCount += 1;
+      c.locations.add(job.country);
+      c.roles.add(job.job_title);
+    }
+  });
+
+  const companies = Array.from(companiesMap.values());
+
+  return (
+    <div className={`container ${styles.pageLayout}`}>
+      <aside className={styles.sidebar}>
+        <Filters />
+      </aside>
+      
+      <main className={styles.mainContent}>
+        <div className={styles.resultsHeader}>
+          <h1 className={styles.resultsTitle}>
+            {companies.length} {companies.length === 1 ? 'Company' : 'Companies'} Hiring Now
+          </h1>
+        </div>
+        
+        {companies.length === 0 ? (
+          <div className={styles.emptyState}>
+            <h2>No companies match your criteria</h2>
+            <p>Try adjusting your filters.</p>
+          </div>
+        ) : (
+          <div className={styles.companyGrid}>
+            {companies.map(company => (
+              <div key={company.name} className={styles.companyCard}>
+                <div className={styles.cardHeader}>
+                  {company.domain ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img src={`https://logo.clearbit.com/${company.domain}?size=64`} alt={company.name} className={styles.companyLogo} />
+                  ) : (
+                    <div className={styles.logoFallback}>{company.name.charAt(0)}</div>
+                  )}
+                  <h3 className={styles.companyName}>{company.name}</h3>
+                </div>
+                
+                <div className={styles.cardBody}>
+                  <div className={styles.infoRow}>
+                    <MapPin size={16} className={styles.icon} />
+                    <span>{Array.from(company.locations).join(', ')}</span>
+                  </div>
+                  <div className={styles.infoRow}>
+                    <Briefcase size={16} className={styles.icon} />
+                    <span>{company.jobsCount} Open Positions</span>
+                  </div>
+                  <div className={styles.rolesList}>
+                    {Array.from(company.roles).slice(0, 3).map((role: any) => (
+                      <span key={role} className={styles.roleTag}>{role}</span>
+                    ))}
+                    {company.roles.size > 3 && <span className={styles.roleTag}>+{company.roles.size - 3} more</span>}
+                  </div>
+                </div>
+                
+                <div className={styles.cardFooter}>
+                  <Link href={`/jobs?skill=${encodeURIComponent(company.name)}`} className={styles.viewJobsBtn}>
+                    View Jobs
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

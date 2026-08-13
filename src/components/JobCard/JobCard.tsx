@@ -1,36 +1,40 @@
+"use client";
+
 import Link from 'next/link';
 import { MapPin, Briefcase, Clock, Building2, CheckCircle2, ArrowUpRight } from 'lucide-react';
 import { Job } from '../../types/job';
 import styles from './JobCard.module.css';
+import { useUserActivity } from '../../context/UserActivityContext';
 
 interface JobCardProps {
   job: Job;
 }
 
 export default function JobCard({ job }: JobCardProps) {
-  // Format salary
-  const formatSalary = (min?: number, max?: number, currency?: string) => {
-    if (!min) return 'Salary not disclosed';
+  const { addApplied } = useUserActivity();
+  
+  // Utility to format salary
+  const formatSalary = (min?: number | null, max?: number | null, currency?: string | null) => {
+    if (!min && !max) return 'Salary not disclosed';
     const curr = currency === 'USD' ? '$' : currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : currency === 'JPY' ? '¥' : currency === 'AUD' ? 'A$' : '₹';
     
     if (max && max !== min) {
-      return `${curr}${min.toLocaleString()} – ${curr}${max.toLocaleString()}`;
+      return `${curr}${min?.toLocaleString('en-US')} – ${curr}${max.toLocaleString('en-US')}`;
     }
-    return `${curr}${min.toLocaleString()}`;
+    return `${curr}${min?.toLocaleString('en-US')}`;
   };
 
   // Format INR equivalent
-  const formatInr = (min?: number, max?: number) => {
+  const formatInr = (min?: number | null, max?: number | null) => {
     if (!min) return null;
-    const formatLakhs = (val: number) => {
-      if (val >= 10000000) return `₹${(val / 10000000).toFixed(2)} crore`;
-      return `₹${(val / 100000).toFixed(1)} lakh`;
-    };
     
+    // Convert to Lakhs for readability (e.g., 3000000 -> 30L)
+    const inrMin = (min / 100000).toFixed(0) + 'L';
     if (max && max !== min) {
-      return `${formatLakhs(min)} – ${formatLakhs(max)}`;
+      const inrMax = (max / 100000).toFixed(0) + 'L';
+      return `₹${inrMin} - ${inrMax}`;
     }
-    return formatLakhs(min);
+    return `₹${inrMin}`;
   };
 
   const formattedSalary = formatSalary(job.salary_min, job.salary_max, job.salary_currency);
@@ -41,6 +45,18 @@ export default function JobCard({ job }: JobCardProps) {
   const diffDays = Math.floor((now.getTime() - postedDate.getTime()) / (1000 * 3600 * 24));
   const dateString = diffDays === 0 ? 'Today' : diffDays === 1 ? '1 day ago' : `${diffDays} days ago`;
 
+  const handleApplyClick = () => {
+    addApplied({
+      companyName: job.company_name,
+      companyDomain: job.company_website?.replace('https://', '') || '',
+      jobId: job.job_id,
+      jobTitle: job.job_title
+    });
+  };
+
+  const domain = job.company_website?.replace('https://', '')?.replace('http://', '')?.split('/')[0];
+  const logoUrl = job.company_logo_url || (domain ? `https://logo.clearbit.com/${domain}?size=64` : null);
+
   return (
     <div className={styles.card}>
       <div className={styles.header}>
@@ -49,12 +65,22 @@ export default function JobCard({ job }: JobCardProps) {
             <h2 className={styles.title}>{job.job_title}</h2>
           </Link>
           <div className={styles.companyInfo}>
-            <Building2 size={16} />
+            {logoUrl ? (
+              <img src={logoUrl} alt={job.company_name} className={styles.companyLogo} onError={(e) => (e.currentTarget.style.display = 'none')} />
+            ) : (
+              <Building2 size={16} />
+            )}
             <span className={styles.companyName}>{job.company_name}</span>
           </div>
         </div>
         <div className={styles.applyAction}>
-          <a href={job.application_url} target="_blank" rel="noopener noreferrer" className={styles.applyButton}>
+          <a 
+            href={job.application_url} 
+            target="_blank" 
+            rel="noopener noreferrer" 
+            className={styles.applyButton}
+            onClick={handleApplyClick}
+          >
             Apply <ArrowUpRight size={16} />
           </a>
         </div>
@@ -94,11 +120,17 @@ export default function JobCard({ job }: JobCardProps) {
         </div>
         <div className={styles.sourceData}>
           <span className={styles.sourceLabel}>Source: {job.source_name}</span>
-          <span className={styles.verifiedLabel}>
-            <CheckCircle2 size={12} className={styles.verifiedIcon} />
-            Verified {new Date(job.last_checked).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-          </span>
-          <span className={styles.demoLabel}>Demo listing</span>
+          
+          {job.source_name === 'Remotive' ? (
+            <span className={styles.sourceDisclaimer} title="Data may be delayed by up to 24 hours">
+              Data delayed up to 24h
+            </span>
+          ) : (
+            <span className={styles.verifiedLabel}>
+              <CheckCircle2 size={12} className={styles.verifiedIcon} />
+              Verified {new Date(job.last_checked).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+            </span>
+          )}
         </div>
       </div>
     </div>

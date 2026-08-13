@@ -1,0 +1,82 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model JobSource {
+  id           String    @id @default(cuid())
+  name         String    @unique
+  baseUrl      String?
+  enabled      Boolean   @default(true)
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  jobs         Job[]
+}
+
+model SyncRun {
+  id           String    @id @default(cuid())
+  sourceName   String
+  status       String
+  fetchedCount Int       @default(0)
+  createdCount Int       @default(0)
+  updatedCount Int       @default(0)
+  skippedCount Int       @default(0)
+  expiredCount Int       @default(0)
+  errorMessage String?
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+}
+
+model Job {
+  id                  String   @id @default(cuid())
+  job_id              String   @unique
+  
+  // External Source Links
+  sourceId            String?
+  source              JobSource? @relation(fields: [sourceId], references: [id])
+  sourceJobId         String?
+
+  job_title           String
+  company_name        String
+  company_website     String?
+  company_logo_url    String?
+  is_startup          Boolean  @default(false)
+  country             String
+  country_code        String
+  city                String
+  location            String
+  locationTextOriginal String?
+  remote_status       String
+  salary_disclosed    Boolean
+  salary_min          Int?
+  salary_max          Int?
+  salary_currency     String
+  salary_period       String
+  salary_inr_min      Int?
+  salary_inr_max      Int?
+  salaryTextOriginal  String?
+  exchange_rate_date  String
+  experience_required String
+  education_required  String
+  skills              String[]
+  job_type            String
+  job_description     String   @db.Text
+  source_name         String
+  application_url     String
+  posted_date         DateTime
+  last_checked        DateTime
+  lastSeenAt          DateTime?
+  language            String
+  visa_sponsorship    Boolean
+  is_expired          Boolean  @default(false)
+
+  @@index([company_name])
+  @@index([country])
+  @@index([remote_status])
+  @@unique([sourceId, sourceJobId])
+}

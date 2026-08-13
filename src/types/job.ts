@@ -4,32 +4,38 @@ export type SalaryPeriod = "annual" | "monthly" | "hourly" | "not_disclosed";
 
 export interface Job {
   job_id: string;
+  sourceId?: string | null;
+  sourceJobId?: string | null;
+  
   job_title: string;
   company_name: string;
-  company_logo_url?: string;
-  company_website?: string;
+  company_logo_url?: string | null;
+  company_website?: string | null;
+  is_startup?: boolean | null;
   
   country: string;
   country_code: string;
   city: string;
-  state_or_region?: string;
+  state_or_region?: string | null;
   location: string;
+  locationTextOriginal?: string | null;
   
-  remote_status: RemoteStatus;
+  remote_status: string;
   
   salary_disclosed: boolean;
-  salary_min?: number;
-  salary_max?: number;
-  salary_currency?: string;
-  salary_period: SalaryPeriod;
-  salary_inr_min?: number;
-  salary_inr_max?: number;
-  exchange_rate_date?: string;
+  salary_min?: number | null;
+  salary_max?: number | null;
+  salary_currency?: string | null;
+  salary_period?: string | null;
+  salary_inr_min?: number | null;
+  salary_inr_max?: number | null;
+  salaryTextOriginal?: string | null;
+  exchange_rate_date?: string | null;
 
   experience_required: string;
   education_required: string;
   skills: string[];
-  job_type: JobType;
+  job_type: string;
   job_description: string;
   
   source_name: string;
@@ -41,6 +47,7 @@ export interface Job {
   posted_date: string;
   closing_date?: string;
   last_checked: string;
+  lastSeenAt?: string | null;
   
   language: string;
   visa_sponsorship: boolean;
