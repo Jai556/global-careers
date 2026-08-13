@@ -1,9 +1,13 @@
 import { prisma } from '../prisma';
+import { NormalizedJob } from '../sources/types';
 
-export async function upsertJob(jobData: any) {
+export async function upsertJob(jobData: NormalizedJob) {
   if (!jobData.sourceId || !jobData.sourceJobId) {
     throw new Error('Cannot upsert job without sourceId and sourceJobId');
   }
+
+  // Ensure deterministic Prisma ID creation for the global ID
+  const jobId = `${jobData.sourceName.substring(0, 3).toLowerCase()}_${jobData.sourceJobId}`;
 
   return await prisma.job.upsert({
     where: {
@@ -13,51 +17,81 @@ export async function upsertJob(jobData: any) {
       }
     },
     update: {
-      job_title: jobData.job_title,
-      company_name: jobData.company_name,
-      company_logo_url: jobData.company_logo_url,
+      job_title: jobData.jobTitle,
+      company_name: jobData.companyName,
+      company_logo_url: jobData.companyLogoUrl,
+      company_website: jobData.companyWebsite,
+      
+      country: jobData.country,
+      country_code: jobData.countryCode,
+      city: jobData.city,
       location: jobData.location,
-      locationTextOriginal: jobData.locationTextOriginal,
+      locationTextOriginal: jobData.locationOriginal,
+      
+      remote_status: jobData.remoteStatus,
+      
+      salary_disclosed: jobData.salaryDisclosed,
+      salary_min: jobData.salaryMin,
+      salary_max: jobData.salaryMax,
+      salary_currency: jobData.salaryCurrency || 'USD',
+      salary_period: jobData.salaryPeriod || 'not_disclosed',
       salaryTextOriginal: jobData.salaryTextOriginal,
+      
+      experience_required: jobData.experienceRequired,
+      education_required: jobData.educationRequired,
       skills: jobData.skills,
-      job_type: jobData.job_type,
-      job_description: jobData.job_description,
-      application_url: jobData.application_url,
+      job_type: jobData.jobType,
+      job_description: jobData.jobDescription,
+      
+      source_name: jobData.sourceName,
+      application_url: jobData.applicationUrl,
+      
+      last_checked: jobData.lastChecked,
       lastSeenAt: jobData.lastSeenAt,
-      last_checked: jobData.last_checked,
       is_expired: false // if we see it, it's not expired
     },
     create: {
-      job_id: `rmv_${jobData.sourceJobId}`,
+      job_id: jobId,
       sourceId: jobData.sourceId,
-      sourceJobId: jobData.sourceJobId,
-      job_title: jobData.job_title,
-      company_name: jobData.company_name,
-      company_logo_url: jobData.company_logo_url,
-      is_startup: jobData.is_startup,
+      sourceJobId: String(jobData.sourceJobId),
+      
+      job_title: jobData.jobTitle,
+      company_name: jobData.companyName,
+      company_logo_url: jobData.companyLogoUrl,
+      company_website: jobData.companyWebsite,
+      is_startup: jobData.isStartup,
+      
       country: jobData.country,
-      country_code: jobData.country_code,
+      country_code: jobData.countryCode,
       city: jobData.city,
       location: jobData.location,
-      locationTextOriginal: jobData.locationTextOriginal,
-      remote_status: jobData.remote_status,
-      salary_disclosed: jobData.salary_disclosed,
+      locationTextOriginal: jobData.locationOriginal,
+      
+      remote_status: jobData.remoteStatus,
+      
+      salary_disclosed: jobData.salaryDisclosed,
+      salary_min: jobData.salaryMin,
+      salary_max: jobData.salaryMax,
+      salary_currency: jobData.salaryCurrency || 'USD',
+      salary_period: jobData.salaryPeriod || 'not_disclosed',
       salaryTextOriginal: jobData.salaryTextOriginal,
-      salary_currency: jobData.salary_currency || 'USD',
-      salary_period: jobData.salary_period || 'annual',
-      exchange_rate_date: new Date().toISOString(),
-      experience_required: jobData.experience_required,
-      education_required: jobData.education_required,
+      exchange_rate_date: new Date().toISOString(), // stubbed for now
+      
+      experience_required: jobData.experienceRequired,
+      education_required: jobData.educationRequired,
       skills: jobData.skills,
-      job_type: jobData.job_type,
-      job_description: jobData.job_description,
-      source_name: jobData.source_name,
-      application_url: jobData.application_url,
-      posted_date: jobData.posted_date,
-      last_checked: jobData.last_checked,
+      job_type: jobData.jobType,
+      job_description: jobData.jobDescription,
+      
+      source_name: jobData.sourceName,
+      application_url: jobData.applicationUrl,
+      
+      posted_date: jobData.postedDate,
+      last_checked: jobData.lastChecked,
       lastSeenAt: jobData.lastSeenAt,
+      
       language: jobData.language,
-      visa_sponsorship: jobData.visa_sponsorship,
+      visa_sponsorship: jobData.visaSponsorship,
       is_expired: false,
     }
   });

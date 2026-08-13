@@ -172,13 +172,11 @@ export default async function JobDetailPage({
                 </li>
               )}
             </ul>
-            {job.source_name === 'Remotive' && (
-              <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
-                <a href={job.application_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.85rem', color: 'var(--color-primary)', textDecoration: 'underline' }}>
-                  View original listing on Remotive
-                </a>
-              </div>
-            )}
+            <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
+              <a href={job.application_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.85rem', color: 'var(--color-primary)', textDecoration: 'underline' }}>
+                View original listing on {job.source_name}
+              </a>
+            </div>
           </div>
 
           <div className={styles.metaCard}>

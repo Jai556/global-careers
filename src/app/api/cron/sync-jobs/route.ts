@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
-import { fetchRemotiveJobs } from '../../../../lib/sources/remotive';
-import { normalizeRemotiveJob } from '../../../../lib/ingestion/normalizeJob';
+import { adapters } from '../../../../lib/sources';
 import { upsertJob } from '../../../../lib/ingestion/upsertJob';
+
+export const dynamic = 'force-dynamic';
+export const maxDuration = 300; // Allow Vercel to run up to 5 mins
 
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
@@ -13,102 +15,121 @@ export async function GET(request: NextRequest) {
 
   const syncRun = await prisma.syncRun.create({
     data: {
-      sourceName: 'Remotive',
+      sourceName: 'All Adapters',
       status: 'RUNNING'
     }
   });
 
-  try {
-    // 1. Ensure Remotive Source Exists
-    const source = await prisma.jobSource.upsert({
-      where: { name: 'Remotive' },
-      update: { lastSyncedAt: new Date() },
-      create: { name: 'Remotive', baseUrl: 'https://remotive.com' }
-    });
+  const results: any[] = [];
+  let globalWarnings: string[] = [];
+  let totalCreated = 0;
+  let totalUpdated = 0;
+  let totalSkipped = 0;
+  let totalExpired = 0;
+  let totalFetched = 0;
 
-    if (!source.enabled) {
-      await prisma.syncRun.update({
-        where: { id: syncRun.id },
-        data: { status: 'SKIPPED', errorMessage: 'Source is disabled', finishedAt: new Date() }
+  for (const adapter of adapters) {
+    let adapterStats = {
+      name: adapter.name,
+      fetched: 0,
+      created: 0,
+      updated: 0,
+      skipped: 0,
+      expired: 0,
+      warnings: [] as string[]
+    };
+
+    try {
+      // 1. Ensure Source Exists
+      const source = await prisma.jobSource.upsert({
+        where: { name: adapter.name },
+        update: { lastSyncedAt: new Date(), baseUrl: adapter.baseUrl },
+        create: { name: adapter.name, baseUrl: adapter.baseUrl }
       });
-      return NextResponse.json({ error: 'Source is disabled' });
-    }
 
-    // 2. Fetch raw jobs
-    const rawJobs = await fetchRemotiveJobs();
-    
-    let createdCount = 0;
-    let updatedCount = 0;
-    let skippedCount = 0;
+      if (!source.enabled) {
+        adapterStats.warnings.push('Source is disabled in DB');
+        results.push(adapterStats);
+        continue;
+      }
 
-    // 3. Process each job
-    for (const rawJob of rawJobs) {
-      try {
-        const normalized = normalizeRemotiveJob(rawJob, source.id);
-        
-        // Check if it already exists to track created vs updated stats accurately
-        const existing = await prisma.job.findUnique({
-          where: { sourceId_sourceJobId: { sourceId: source.id, sourceJobId: normalized.sourceJobId! } }
-        });
+      // 2. Fetch and Normalize
+      const fetchedAt = new Date();
+      const { jobs, warnings } = await adapter.fetchAndNormalize({
+        fetchedAt,
+        sourceId: source.id
+      });
 
-        await upsertJob(normalized);
+      adapterStats.warnings.push(...warnings);
+      adapterStats.fetched = jobs.length;
+      totalFetched += jobs.length;
 
-        if (existing) {
-          updatedCount++;
-        } else {
-          createdCount++;
+      // 3. Process each job
+      for (const normalizedJob of jobs) {
+        try {
+          const existing = await prisma.job.findUnique({
+            where: { sourceId_sourceJobId: { sourceId: source.id, sourceJobId: normalizedJob.sourceJobId } }
+          });
+
+          await upsertJob(normalizedJob);
+
+          if (existing) {
+            adapterStats.updated++;
+            totalUpdated++;
+          } else {
+            adapterStats.created++;
+            totalCreated++;
+          }
+        } catch (err: any) {
+          console.error(`Error processing job ${normalizedJob.sourceJobId}:`, err);
+          adapterStats.skipped++;
+          totalSkipped++;
+          adapterStats.warnings.push(`DB Error on job ${normalizedJob.sourceJobId}: ${err.message}`);
         }
-      } catch (err) {
-        console.error(`Error processing job ${rawJob.id}:`, err);
-        skippedCount++;
       }
+
+      // 4. Mark stale jobs only if fetch was totally successful
+      const staleDate = new Date(Date.now() - 48 * 60 * 60 * 1000);
+      const expiredRes = await prisma.job.updateMany({
+        where: {
+          sourceId: source.id,
+          lastSeenAt: { lt: staleDate },
+          is_expired: false
+        },
+        data: { is_expired: true }
+      });
+
+      adapterStats.expired = expiredRes.count;
+      totalExpired += expiredRes.count;
+
+    } catch (error: any) {
+      console.error(`Adapter ${adapter.name} failed entirely:`, error);
+      adapterStats.warnings.push(`Critical Adapter Error: ${error.message}`);
+      globalWarnings.push(`Adapter ${adapter.name} failed: ${error.message}`);
     }
 
-    // 4. Mark stale jobs (seen over 48 hours ago for this source) as expired
-    const staleDate = new Date(Date.now() - 48 * 60 * 60 * 1000);
-    const expiredRes = await prisma.job.updateMany({
-      where: {
-        sourceId: source.id,
-        lastSeenAt: { lt: staleDate },
-        is_expired: false
-      },
-      data: { is_expired: true }
-    });
-
-    // 5. Save Sync Run
-    await prisma.syncRun.update({
-      where: { id: syncRun.id },
-      data: {
-        status: 'SUCCESS',
-        fetchedCount: rawJobs.length,
-        createdCount,
-        updatedCount,
-        skippedCount,
-        expiredCount: expiredRes.count,
-        finishedAt: new Date()
-      }
-    });
-
-    return NextResponse.json({
-      source: 'Remotive',
-      fetched: rawJobs.length,
-      created: createdCount,
-      updated: updatedCount,
-      skipped: skippedCount,
-      expired: expiredRes.count,
-      failed: 0
-    });
-
-  } catch (error: any) {
-    console.error('Sync error:', error);
-    await prisma.syncRun.update({
-      where: { id: syncRun.id },
-      data: {
-        status: 'FAILED',
-        errorMessage: error.message || 'Unknown error',
-        finishedAt: new Date()
-      }
-    });
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    results.push(adapterStats);
   }
+
+  // 5. Finalize Sync Run
+  const isCompleteFailure = results.every(r => r.fetched === 0 && r.warnings.length > 0);
+  
+  await prisma.syncRun.update({
+    where: { id: syncRun.id },
+    data: {
+      status: isCompleteFailure ? 'FAILED' : (globalWarnings.length > 0 ? 'PARTIAL' : 'SUCCESS'),
+      fetchedCount: totalFetched,
+      createdCount: totalCreated,
+      updatedCount: totalUpdated,
+      skippedCount: totalSkipped,
+      expiredCount: totalExpired,
+      errorMessage: globalWarnings.join(' | ') || null,
+      finishedAt: new Date()
+    }
+  });
+
+  return NextResponse.json({
+    status: isCompleteFailure ? "failed" : "completed",
+    sources: results
+  });
 }
