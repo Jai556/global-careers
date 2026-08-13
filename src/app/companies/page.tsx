@@ -13,17 +13,29 @@ export default async function CompaniesPage({
   
   const skill = typeof params.skill === 'string' ? params.skill.toLowerCase() : '';
   const countryParam = typeof params.country === 'string' ? params.country : '';
+  const startup = params.startup === 'true';
+  const remote = typeof params.remote === 'string' ? params.remote.toLowerCase() : '';
+  const experience = typeof params.experience === 'string' ? params.experience : '';
+  const minSalaryStr = typeof params.minSalary === 'string' ? params.minSalary : '';
+  const minSalary = minSalaryStr ? parseInt(minSalaryStr, 10) : 0;
 
   // Build Prisma where clause
   const where: any = {};
   if (skill) {
     where.OR = [
       { company_name: { contains: skill, mode: 'insensitive' } },
-      { job_title: { contains: skill, mode: 'insensitive' } }
+      { job_title: { contains: skill, mode: 'insensitive' } },
+      { skills: { has: skill } }
     ];
   }
-  if (countryParam) {
-    where.country = countryParam;
+  if (countryParam) where.country = countryParam;
+  if (startup) where.is_startup = true;
+  if (remote) where.remote_status = remote;
+  if (minSalary > 0) where.salary_inr_max = { gte: minSalary };
+  if (experience === 'fresher') {
+    where.experience_required = { contains: '0 years' };
+  } else if (experience === 'experienced') {
+    where.experience_required = { not: { contains: '0 years' } };
   }
 
   // Fetch jobs from Prisma
