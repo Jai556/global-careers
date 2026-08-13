@@ -71,7 +71,7 @@ export default async function JobDetailPage({
       <div className={styles.contentGrid}>
         <div className={styles.mainColumn}>
           <div className={styles.headerCard}>
-            <div className={styles.demoNotice}>Phase 1 Demo Listing</div>
+
             <h1 className={styles.jobTitle}>{job.job_title}</h1>
             
             <div className={styles.companyRow}>

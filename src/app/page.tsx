@@ -68,10 +68,7 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Demo Notice */}
-      <div className={styles.demoNotice}>
-        <strong>Phase 1 Prototype:</strong> All listings currently displayed are mock data for UI demonstration purposes.
-      </div>
+
 
       <CountryGrid />
 
