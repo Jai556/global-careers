@@ -11,6 +11,7 @@ function DashboardContent() {
   const [activeTab, setActiveTab] = useState<'applied' | 'viewed' | 'insights' | 'sync'>('viewed');
   const [syncLogs, setSyncLogs] = useState<any[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<any>(null);
   
   const { recentlyViewed, appliedJobs } = useUserActivity();
 
@@ -31,19 +32,16 @@ function DashboardContent() {
 
   const handleSyncJobs = async () => {
     setIsSyncing(true);
+    setSyncResult(null);
     try {
-      const secret = prompt('Enter CRON_SECRET to trigger sync:');
-      if (!secret) return;
-
-      const res = await fetch('/api/cron/sync-jobs', {
-        headers: { 'Authorization': `Bearer ${secret}` }
-      });
+      const res = await fetch('/api/admin/sync', { method: 'POST' });
       const data = await res.json();
       if (res.ok) {
-        alert(`Sync Complete! Fetched: ${data.fetched}, Created: ${data.created}, Updated: ${data.updated}`);
+        setSyncResult(data);
+        // Refresh logs
         const logsRes = await fetch('/api/cron/sync-logs');
         const logsData = await logsRes.json();
-        setSyncLogs(logsData);
+        if (Array.isArray(logsData)) setSyncLogs(logsData);
       } else {
         alert(`Sync Failed: ${data.error || 'Unknown error'}`);
       }
@@ -210,6 +208,31 @@ function DashboardContent() {
               </button>
             </div>
             <div className={styles.syncLogs}>
+              {syncResult && (
+                <div style={{ marginBottom: '1.5rem', padding: '1rem', background: '#f0fdf4', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
+                  <h3 style={{ color: '#166534', marginBottom: '0.75rem' }}>✅ Sync Complete!</h3>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem', marginBottom: '1rem' }}>
+                    <div style={{ textAlign: 'center', padding: '0.5rem', background: 'white', borderRadius: '6px' }}>
+                      <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#2563eb' }}>{syncResult.fetched}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Fetched</div>
+                    </div>
+                    <div style={{ textAlign: 'center', padding: '0.5rem', background: 'white', borderRadius: '6px' }}>
+                      <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#059669' }}>{syncResult.created}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>New Jobs</div>
+                    </div>
+                    <div style={{ textAlign: 'center', padding: '0.5rem', background: 'white', borderRadius: '6px' }}>
+                      <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#d97706' }}>{syncResult.updated}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Updated</div>
+                    </div>
+                  </div>
+                  {syncResult.sources?.map((s: any) => (
+                    <div key={s.name} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderTop: '1px solid #dcfce7', fontSize: '0.85rem' }}>
+                      <span style={{ fontWeight: 600 }}>{s.name}</span>
+                      <span style={{ color: '#166534' }}>{s.fetched} fetched · {s.created} new · {s.updated} updated</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {syncLogs.length === 0 ? (
                 <p className={styles.emptyState}>No sync logs found.</p>
               ) : (
