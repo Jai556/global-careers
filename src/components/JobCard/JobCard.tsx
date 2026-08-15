@@ -99,7 +99,7 @@ export default function JobCard({ job }: JobCardProps) {
 
         <div className={styles.salarySection}>
           <span className={styles.salaryMain}>{formattedSalary}</span>
-          {job.salary_period && <span className={styles.salaryPeriod}>/{job.salary_period === 'annual' ? 'yr' : 'mo'}</span>}
+          {job.salary_period && job.salary_min && <span className={styles.salaryPeriod}>/{job.salary_period === 'annual' ? 'yr' : 'mo'}</span>}
           {formattedInr && <span className={styles.salaryConverted}>(Approx. {formattedInr})</span>}
         </div>
       </div>

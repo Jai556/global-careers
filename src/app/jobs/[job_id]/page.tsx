@@ -92,7 +92,7 @@ export default async function JobDetailPage({
 
             <div className={styles.salaryHighlight}>
               <span className={styles.salaryBig}>{formattedSalary}</span>
-              {job.salary_period && <span className={styles.salaryPeriod}>per {job.salary_period}</span>}
+              {job.salary_period && job.salary_min && <span className={styles.salaryPeriod}>per {job.salary_period}</span>}
               {formattedInr && <span className={styles.salaryConverted}>(Approx. {formattedInr})</span>}
             </div>
 
