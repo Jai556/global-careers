@@ -1,10 +1,12 @@
 "use client";
 
 import Link from 'next/link';
-import { MapPin, Briefcase, Clock, Building2, CheckCircle2, ArrowUpRight } from 'lucide-react';
+import { MapPin, Briefcase, Clock, CheckCircle2, ArrowUpRight } from 'lucide-react';
 import { Job } from '../../types/job';
 import styles from './JobCard.module.css';
 import { useUserActivity } from '../../context/UserActivityContext';
+import QueueAutoApplyButton from '../AutoApplier/QueueAutoApplyButton';
+import CompanyLogo from '../CompanyLogo/CompanyLogo';
 
 interface JobCardProps {
   job: Job;
@@ -50,12 +52,10 @@ export default function JobCard({ job }: JobCardProps) {
       companyName: job.company_name,
       companyDomain: job.company_website?.replace('https://', '') || '',
       jobId: job.job_id,
-      jobTitle: job.job_title
+      jobTitle: job.job_title,
+      applyUrl: job.application_url
     });
   };
-
-  const domain = job.company_website?.replace('https://', '')?.replace('http://', '')?.split('/')[0];
-  const logoUrl = job.company_logo_url || (domain ? `https://logo.clearbit.com/${domain}?size=64` : null);
 
   return (
     <div className={styles.card}>
@@ -65,11 +65,14 @@ export default function JobCard({ job }: JobCardProps) {
             <h2 className={styles.title}>{job.job_title}</h2>
           </Link>
           <div className={styles.companyInfo}>
-            {logoUrl ? (
-              <img src={logoUrl} alt={job.company_name} className={styles.companyLogo} onError={(e) => (e.currentTarget.style.display = 'none')} />
-            ) : (
-              <Building2 size={16} />
-            )}
+            <CompanyLogo
+              companyName={job.company_name}
+              companyWebsite={job.company_website}
+              applyUrl={job.application_url}
+              storedLogoUrl={job.company_logo_url}
+              size={22}
+              className={styles.companyLogo}
+            />
             <span className={styles.companyName}>{job.company_name}</span>
           </div>
         </div>
@@ -83,6 +86,13 @@ export default function JobCard({ job }: JobCardProps) {
           >
             Apply <ArrowUpRight size={16} />
           </a>
+          <QueueAutoApplyButton
+            company={job.company_name}
+            title={job.job_title}
+            url={job.application_url}
+            jobId={job.job_id}
+            className={styles.queueButton}
+          />
         </div>
       </div>
 

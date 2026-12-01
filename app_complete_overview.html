@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Global Careers & Autonomous ATS Suite - Complete System Architecture</title>
+<style>
+
+    @page {
+        size: A4;
+        margin: 18mm 16mm 18mm 16mm;
+    }
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 8.8pt;
+        line-height: 1.45;
+        color: #1e293b;
+        margin: 0;
+        padding: 0;
+    }
+    h1 {
+        font-size: 18pt;
+        color: #0f172a;
+        margin-top: 0;
+        margin-bottom: 4px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        border-bottom: 2.5px solid #2563eb;
+        padding-bottom: 6px;
+    }
+    h2 {
+        font-size: 13pt;
+        color: #1d4ed8;
+        margin-top: 18px;
+        margin-bottom: 8px;
+        font-weight: 700;
+        border-bottom: 1px solid #cbd5e1;
+        padding-bottom: 4px;
+        page-break-after: avoid;
+    }
+    h3 {
+        font-size: 10.5pt;
+        color: #0f172a;
+        margin-top: 12px;
+        margin-bottom: 6px;
+        font-weight: 600;
+        page-break-after: avoid;
+    }
+    h4 {
+        font-size: 9.5pt;
+        color: #334155;
+        margin-top: 8px;
+        margin-bottom: 4px;
+        font-weight: 600;
+    }
+    p {
+        margin-top: 0;
+        margin-bottom: 8px;
+        text-align: justify;
+    }
+    ul, ol {
+        margin-top: 0;
+        margin-bottom: 8px;
+        padding-left: 20px;
+    }
+    li {
+        margin-bottom: 3px;
+    }
+    hr {
+        border: none;
+        border-top: 1px solid #e2e8f0;
+        margin: 14px 0;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 8px;
+        margin-bottom: 12px;
+        font-size: 8pt;
+        page-break-inside: avoid;
+    }
+    th, td {
+        border: 1px solid #cbd5e1;
+        padding: 5px 7px;
+        text-align: left;
+        vertical-align: top;
+    }
+    th {
+        background-color: #f1f5f9;
+        color: #0f172a;
+        font-weight: 700;
+    }
+    tr:nth-child(even) td {
+        background-color: #f8fafc;
+    }
+    code {
+        font-family: "Courier New", Courier, monospace;
+        background-color: #f1f5f9;
+        padding: 1px 4px;
+        border-radius: 3px;
+        font-size: 7.8pt;
+        color: #0f172a;
+    }
+    pre {
+        background-color: #0f172a;
+        color: #f8fafc;
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-family: "Courier New", Courier, monospace;
+        font-size: 7.5pt;
+        line-height: 1.35;
+        overflow-x: auto;
+        margin-top: 6px;
+        margin-bottom: 10px;
+        page-break-inside: avoid;
+    }
+    pre code {
+        background-color: transparent;
+        color: #f8fafc;
+        padding: 0;
+    }
+    
+</style>
+</head>
+<body>
+<h1>Global Careers & Autonomous ATS Application Suite</h1>
+<h2>Complete System Architecture, Product Breakdown & Technical Blueprint</h2>
+<hr />
+<h3>Executive Document Metadata</h3>
+<ul>
+  <li><b>Document Version</b>: 3.0.0 (Hardened Multi-Tenant Production Architecture)</li>
+  <li><b>Author</b>: Principal Software Architect & Product Lead</li>
+  <li><b>Target Audience</b>: AI Collaborators, Senior Engineering Leads, System Designers & Auditing Teams</li>
+  <li><b>Repository Scope</b>: <code>search</code> (Web Platform & Ingestion Engine) & <code>auto-applier-ai</code> (Local Automation Runner)</li>
+  <li><b>Date</b>: December 2026</li>
+</ul>
+<hr />
+<h2>1. App Overview & Core Purpose</h2>
+<h3>1.1 What the App Is</h3>
+<p>The <b>Global Careers & Autonomous ATS Application Suite</b> is a unified, end-to-end recruitment technology platform comprising two tightly coupled subsystems:</p>
+<p>1. <b>The Web Platform & Aggregation Engine (<code>search</code>)</b>: A high-performance Next.js 16 web application and ingestion pipeline that aggregates, deduplicates, normalizes, and filters international job openings from multiple Applicant Tracking Systems (ATS) and global job boards. It normalizes salaries across multiple foreign currencies into Indian Rupees (INR) for fair purchasing-power comparison, persists candidate activity (<code>ViewedJob</code> and <code>ApplicationRecord</code>) in PostgreSQL, and embeds a context-grounded AI Career Assistant powered by <code>@google/genai</code> (configurable via <code>GEMINI_MODEL</code>) with an OpenAI-compatible HuggingFace Inference Router fallback.</p>
+<p>2. <b>The Residential Automation Runner (<code>auto-applier-ai</code>)</b>: A local desktop Node.js and Playwright automation client operating directly on residential candidate IP addresses. Authenticated per-user via a hashed <code>RUNNER_API_KEY</code>, it bypasses cloud-IP bot protection (e.g., Cloudflare, DataDome) to autonomously fill job application forms across major ATS engines (Greenhouse, Lever, Ashby, Workday, Stripe), uploads 3-stage screenshot proofs privately to Cloudflare R2 via presigned PUT URLs, handles synthetic 8-box 2FA verification inputs, and polls the central Next.js backend for Telegram webhook verification codes with zero bot tokens on the user device.</p>
+<h3>1.2 Target Users & Personas</h3>
+<ul>
+  <li><b>International Job Seekers & Tech Professionals</b>: Engineers seeking employment across global tech hubs (United States, United Kingdom, Germany, Canada, Netherlands, India, Singapore) who need transparent salary comparisons and visa sponsorship clarity.</li>
+  <li><b>Fresh Graduates & Entry-Level Candidates</b>: Job seekers searching specifically for zero-experience or entry-level openings without getting lost in senior-level search clutter.</li>
+  <li><b>High-Volume Job Applicants</b>: Candidates exhausted by repetitive manual data entry across hundreds of corporate career portals who require a safe, quota-controlled, autonomous application agent with human-in-the-loop oversight.</li>
+</ul>
+<h3>1.3 Core Problems Solved</h3>
+<p>1. <b>Ingestion Fragmentation & Information Asymmetry</b>: Tech jobs are scattered across disparate ATS boards (Greenhouse, Lever, Ashby) without standardized APIs. The platform continuously ingests and normalizes these postings into a single relational schema.</p>
+<p>2. <b>Currency and Compensation Disparity</b>: Comparing a $120,000 USD role in San Francisco, an €80,000 EUR role in Berlin, and a ₹3,000,000 INR role in Bengaluru is difficult. The engine calculates normalized INR compensation ranges for instant parity analysis.</p>
+<p>3. <b>Cloud IP Bot Bans & Automated Application Failures</b>: Cloud-hosted scrapers and auto-appliers running on serverless functions get blocked immediately by corporate anti-bot systems (Cloudflare Turnstile, DataDome, PerimeterX). Delegating form submissions to a local residential runner authenticated via <code>RUNNER_API_KEY</code> preserves a genuine local browser fingerprint.</p>
+<p>4. <b>Multi-User 2FA Bottleneck Without Token Exposure</b>: Automated bots previously ran local polling loops that collided (<code>409 Conflict</code>) across multiple users and exposed bot secrets. This platform implements centralized webhook-driven <b>TwoFactorChallenge</b> queuing paired with <b>TabShelfManager</b>, shelving up to 5 concurrent tabs while polling <code>/api/runner/2fa/[id]</code> over HTTPS.</p>
+<h3>1.4 Current Development Stage</h3>
+<ul>
+  <li><b>Overall Stage</b>: <b>Hardened Multi-Tenant Production Release</b>.</li>
+  <li><b>Ingestion & Web Platform</b>: Operational on Next.js 16 App Router and Turbopack, backed by Neon Serverless PostgreSQL, Google OAuth + NextAuth sessions, Cloudflare R2 private proof storage, and Logo.dev brand imagery with deterministic monogram fallbacks.</li>
+  <li><b>Autonomous Runner</b>: Multi-user safe local runtime powered by <code>@google/genai</code>, OpenAI-compatible HuggingFace Inference Router fallback, atomic <code>O_EXCL</code> PID-aware lockfiles (<code>lockManager.js</code>), presigned R2 screenshot proofs, and zero local Telegram secrets.</li>
+  <li><b>Anti-Abuse & Atomic Quotas</b>: 15/day <code>AUTO</code> submission limit enforced atomically under PostgreSQL <code>SELECT ... FOR UPDATE</code> row locks inside <code>prisma.$transaction</code>, paired with a <code>sha256(phone|linkedin)</code> identity fingerprint.</li>
+</ul>
+<hr />
+<h2>2. Tech Stack & Third-Party Services</h2>
+<h3>2.1 Web Platform & SaaS Layer (<code>search</code>)</h3>
+<ul>
+  <li><b>Frontend Framework</b>: Next.js 16 (React 19, TypeScript 5, App Router with Turbopack).</li>
+  <li><b>UI Libraries & Styling</b>: Vanilla CSS Modules (<code>.module.css</code>), Lucide React icons (<code>lucide-react</code>), HTML5 Canvas for interactive wave dynamics (<code>WaterEffect.tsx</code>), deterministic <code>&lt;CompanyLogo /&gt;</code> SVG/monogram component.</li>
+  <li><b>Data Visualization</b>: Recharts (BarChart, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis).</li>
+  <li><b>Authentication & Security</b>: NextAuth.js with Google OAuth, strict session enforcement (<code>requireSessionUser</code>), SHA-256 <code>RUNNER_API_KEY</code> bearer authentication (<code>runnerAuth.ts</code>), and DNS-checked SSRF guards.</li>
+  <li><b>State Management & Context</b>: React Context API (<code>UserActivityContext.tsx</code>) synchronizing authenticated <code>ViewedJob</code> and <code>ApplicationRecord</code> history with PostgreSQL (with <code>localStorage</code> fallback for unauthenticated guests).</li>
+  <li><b>Database & ORM</b>: PostgreSQL (Neon Serverless) with Prisma ORM.</li>
+  <li><b>Object Storage</b>: Cloudflare R2 S3-compatible bucket via <code>@aws-sdk/client-s3</code> and <code>@aws-sdk/s3-request-presigner</code> (<code>src/lib/r2.ts</code>).</li>
+  <li><b>AI / LLM Integration</b>:</li>
+</ul>
+<p>- Primary: Google Gen AI SDK (<code>@google/genai</code>) configured via <code>GEMINI_MODEL</code> (default <code>gemini-3.5-flash-lite</code>).</p>
+<p>- Fallback: OpenAI-compatible HuggingFace Inference Router (<code>https://router.huggingface.co/v1/chat/completions</code>) configured via <code>HF_MODEL</code> (default <code>openai/gpt-oss-120b:fastest</code>) with 15s timeout and structured JSON telemetry.</p>
+<ul>
+  <li><b>Third-Party APIs</b>:</li>
+</ul>
+<p>- Greenhouse Harvest/Board API (<code>boards-api.greenhouse.io</code>)</p>
+<p>- Lever Postings API (<code>api.lever.co/v0/postings/</code>)</p>
+<p>- Adzuna Jobs API (<code>api.adzuna.com/v1/api/jobs/</code>)</p>
+<p>- Arbeitnow Job Board API (<code>arbeitnow.com/api/job-board-api</code>)</p>
+<p>- Remotive Remote Jobs API (<code>remotive.com/api/remote-jobs</code>)</p>
+<p>- Telegram Bot API webhook (<code>POST /api/telegram/webhook</code>) protected by <code>x-telegram-bot-api-secret-token</code></p>
+<p>- Logo.dev CDN (<code>img.logo.dev</code>) via <code>NEXT_PUBLIC_LOGO_DEV_TOKEN</code> with monogram fallback (<code>companyLogo.ts</code>)</p>
+<h3>2.2 Local Autonomous Runner (<code>auto-applier-ai</code>)</h3>
+<ul>
+  <li><b>Runtime Environment</b>: Node.js v18+ (CommonJS module architecture).</li>
+  <li><b>Browser Automation Engine</b>: Playwright Chromium with persistent tab shelving and synthetic React 2FA box entry.</li>
+  <li><b>Centralized 2FA Relay</b>: HTTP polling relay (<code>telegramRelay.js</code> + <code>syncBridge.js</code>) calling <code>/api/runner/2fa</code> and <code>/api/runner/2fa/[id]</code> (zero Telegram bot packages or tokens on the client).</li>
+  <li><b>Email Parser & IMAP</b>: <code>imapflow</code> for optional background 2FA code extraction when <code>EMAIL_USER</code> and <code>EMAIL_APP_PASSWORD</code> are provided by the user.</li>
+  <li><b>Concurrency & Locking</b>: Atomic <code>O_EXCL ('wx')</code> OS lockfile manager (<code>lockManager.js</code>) with <code>process.kill(pid, 0)</code> liveness probing and automatic stale/corrupt lock self-healing.</li>
+</ul>
+<h3>2.3 Required Environment Variables (Names Only)</h3>
+<pre><code># Database, Auth &amp; Ingestion
+DATABASE_URL
+NEXTAUTH_SECRET
+GOOGLE_CLIENT_ID
+GOOGLE_CLIENT_SECRET
+CRON_SECRET
+ADZUNA_APP_ID
+ADZUNA_APP_KEY
+
+# AI &amp; Language Models
+GEMINI_API_KEY
+GEMINI_MODEL
+HF_API_KEY
+HF_MODEL
+
+# Employer Logos
+NEXT_PUBLIC_LOGO_DEV_TOKEN
+
+# Centralized Telegram Webhook (Web Server Only)
+TELEGRAM_BOT_TOKEN
+TELEGRAM_WEBHOOK_SECRET
+NEXT_PUBLIC_TELEGRAM_BOT_USERNAME
+
+# Private Cloudflare R2 Proof Storage (Web Server Only)
+R2_ACCOUNT_ID
+R2_ACCESS_KEY_ID
+R2_SECRET_ACCESS_KEY
+R2_BUCKET_NAME
+
+# Local Autonomous Runner (Client Device Only)
+BACKEND_API_URL
+RUNNER_API_KEY
+EMAIL_USER
+EMAIL_APP_PASSWORD
+KEEP_LOCAL_SCREENSHOTS</code></pre>
+<hr />
+<h2>3. Complete Folder & File Structure</h2>
+<h3>3.1 Web Platform Repository (<code>search</code>)</h3>
+<pre><code>search/
+├── .env                                  # Database and Prisma environment configuration
+├── .env.example                          # Documented template of required environment variables
+├── .gitignore                            # Git file and folder exclusion rules
+├── AGENTS.md                             # Next.js 16 agent guidelines and rules
+├── fix-urls.js                           # Utility script cleaning malformed job URLs and retired logo hosts
+├── next.config.ts                        # Next.js compiler settings and img.logo.dev remotePatterns
+├── package.json                          # Web platform dependencies and scripts
+├── prisma/
+│   ├── schema.prisma                     # Prisma relational schema (Job, User, TwoFactorChallenge, ViewedJob, etc.)
+│   └── seed.ts                           # Comprehensive TypeScript seed script
+├── tests/                                # Automated unit and integration verification suites
+└── src/
+    ├── app/
+    │   ├── globals.css                   # Global CSS resets, typography, and theme variables
+    │   ├── layout.tsx                    # Root layout with Header, WaterEffect, and UserActivityContext
+    │   ├── page.tsx                      # Landing page with hero search, country grid, and featured jobs
+    │   └── api/
+    │       ├── admin/sync/route.ts       # Manual ingestion trigger route for Admin Dashboard UI
+    │       ├── auth/[...nextauth]/route.ts # Google OAuth + NextAuth session handler
+    │       ├── chat/route.ts             # Context-grounded Gemini &amp; HF Router job Q&amp;A endpoint
+    │       ├── cron/sync-jobs/route.ts   # Vercel Cron multi-source job ingestion endpoint
+    │       ├── cron/sync-logs/route.ts   # Past 20 ingestion SyncRun logs
+    │       ├── runner/
+    │       │   ├── sync/route.ts         # RUNNER_API_KEY authenticated config &amp; queued job sync
+    │       │   ├── 2fa/
+    │       │   │   ├── route.ts          # POST create TwoFactorChallenge + central Telegram alert
+    │       │   │   └── [id]/route.ts     # GET poll challenge (atomic CONSUMED) &amp; POST manual resolution
+    │       │   └── uploads/presign/route.ts # POST presigned R2 PUT URL for runner screenshot proofs
+    │       ├── telegram/
+    │       │   ├── link/route.ts         # Generates 15-minute expiring Telegram pairing deep links
+    │       │   ├── poll/route.ts         # Browser verification check for Telegram pairing status
+    │       │   ├── verify/route.ts       # Internal-secret protected pairing verification endpoint
+    │       │   └── webhook/route.ts      # Central Telegram webhook (/start linking &amp; 2FA code routing)
+    │       └── user/
+    │           ├── applications/
+    │           │   ├── route.ts          # GET history/quota &amp; atomic SELECT FOR UPDATE POST handler
+    │           │   └── [id]/proofs/route.ts # Owner-verified 300s presigned R2 GET URLs for proofs
+    │           ├── companies/route.ts    # GET/POST/DELETE per-user target companies with SSRF guard
+    │           ├── preferences/route.ts  # PUT per-user targeting filters
+    │           ├── profile/route.ts      # GET/POST profile with locked email &amp; SHA-256 fingerprint
+    │           ├── runner-key/route.ts   # POST rotate/issue plain RUNNER_API_KEY &amp; store SHA-256 hash
+    │           └── views/route.ts        # GET/POST PostgreSQL ViewedJob history
+    ├── components/
+    │   ├── AIBot/                        # Context-aware career assistant widget
+    │   ├── AutoApplier/                  # Automation dashboard, RUNNER_API_KEY issuer, R2 proof modal
+    │   ├── CompanyLogo/                  # Logo.dev image renderer with deterministic monogram fallback
+    │   ├── CountryGrid/                  # Interactive international market filter cards
+    │   ├── Effects/                      # Canvas water ripple background
+    │   ├── Filters/                      # Multi-facet search filter sidebar
+    │   ├── Header/                       # Top navigation &amp; auth controls
+    │   ├── JobCard/                      # Job listing card with CompanyLogo and INR salary badge
+    │   └── ViewTracker/                  # Authenticated DB + guest localStorage view tracker
+    ├── context/
+    │   └── UserActivityContext.tsx       # Unified PostgreSQL + localStorage activity state context
+    └── lib/
+        ├── auth/                         # NextAuth configuration &amp; requireSessionUser helper
+        ├── companyLogo.ts                # Domain extraction, Logo.dev URL builder, monogram helpers
+        ├── ingestion/                    # Currency conversion &amp; idempotent job upserts
+        ├── llmClient.ts                  # Shared @google/genai + HF Router client with telemetry
+        ├── prisma.ts                     # Prisma singleton client
+        ├── r2.ts                         # Cloudflare R2 S3 presign helpers &amp; key safety validation
+        ├── runnerAuth.ts                 # SHA-256 runner API key generator &amp; bearer authenticator
+        └── sources/                      # Greenhouse, Lever, Adzuna, Arbeitnow, Remotive adapters</code></pre>
+<h3>3.2 Local Autonomous Runner Repository (<code>auto-applier-ai</code>)</h3>
+<pre><code>auto-applier-ai/
+├── .env                                  # Local runner credentials (BACKEND_API_URL, RUNNER_API_KEY, AI keys)
+├── .env.example                          # Safe environment variable template
+├── aiClient.js                           # @google/genai + HF Inference Router client with fallback telemetry
+├── atsConfigs.js                         # ATS field selectors, frame resolution, and 8-box 2FA patterns
+├── bot.js                                # Deprecated compatibility stub delegating to HTTP relay (no tokens)
+├── config.js                             # Env-driven candidate fallback config (no personal defaults)
+├── emailReader.js                        # Optional IMAP listener reading EMAIL_USER / EMAIL_APP_PASSWORD
+├── jobCrawler.js                         # Greenhouse and Lever public job board crawler
+├── lockManager.js                        # Atomic O_EXCL ('wx') PID lockfile manager with stale self-healing
+├── logger.js                             # CSV and console audit logger
+├── package.json                          # Runner dependencies (@google/genai, playwright, imapflow, dotenv)
+├── runner.js                             # Master orchestrator coordinating lockManager, shelfManager, and relay
+├── statelessWorker.js                    # Playwright form-filler uploading R2 screenshot proofs via syncBridge
+├── syncBridge.js                         # Authenticated RUNNER_API_KEY client for sync, presign, 2FA, and reports
+├── tabShelfManager.js                    # Concurrency manager (5 tabs, 10-min TTL) delegating to lockManager
+├── telegramRelay.js                      # HTTP 2FA polling relay (polls GET /api/runner/2fa/[id])
+└── tests/                                # Unit tests for LLM router fallback and lockfile self-healing</code></pre>
+<hr />
+<h2>4. Implemented Features & End-to-End User Flows</h2>
+<h3>4.1 Page-by-Page Feature Breakdown</h3>
+<p>1. <b>Home / Landing Page (<code>/</code>)</b>: Dynamic hero search, country grid with job counts, interactive water canvas, and fresher/startup quick filters.</p>
+<p>2. <b>Job Search & Catalog (<code>/jobs</code>)</b>: Multi-facet filtering mapped to Prisma PostgreSQL queries, Logo.dev + monogram branding via <code>&lt;CompanyLogo /&gt;</code>, and normalized INR salary ranges.</p>
+<p>3. <b>Job Detail & AI Assistant (<code>/jobs/[job_id]</code>)</b>: Full job spec, <code>&lt;ViewTracker /&gt;</code> syncing to <code>ViewedJob</code>, and context-grounded <code>AIBot</code> backed by <code>@google/genai</code> and the HuggingFace Inference Router.</p>
+<p>4. <b>Companies Directory (<code>/companies</code>)</b>: Employer directory aggregated from active postings using <code>&lt;CompanyLogo /&gt;</code>.</p>
+<p>5. <b>Dashboard & Automation Control Center (<code>/dashboard</code>)</b>:</p>
+<p>- <b>Auto-Applier Manager Tab</b>: Live 15/day <code>AUTO</code> quota meter, one-click <code>RUNNER_API_KEY</code> issuance, profile/application-email lock, SSRF-checked target companies, Telegram deep-link pairing, and signed R2 screenshot proof modal showing <code>AUTO</code> / <code>MANUAL</code> badges.</p>
+<p>- <b>Applied Jobs & Recently Viewed Tabs</b>: Server-synchronized <code>ApplicationRecord</code> and <code>ViewedJob</code> histories.</p>
+<p>- <b>Insights & Ingestion Sync Tabs</b>: Recharts visualizations and admin ingestion diagnostics.</p>
+<h3>4.2 End-to-End User Journeys</h3>
+<h4>Journey A: Global Job Search & AI Inquiry</h4>
+<pre><code>Candidate Lands on / -&gt; Filters by "Remote" + "Germany" + "Fresher"
+-&gt; Clicks Job Card -&gt; Lands on /jobs/[job_id] (ViewTracker logs ViewedJob in PostgreSQL)
+-&gt; Opens AIBot chat -&gt; Asks about visa sponsorship
+-&gt; /api/chat invokes @google/genai (or HF Router fallback) grounded in JD context
+-&gt; Candidate clicks "Apply Now" -&gt; Opens employer career portal or records MANUAL application.</code></pre>
+<h4>Journey B: Multi-User Autonomous Application with Centralized 2FA & Private R2 Proofs</h4>
+<pre><code>1. Candidate signs in with Google OAuth on /dashboard and locks their applicationEmail.
+2. Candidate clicks "Generate Runner API Key" -&gt; POST /api/user/runner-key stores SHA-256 hash.
+3. Candidate clicks "Connect Telegram" -&gt; Opens deep link -&gt; Telegram posts /start &lt;token&gt; to /api/telegram/webhook.
+4. Candidate sets RUNNER_API_KEY in auto-applier-ai/.env and starts runner.js.
+5. runner.js acquires O_EXCL lock via lockManager.js and calls POST /api/runner/sync with Bearer RUNNER_API_KEY.
+6. statelessWorker.js fills application form -&gt; captures pre-submit PNG -&gt; requests PUT URL from POST /api/runner/uploads/presign -&gt; uploads directly to Cloudflare R2 and deletes local file.
+7. If 2FA is detected, statelessWorker shelves the tab and registers POST /api/runner/2fa.
+8. Next.js server sends central Telegram prompt to user's telegramChatId and candidate replies with PIN.
+9. /api/telegram/webhook validates chat ownership, stores code on oldest PENDING TwoFactorChallenge, and telegramRelay.js consumes it once via GET /api/runner/2fa/[id].
+10. statelessWorker injects PIN, captures final confirmation proof, uploads to R2, and calls POST /api/user/applications (source: 'AUTO').
+11. PostgreSQL locks the User row via SELECT ... FOR UPDATE, enforces the 15/day AUTO cap atomically, and persists the ApplicationRecord.
+12. Candidate inspects 3-stage proofs via owner-scoped 300s signed URLs from GET /api/user/applications/[id]/proofs.</code></pre>
+<h3>4.3 Key Business Rules & Enforced Logic</h3>
+<ul>
+  <li><b>Atomic Daily Quota</b>: Hard cap of 15 <code>SUBMITTED</code> applications with <code>source: 'AUTO'</code> per UTC day, enforced inside <code>prisma.$transaction</code> using PostgreSQL <code>SELECT ... FOR UPDATE</code> row locks (<code>201</code> on create, <code>429</code> on limit). <code>MANUAL</code>, <code>FAILED</code>, and <code>QUEUED</code> records do not consume the daily quota.</li>
+  <li><b>Anti-Abuse Fingerprint & Email Lock</b>: <code>sha256(phone|linkedin)</code> deduplication paired with explicit <code>applicationEmail</code> selection before automation runs.</li>
+  <li><b>SSRF Attack Guard</b>: Career URLs submitted to <code>/api/user/companies</code> undergo DNS resolution to reject private, loopback, and cloud-metadata IPs.</li>
+  <li><b>Fail-Closed Auth & Private R2 Storage</b>: Every <code>/api/user/*</code> route requires an authenticated session (<code>401</code>) or valid <code>RUNNER_API_KEY</code>; R2 proof keys are scoped under <code>proofs/&lt;userId&gt;/</code> and never publicly exposed.</li>
+</ul>
+<hr />
+<h2>5. Database Schema & Data Models</h2>
+<h3>5.1 Data Model Architecture (Prisma & PostgreSQL)</h3>
+<pre><code>erDiagram
+    User ||--o| UserPreference : "has 1"
+    User ||--o{ TargetCompany : "configures many"
+    User ||--o{ ApplicationRecord : "submits many"
+    User ||--o{ TelegramLinkToken : "generates"
+    User ||--o{ TwoFactorChallenge : "resolves"
+    User ||--o{ ViewedJob : "tracks"
+    User ||--o{ JobMatchCache : "caches scores"
+    JobSource ||--o{ Job : "originates"
+    Job ||--o{ ViewedJob : "viewed in"
+    Job ||--o{ JobMatchCache : "scored in"</code></pre>
+<h3>5.2 Key Table Specifications</h3>
+<h4>1. <code>User</code> (Candidate Profile, Quotas & Auth Hashes)</h4>
+<table>
+  <tr><th>Column</th><th>Type</th><th>Constraints</th><th>Description</th></tr>
+  <tr><td><code>id</code></td><td>String</td><td>PK, @default(uuid)</td><td>Unique user identifier</td></tr>
+  <tr><td><code>email</code></td><td>String</td><td>Unique, Not Null</td><td>Authenticated login email address</td></tr>
+  <tr><td><code>applicationEmail</code></td><td>String</td><td>Nullable</td><td>Explicitly confirmed application email</td></tr>
+  <tr><td><code>emailPreferenceLocked</code></td><td>Boolean</td><td>Not Null, @default(false)</td><td>Prevents silent fallback between emails</td></tr>
+  <tr><td><code>runnerApiKeyHash</code></td><td>String</td><td>Unique, Nullable</td><td>SHA-256 hash of local <code>RUNNER_API_KEY</code></td></tr>
+  <tr><td><code>fingerprintHash</code></td><td>String</td><td>Unique, Nullable</td><td><code>sha256(phone|linkedin)</code> anti-abuse identity hash</td></tr>
+  <tr><td><code>dailyApplicationsCount</code></td><td>Int</td><td>Not Null, @default(0)</td><td>Atomic UTC daily <code>AUTO</code> counter</td></tr>
+  <tr><td><code>lastApplicationDate</code></td><td>String</td><td>Nullable</td><td>UTC date (<code>YYYY-MM-DD</code>) for counter reset</td></tr>
+  <tr><td><code>telegramChatId</code></td><td>String</td><td>Unique, Nullable</td><td>Linked Telegram chat ID</td></tr>
+</table>
+<h4>2. <code>ApplicationRecord</code> (Autonomous & Manual Audit Trail)</h4>
+<table>
+  <tr><th>Column</th><th>Type</th><th>Constraints</th><th>Description</th></tr>
+  <tr><td><code>id</code></td><td>String</td><td>PK, @default(uuid)</td><td>Unique application record ID</td></tr>
+  <tr><td><code>userId</code></td><td>String</td><td>FK -> User.id</td><td>Candidate owner ID</td></tr>
+  <tr><td><code>jobId</code></td><td>String</td><td>Nullable</td><td>Associated Job ID if known</td></tr>
+  <tr><td><code>company</code></td><td>String</td><td>Not Null</td><td>Company applied to</td></tr>
+  <tr><td><code>title</code></td><td>String</td><td>Not Null</td><td>Role title applied for</td></tr>
+  <tr><td><code>url</code></td><td>String</td><td>Not Null</td><td>Application URL</td></tr>
+  <tr><td><code>status</code></td><td>String</td><td>Not Null, @default("SUBMITTED")</td><td><code>'QUEUED'</code>, <code>'SUBMITTED'</code>, <code>'FAILED'</code>, <code>'2FA_FAILED'</code></td></tr>
+  <tr><td><code>source</code></td><td>String</td><td>Not Null, @default("AUTO")</td><td><code>'AUTO'</code> (quota-counted) or <code>'MANUAL'</code> (uncounted)</td></tr>
+  <tr><td><code>preSubmitScreenshot</code></td><td>String</td><td>Nullable</td><td>Private R2 object key (<code>proofs/...</code>)</td></tr>
+  <tr><td><code>codeFilledScreenshot</code></td><td>String</td><td>Nullable</td><td>Private R2 object key (<code>proofs/...</code>)</td></tr>
+  <tr><td><code>finalScreenshot</code></td><td>String</td><td>Nullable</td><td>Private R2 object key (<code>proofs/...</code>)</td></tr>
+  <tr><td><code>appliedAt</code></td><td>DateTime</td><td>Not Null, @default(now())</td><td>Submission timestamp</td></tr>
+</table>
+<h4>3. <code>TwoFactorChallenge</code> (Centralized Multi-User 2FA Queue)</h4>
+<table>
+  <tr><th>Column</th><th>Type</th><th>Constraints</th><th>Description</th></tr>
+  <tr><td><code>id</code></td><td>String</td><td>PK, @default(uuid)</td><td>Unique 2FA challenge ID</td></tr>
+  <tr><td><code>userId</code></td><td>String</td><td>FK -> User.id</td><td>Candidate owner ID</td></tr>
+  <tr><td><code>tabId</code></td><td>String</td><td>Not Null</td><td>Local runner shelved tab identifier</td></tr>
+  <tr><td><code>company</code></td><td>String</td><td>Not Null</td><td>Target employer name</td></tr>
+  <tr><td><code>jobTitle</code></td><td>String</td><td>Not Null</td><td>Position title</td></tr>
+  <tr><td><code>screenshotKey</code></td><td>String</td><td>Nullable</td><td>Private R2 object key for prompt screenshot</td></tr>
+  <tr><td><code>code</code></td><td>String</td><td>Nullable</td><td>User-submitted PIN from Telegram webhook</td></tr>
+  <tr><td><code>status</code></td><td>String</td><td>Not Null, @default("PENDING")</td><td><code>'PENDING'</code>, <code>'ANSWERED'</code>, <code>'CONSUMED'</code>, <code>'EXPIRED'</code></td></tr>
+  <tr><td><code>expiresAt</code></td><td>DateTime</td><td>Not Null</td><td>Strict 10-minute expiration timestamp</td></tr>
+  <tr><td><code>createdAt</code></td><td>DateTime</td><td>Not Null, @default(now())</td><td>Challenge creation timestamp</td></tr>
+</table>
+<h4>4. <code>ViewedJob</code> (Synchronized Candidate Browsing History)</h4>
+<table>
+  <tr><th>Column</th><th>Type</th><th>Constraints</th><th>Description</th></tr>
+  <tr><td><code>id</code></td><td>String</td><td>PK, @default(uuid)</td><td>Unique view record ID</td></tr>
+  <tr><td><code>userId</code></td><td>String</td><td>FK -> User.id</td><td>Candidate owner ID</td></tr>
+  <tr><td><code>jobId</code></td><td>String</td><td>FK -> Job.job_id</td><td>Viewed listing ID</td></tr>
+  <tr><td><code>viewedAt</code></td><td>DateTime</td><td>Not Null, @default(now())</td><td>Updated on repeated visits</td></tr>
+</table>
+<p><i>Unique Constraint</i>: <code>@@unique([userId, jobId])</code></p>
+<hr />
+<h2>6. API Routes & Backend Functions</h2>
+<h3>6.1 Route Specification Matrix</h3>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Summary / Responsibility</th><th>Auth Required</th><th>Expected Request Body</th><th>Response Structure</th></tr>
+  <tr><td><code>GET/POST</code></td><td><code>/api/user/profile</code></td><td>Fetches or updates candidate profile, email lock, and SHA-256 fingerprint</td><td>Session (<code>401</code>)</td><td><code>{ name, phone, linkedin, applicationEmail, resumeUrl }</code></td><td><code>{ user: UserProfileObject }</code></td></tr>
+  <tr><td><code>POST</code></td><td><code>/api/user/runner-key</code></td><td>Issues a fresh <code>RUNNER_API_KEY</code> and persists its SHA-256 hash</td><td>Session (<code>401</code>)</td><td>None</td><td><code>{ runnerApiKey, maskedHint }</code></td></tr>
+  <tr><td><code>GET/POST</code></td><td><code>/api/user/views</code></td><td>Lists recently viewed jobs or upserts a <code>ViewedJob</code> record</td><td>Session (<code>401</code>)</td><td><code>{ jobId }</code></td><td><code>{ views }</code> or <code>{ view }</code></td></tr>
+  <tr><td><code>GET/POST</code></td><td><code>/api/user/applications</code></td><td>Fetches history/quota or creates/updates record under <code>SELECT ... FOR UPDATE</code> lock</td><td>Session or <code>RUNNER_API_KEY</code></td><td><code>{ company, title, url, status, source, preSubmitScreenshot, ... }</code></td><td><code>201 { application }</code> or <code>429</code></td></tr>
+  <tr><td><code>GET</code></td><td><code>/api/user/applications/[id]/proofs</code></td><td>Issues 300s presigned R2 GET URLs for owner-verified screenshots</td><td>Session (<code>401</code>/<code>403</code>/<code>404</code>)</td><td>None</td><td><code>{ preSubmitUrl, codeFilledUrl, finalUrl }</code></td></tr>
+  <tr><td><code>POST</code></td><td><code>/api/runner/uploads/presign</code></td><td>Generates user-scoped presigned R2 PUT upload URLs for PNG proofs</td><td><code>RUNNER_API_KEY</code></td><td><code>{ stage, contentType }</code></td><td><code>{ uploadUrl, objectKey }</code></td></tr>
+  <tr><td><code>POST</code></td><td><code>/api/runner/2fa</code></td><td>Registers a 2FA challenge and dispatches central Telegram prompt</td><td><code>RUNNER_API_KEY</code></td><td><code>{ tabId, company, jobTitle, screenshotKey }</code></td><td><code>{ challengeId, expiresAt }</code></td></tr>
+  <tr><td><code>GET/POST</code></td><td><code>/api/runner/2fa/[id]</code></td><td>Atomically consumes <code>'ANSWERED'</code> code (<code>CONSUMED</code>) or resolves manually</td><td><code>RUNNER_API_KEY</code></td><td><code>{ code }</code> on POST</td><td><code>{ status, code }</code></td></tr>
+  <tr><td><code>POST</code></td><td><code>/api/runner/sync</code></td><td>Syncs runner heartbeat, active config, quota, and queued applications</td><td><code>RUNNER_API_KEY</code></td><td><code>{ runnerStatus }</code></td><td><code>{ success, user, quota, preferences, targetCompanies, queuedJobs }</code></td></tr>
+  <tr><td><code>GET/DELETE</code></td><td><code>/api/telegram/link</code></td><td>Generates 15-minute pairing deep link or unlinks <code>telegramChatId</code></td><td>Session (<code>401</code>)</td><td>None</td><td><code>{ isLinked, token, deepLink }</code></td></tr>
+  <tr><td><code>POST</code></td><td><code>/api/telegram/webhook</code></td><td>Central Telegram webhook validating secret header, <code>/start</code>, and 2FA codes</td><td><code>TELEGRAM_WEBHOOK_SECRET</code></td><td>Telegram Update payload</td><td><code>{ ok: true, action }</code></td></tr>
+  <tr><td><code>POST</code></td><td><code>/api/telegram/verify</code></td><td>Internal token verification binding Telegram chat to user</td><td><code>TELEGRAM_WEBHOOK_SECRET</code></td><td><code>{ token, chatId }</code></td><td><code>{ success, userName }</code></td></tr>
+  <tr><td><code>POST</code></td><td><code>/api/chat</code></td><td>Context-grounded job Q&A via <code>@google/genai</code> and HF Router fallback</td><td>Public / Job Context</td><td><code>{ messages, jobContext }</code></td><td><code>{ content: string, provider: 'gemini' | 'huggingface' }</code></td></tr>
+</table>
+<hr />
+<h2>7. Security Hardening & Next-Phase Enhancements</h2>
+<h3>7.1 Completed Production Hardening (v3.0)</h3>
+<ul>
+  <li><b>Strict Session & Runner Key Isolation</b>: Replaced all unauthenticated query parameters and personal fallback defaults with <code>requireSessionUser</code> session checks and SHA-256 hashed <code>RUNNER_API_KEY</code> tokens. All <code>/api/user/*</code> and <code>/api/runner/*</code> routes are strictly scoped to the authenticated owner.</li>
+  <li><b>Centralized Webhook Telegram Architecture</b>: Eliminated local Telegraf polling and <code>TELEGRAM_BOT_TOKEN</code> from <code>auto-applier-ai</code>, preventing <code>409 Conflict</code> across concurrent users and validating all webhook updates with <code>TELEGRAM_WEBHOOK_SECRET</code>.</li>
+  <li><b>Private Cloudflare R2 Proof Pipeline</b>: Runner screenshots upload via presigned PUT URLs to private user-prefixed R2 keys (<code>proofs/&lt;userId&gt;/...</code>) and delete temporary local PNGs unless <code>KEEP_LOCAL_SCREENSHOTS=true</code>.</li>
+  <li><b>Atomic Quota & Lockfile Integrity</b>: Eliminated daily quota TOCTOU races with PostgreSQL <code>SELECT ... FOR UPDATE</code> row locks (<code>AUTO</code> submissions capped at <code>15/day</code>) and replaced non-atomic lockfile creation with <code>O_EXCL ('wx')</code> PID-aware self-healing in <code>lockManager.js</code>.</li>
+  <li><b>Upgraded AI & Brand Imagery</b>: Migrated both repositories to <code>@google/genai</code>, OpenAI-compatible HuggingFace Inference Router (<code>https://router.huggingface.co/v1/chat/completions</code>), and Logo.dev with deterministic monogram fallback.</li>
+</ul>
+<h3>7.2 Remaining Optional Enhancements</h3>
+<p>1. <b>Live Forex Rate Synchronization</b>: Replace static currency conversion constants in <code>src/lib/ingestion/shared.ts</code> with a cached daily feed from an open forex API.</p>
+<p>2. <b>Multimodal Native PDF Resume Extraction</b>: Upgrade candidate resume extraction with native server-side PDF text extraction or multimodal LLM parsing.</p>
+<hr />
+<p><i>End of Complete Architecture & Product Specification Document.</i></p>
+</body>
+</html>

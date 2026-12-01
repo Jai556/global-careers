@@ -75,8 +75,136 @@ model Job {
   visa_sponsorship    Boolean
   is_expired          Boolean  @default(false)
 
+  viewedBy            ViewedJob[]
+
   @@index([company_name])
   @@index([country])
   @@index([remote_status])
   @@unique([sourceId, sourceJobId])
 }
+
+model User {
+  id                      String              @id @default(cuid())
+  email                   String              @unique
+  emailVerified           Boolean             @default(false)
+  name                    String?
+  image                   String?
+  phone                   String?
+  linkedin                String?
+  resumeEmail             String?
+  applicationEmail        String?
+  applicationEmailLocked  Boolean             @default(false)
+  runnerApiKeyHash        String?             @unique
+  fingerprintHash         String?             @unique
+  resumeUrl               String?
+  resumeParsedText        String?             @db.Text
+  telegramChatId          String?             @unique
+  dailyApplicationsCount  Int                 @default(0)
+  lastApplicationDate     String?
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+
+  preferences             UserPreference?
+  targetCompanies         TargetCompany[]
+  applications            ApplicationRecord[]
+  linkTokens              TelegramLinkToken[]
+  twoFactorChallenges     TwoFactorChallenge[]
+  viewedJobs              ViewedJob[]
+}
+
+model UserPreference {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetRoles     String[]  @default(["Software Engineer", "SDE", "Backend Developer"])
+  preferredCities String[]  @default([])
+  workModes       String[]  @default(["remote", "onsite", "hybrid"])
+  experienceLevel String    @default("entry")
+  minSalary       Int?
+  openToRelocate  Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model TargetCompany {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName String
+  careerUrl   String
+  atsType     String?
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, careerUrl])
+}
+
+model ApplicationRecord {
+  id                   String   @id @default(cuid())
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId                String
+  company              String
+  title                String
+  url                  String
+  status               String   @default("QUEUED")
+  source               String   @default("AUTO") // "AUTO" | "MANUAL"
+  preSubmitScreenshot  String?
+  codeFilledScreenshot String?
+  finalScreenshot      String?
+  appliedAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, source, status])
+}
+
+model TwoFactorChallenge {
+  id                String   @id @default(uuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tabId             String
+  company           String
+  jobTitle          String
+  status            String   @default("PENDING") // PENDING | ANSWERED | CONSUMED | EXPIRED
+  screenshotKey     String?
+  code              String?
+  telegramMessageId String?
+  expiresAt         DateTime
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([userId, status])
+  @@index([expiresAt])
+}
+
+model ViewedJob {
+  id       String   @id @default(uuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId    String
+  job      Job      @relation(fields: [jobId], references: [job_id], onDelete: Cascade)
+  viewedAt DateTime @default(now())
+
+  @@unique([userId, jobId])
+  @@index([userId, viewedAt])
+}
+
+model TelegramLinkToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model JobMatchCache {
+  id           String   @id @default(cuid())
+  cacheKey     String   @unique
+  score        Int
+  matchReasons String?  @db.Text
+  createdAt    DateTime @default(now())
+}
+

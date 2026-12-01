@@ -2,11 +2,11 @@ import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from '.
 
 // VERIFIED working Lever slugs (tested live 2026-08-14)
 const LEVER_COMPANIES = [
-  { name: 'LinkedIn', slug: 'linkedin' },
-  { name: 'Meesho', slug: 'meesho' },
-  { name: 'Paytm', slug: 'paytm' },
-  { name: 'Anchorage Digital', slug: 'anchorage' },
-  { name: 'Anyscale', slug: 'anyscale' },
+  { name: 'LinkedIn', slug: 'linkedin', website: 'linkedin.com' },
+  { name: 'Meesho', slug: 'meesho', website: 'meesho.com' },
+  { name: 'Paytm', slug: 'paytm', website: 'paytm.com' },
+  { name: 'Anchorage Digital', slug: 'anchorage', website: 'anchorage.com' },
+  { name: 'Anyscale', slug: 'anyscale', website: 'anyscale.com' },
 ];
 
 function inferLocation(locationStr: string): { country: string; countryCode: string; city: string } {
@@ -65,8 +65,8 @@ export const LeverAdapter: JobSourceAdapter = {
               sourceJobId: rawJob.id,
               jobTitle: rawJob.text || 'Unknown Role',
               companyName: company.name,
-              companyLogoUrl: `https://logo.clearbit.com/${company.slug}.com`,
-              companyWebsite: null,
+              companyLogoUrl: null,
+              companyWebsite: company.website,
               country, countryCode, city,
               location: locationStr,
               locationOriginal: locationStr,

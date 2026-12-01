@@ -1,10 +1,22 @@
 import { prisma } from '../prisma';
 import { NormalizedJob } from '../sources/types';
+import { convertToINR } from './forex';
 
 export async function upsertJob(jobData: NormalizedJob) {
   if (!jobData.sourceId || !jobData.sourceJobId) {
     throw new Error('Cannot upsert job without sourceId and sourceJobId');
   }
+
+  // Calculate normalized INR compensation
+  const currency = jobData.salaryCurrency || 'USD';
+  const [inrMinRes, inrMaxRes] = await Promise.all([
+    convertToINR(jobData.salaryMin, currency),
+    convertToINR(jobData.salaryMax, currency)
+  ]);
+
+  const salaryInrMin = inrMinRes.inrAmount;
+  const salaryInrMax = inrMaxRes.inrAmount;
+  const rateDate = inrMaxRes.rateDate || inrMinRes.rateDate || new Date().toISOString();
 
   // Ensure deterministic Prisma ID creation for the global ID
   const jobId = `${jobData.sourceName.substring(0, 3).toLowerCase()}_${jobData.sourceJobId}`;
@@ -33,9 +45,12 @@ export async function upsertJob(jobData: NormalizedJob) {
       salary_disclosed: jobData.salaryDisclosed,
       salary_min: jobData.salaryMin,
       salary_max: jobData.salaryMax,
-      salary_currency: jobData.salaryCurrency || 'USD',
+      salary_currency: currency,
       salary_period: jobData.salaryPeriod || 'not_disclosed',
+      salary_inr_min: salaryInrMin,
+      salary_inr_max: salaryInrMax,
       salaryTextOriginal: jobData.salaryTextOriginal,
+      exchange_rate_date: rateDate,
       
       experience_required: jobData.experienceRequired,
       education_required: jobData.educationRequired,
@@ -72,10 +87,12 @@ export async function upsertJob(jobData: NormalizedJob) {
       salary_disclosed: jobData.salaryDisclosed,
       salary_min: jobData.salaryMin,
       salary_max: jobData.salaryMax,
-      salary_currency: jobData.salaryCurrency || 'USD',
+      salary_currency: currency,
       salary_period: jobData.salaryPeriod || 'not_disclosed',
+      salary_inr_min: salaryInrMin,
+      salary_inr_max: salaryInrMax,
       salaryTextOriginal: jobData.salaryTextOriginal,
-      exchange_rate_date: new Date().toISOString(), // stubbed for now
+      exchange_rate_date: rateDate,
       
       experience_required: jobData.experienceRequired,
       education_required: jobData.educationRequired,

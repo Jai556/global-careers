@@ -69,7 +69,10 @@ export default function Filters() {
           value={currentMinSalary}
           onChange={(e) => router.push(pathname + '?' + createQueryString('minSalary', e.target.value))}
         >
-          <option value="">Any Salary</option>
+          <option value="">Any Salary / Stipend</option>
+          <option value="180000">Internship (₹15k/mo+)</option>
+          <option value="300000">Internship (₹25k/mo+)</option>
+          <option value="600000">Junior SDE (₹6L+)</option>
           <option value="1500000">₹15L+</option>
           <option value="3000000">₹30L+</option>
           <option value="5000000">₹50L+</option>

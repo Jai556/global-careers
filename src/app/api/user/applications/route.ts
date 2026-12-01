@@ -1,0 +1,231 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
+import { authenticateRunnerRequest } from '@/lib/runnerAuth';
+
+const MAX_DAILY_APPLICATIONS = 15;
+
+function getTodayUtcString(): string {
+  return new Date().toISOString().split('T')[0];
+}
+
+/**
+ * GET /api/user/applications
+ * Returns unified AUTO + MANUAL application history and daily quota status from PostgreSQL.
+ */
+export async function GET() {
+  try {
+    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    if (errorResponse || !sessionUser) return errorResponse!;
+
+    const applications = await prisma.applicationRecord.findMany({
+      where: { userId: sessionUser.id },
+      orderBy: { appliedAt: 'desc' }
+    });
+
+    const today = getTodayUtcString();
+    const isNewDay = sessionUser.lastApplicationDate !== today;
+    const currentDailyCount = isNewDay ? 0 : sessionUser.dailyApplicationsCount;
+
+    return NextResponse.json({
+      applications,
+      dailyQuota: {
+        used: currentDailyCount,
+        limit: MAX_DAILY_APPLICATIONS,
+        remaining: Math.max(0, MAX_DAILY_APPLICATIONS - currentDailyCount)
+      }
+    });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+/**
+ * POST /api/user/applications
+ * Handles QUEUED jobs, MANUAL portal redirects, and autonomous runner submissions.
+ * Enforces an atomic 15/day quota under PostgreSQL SELECT ... FOR UPDATE row locking
+ * strictly for (status === 'SUBMITTED' && source === 'AUTO').
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const runnerUser = await authenticateRunnerRequest(req);
+    let activeUser = runnerUser;
+
+    if (!activeUser) {
+      const { user: sessionUser, errorResponse } = await requireSessionUser();
+      if (errorResponse || !sessionUser) return errorResponse!;
+      activeUser = sessionUser;
+    }
+
+    const body = await req.json();
+    const {
+      applicationId,
+      jobId,
+      company,
+      title,
+      url,
+      status = 'SUBMITTED',
+      source = runnerUser ? 'AUTO' : status === 'QUEUED' ? 'AUTO' : 'MANUAL',
+      preSubmitScreenshot,
+      codeFilledScreenshot,
+      finalScreenshot
+    } = body || {};
+
+    if (!company || !url) {
+      return NextResponse.json({ error: 'company and url are required' }, { status: 400 });
+    }
+
+    const normalizedSource = String(source).toUpperCase() === 'MANUAL' ? 'MANUAL' : 'AUTO';
+    const normalizedStatus = String(status).toUpperCase();
+
+    // Prevent web users from faking autonomous proof submissions directly
+    if (!runnerUser && normalizedSource === 'AUTO' && normalizedStatus !== 'QUEUED') {
+      return NextResponse.json(
+        { error: 'Only an authenticated desktop runner may record autonomous submissions.' },
+        { status: 403 }
+      );
+    }
+
+    // Deduplicate QUEUED entries outside quota deduction
+    if (normalizedStatus === 'QUEUED') {
+      const existingQueued = await prisma.applicationRecord.findFirst({
+        where: { userId: activeUser.id, url, status: 'QUEUED' }
+      });
+
+      if (existingQueued) {
+        return NextResponse.json({
+          application: existingQueued,
+          alreadyQueued: true
+        });
+      }
+    }
+
+    const txResult = await prisma.$transaction(
+      async (tx) => {
+        const lockedUsers = await tx.$queryRaw<
+          Array<{ id: string; dailyApplicationsCount: number; lastApplicationDate: string | null }>
+        >`SELECT id, "dailyApplicationsCount", "lastApplicationDate" FROM "User" WHERE id = ${activeUser.id} FOR UPDATE`;
+
+        if (!lockedUsers || lockedUsers.length === 0) {
+          return { statusCode: 404 as const, body: { error: 'User not found' } };
+        }
+
+        const userRow = lockedUsers[0];
+        const todayUtc = getTodayUtcString();
+        const usedBefore = userRow.lastApplicationDate !== todayUtc ? 0 : userRow.dailyApplicationsCount;
+        const consumesQuota = normalizedStatus === 'SUBMITTED' && normalizedSource === 'AUTO';
+
+        if (consumesQuota && usedBefore >= MAX_DAILY_APPLICATIONS) {
+          return {
+            statusCode: 429 as const,
+            body: {
+              error: 'Daily application limit (15/day) reached',
+              dailyQuota: {
+                used: usedBefore,
+                limit: MAX_DAILY_APPLICATIONS,
+                remaining: 0
+              }
+            }
+          };
+        }
+
+        const existingQueued =
+          normalizedStatus !== 'QUEUED'
+            ? applicationId
+              ? await tx.applicationRecord.findFirst({
+                  where: { id: applicationId, userId: activeUser.id }
+                })
+              : await tx.applicationRecord.findFirst({
+                  where: { userId: activeUser.id, url, status: 'QUEUED' }
+                })
+            : null;
+
+        const application = existingQueued
+          ? await tx.applicationRecord.update({
+              where: { id: existingQueued.id },
+              data: {
+                status: normalizedStatus,
+                source: normalizedSource,
+                preSubmitScreenshot: preSubmitScreenshot ?? existingQueued.preSubmitScreenshot,
+                codeFilledScreenshot: codeFilledScreenshot ?? existingQueued.codeFilledScreenshot,
+                finalScreenshot: finalScreenshot ?? existingQueued.finalScreenshot,
+                appliedAt: new Date()
+              }
+            })
+          : await tx.applicationRecord.create({
+              data: {
+                userId: activeUser.id,
+                jobId: jobId || `job_${Date.now()}`,
+                company,
+                title: title || 'Target Position',
+                url,
+                status: normalizedStatus,
+                source: normalizedSource,
+                preSubmitScreenshot: preSubmitScreenshot || null,
+                codeFilledScreenshot: codeFilledScreenshot || null,
+                finalScreenshot: finalScreenshot || null
+              }
+            });
+
+        const nextCount = consumesQuota ? usedBefore + 1 : usedBefore;
+
+        if (consumesQuota || userRow.lastApplicationDate !== todayUtc) {
+          await tx.user.update({
+            where: { id: activeUser.id },
+            data: {
+              dailyApplicationsCount: nextCount,
+              lastApplicationDate: todayUtc
+            }
+          });
+        }
+
+        return {
+          statusCode: 201 as const,
+          body: {
+            application,
+            dailyQuota: {
+              used: nextCount,
+              limit: MAX_DAILY_APPLICATIONS,
+              remaining: Math.max(0, MAX_DAILY_APPLICATIONS - nextCount)
+            }
+          }
+        };
+      },
+      { maxWait: 60000, timeout: 60000 }
+    );
+
+    return NextResponse.json(txResult.body, { status: txResult.statusCode });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+/**
+ * DELETE /api/user/applications?id=...
+ * Removes an owned application record.
+ */
+export async function DELETE(req: NextRequest) {
+  try {
+    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    if (errorResponse || !sessionUser) return errorResponse!;
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json({ error: 'Application ID is required' }, { status: 400 });
+    }
+
+    const res = await prisma.applicationRecord.deleteMany({
+      where: { id, userId: sessionUser.id }
+    });
+
+    if (res.count === 0) {
+      return NextResponse.json({ error: 'Application record not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}

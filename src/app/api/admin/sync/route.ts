@@ -2,13 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 import { adapters } from '../../../../lib/sources';
 import { upsertJob } from '../../../../lib/ingestion/upsertJob';
+import { requireSessionUser } from '../../../../lib/auth/getAuthenticatedUser';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-// This endpoint is used by the Admin Dashboard UI - no secret needed from user
-// It uses the server-side CRON_SECRET automatically
 export async function POST(request: NextRequest) {
+  const authHeader = request.headers.get('authorization');
+  const hasCronSecret = Boolean(process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`);
+
+  if (!hasCronSecret) {
+    const { errorResponse } = await requireSessionUser();
+    if (errorResponse) return errorResponse;
+  }
+
   const syncRun = await prisma.syncRun.create({
     data: { sourceName: 'All Adapters', status: 'RUNNING' }
   });

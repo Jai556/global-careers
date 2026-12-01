@@ -1,0 +1,100 @@
+import { NextResponse } from 'next/server';
+import crypto from 'crypto';
+import { prisma } from '@/lib/prisma';
+import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
+
+async function resolveBotUsername(): Promise<string> {
+  if (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME) {
+    return process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME.replace(/^@/, '').trim();
+  }
+
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (botToken) {
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${botToken}/getMe`, {
+        signal: AbortSignal.timeout(4000)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.result?.username) return data.result.username;
+      }
+    } catch {}
+  }
+
+  return 'autojobbbot';
+}
+
+/**
+ * GET /api/telegram/link
+ * Generates a short-lived (15 min) private one-time deep link for the authenticated user.
+ */
+export async function GET() {
+  try {
+    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    if (errorResponse || !sessionUser) return errorResponse!;
+
+    const botUsername = await resolveBotUsername();
+
+    if (sessionUser.telegramChatId) {
+      return NextResponse.json({
+        isLinked: true,
+        chatId: sessionUser.telegramChatId,
+        botUsername,
+        message: 'Telegram is already connected.'
+      });
+    }
+
+    await prisma.telegramLinkToken.deleteMany({
+      where: {
+        OR: [
+          { userId: sessionUser.id },
+          { expiresAt: { lt: new Date() } }
+        ]
+      }
+    });
+
+    const token = crypto.randomBytes(16).toString('hex');
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await prisma.telegramLinkToken.create({
+      data: {
+        userId: sessionUser.id,
+        token,
+        expiresAt
+      }
+    });
+
+    const deepLink = `https://t.me/${botUsername}?start=${token}`;
+
+    return NextResponse.json({
+      isLinked: false,
+      token,
+      botUsername,
+      command: `/start ${token}`,
+      expiresAt: expiresAt.toISOString(),
+      deepLink
+    });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+/**
+ * DELETE /api/telegram/link
+ * Unlinks Telegram from the authenticated user's account.
+ */
+export async function DELETE() {
+  try {
+    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    if (errorResponse || !sessionUser) return errorResponse!;
+
+    await prisma.user.update({
+      where: { id: sessionUser.id },
+      data: { telegramChatId: null }
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}

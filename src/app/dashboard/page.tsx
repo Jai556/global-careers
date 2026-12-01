@@ -5,10 +5,12 @@ import { useSearchParams } from 'next/navigation';
 import { useUserActivity, ActivityRecord } from '../../context/UserActivityContext';
 import styles from './dashboard.module.css';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import AutoApplierManager from '../../components/AutoApplier/AutoApplierManager';
+import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
 
 function DashboardContent() {
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<'applied' | 'viewed' | 'insights' | 'sync'>('viewed');
+  const [activeTab, setActiveTab] = useState<'auto-applier' | 'applied' | 'viewed' | 'insights' | 'sync'>('auto-applier');
   const [syncLogs, setSyncLogs] = useState<any[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState<any>(null);
@@ -17,7 +19,7 @@ function DashboardContent() {
 
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab === 'applied' || tab === 'viewed' || tab === 'insights' || tab === 'sync') {
+    if (tab === 'auto-applier' || tab === 'applied' || tab === 'viewed' || tab === 'insights' || tab === 'sync') {
       setActiveTab(tab as any);
     }
   }, [searchParams]);
@@ -103,11 +105,12 @@ function DashboardContent() {
               {records.map(record => (
                 <div key={record.id} className={styles.recordCard}>
                   <div className={styles.recordInfo}>
-                    {record.companyDomain ? (
-                      <img src={`https://logo.clearbit.com/${record.companyDomain}?size=48`} alt={record.companyName} className={styles.recordLogo} onError={(e) => (e.currentTarget.style.display = 'none')} />
-                    ) : (
-                      <div className={styles.recordLogoFallback}>{record.companyName.charAt(0)}</div>
-                    )}
+                    <CompanyLogo
+                      companyName={record.companyName}
+                      companyWebsite={record.companyDomain}
+                      size={40}
+                      className={styles.recordLogo}
+                    />
                     <div>
                       <h4 className={styles.recordCompany}>{record.companyName}</h4>
                       <p className={styles.recordRole}>{record.jobTitle}</p>
@@ -128,6 +131,7 @@ function DashboardContent() {
   return (
     <>
       <div className={styles.tabs}>
+        <button className={`${styles.tab} ${activeTab === 'auto-applier' ? styles.activeTab : ''}`} onClick={() => setActiveTab('auto-applier')}>⚡ Auto-Applier</button>
         <button className={`${styles.tab} ${activeTab === 'viewed' ? styles.activeTab : ''}`} onClick={() => setActiveTab('viewed')}>Recently Viewed</button>
         <button className={`${styles.tab} ${activeTab === 'applied' ? styles.activeTab : ''}`} onClick={() => setActiveTab('applied')}>Applied Jobs</button>
         <button className={`${styles.tab} ${activeTab === 'insights' ? styles.activeTab : ''}`} onClick={() => setActiveTab('insights')}>Graph Insights</button>
@@ -135,6 +139,10 @@ function DashboardContent() {
       </div>
 
       <div className={styles.content}>
+        {activeTab === 'auto-applier' && (
+          <AutoApplierManager />
+        )}
+
         {activeTab === 'viewed' && (
           <div>
             <h2 className={styles.sectionTitle}>Recently Viewed Companies</h2>

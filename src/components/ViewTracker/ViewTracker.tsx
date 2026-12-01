@@ -10,9 +10,10 @@ export default function ViewTracker({ job }: { job: Job }) {
   useEffect(() => {
     addViewed({
       companyName: job.company_name,
-      companyDomain: job.company_website?.replace('https://', '') || '',
+      companyDomain: job.company_website?.replace(/^https?:\/\//, '') || '',
       jobId: job.job_id,
-      jobTitle: job.job_title
+      jobTitle: job.job_title,
+      applyUrl: job.application_url
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job.job_id]);

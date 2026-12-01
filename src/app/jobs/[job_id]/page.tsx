@@ -5,6 +5,8 @@ import { prisma } from '../../../lib/prisma';
 import styles from './job-detail.module.css';
 import ViewTracker from '../../../components/ViewTracker/ViewTracker';
 import AIBot from '../../../components/AIBot/AIBot';
+import QueueAutoApplyButton from '../../../components/AutoApplier/QueueAutoApplyButton';
+import CompanyLogo from '../../../components/CompanyLogo/CompanyLogo';
 
 export default async function JobDetailPage({
   params
@@ -57,8 +59,6 @@ export default async function JobDetailPage({
   const formattedInr = job.salary_currency !== 'INR' ? formatInr(job.salary_inr_min, job.salary_inr_max) : null;
   const postedDate = new Date(job.posted_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const verifiedDate = new Date(job.last_checked).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  const domain = job.company_website?.replace('https://', '')?.replace('http://', '')?.split('/')[0];
-  const logoUrl = job.company_logo_url || (domain ? `https://logo.clearbit.com/${domain}?size=64` : null);
 
   return (
     <div className={`container ${styles.detailContainer}`}>
@@ -75,11 +75,14 @@ export default async function JobDetailPage({
             <h1 className={styles.jobTitle}>{job.job_title}</h1>
             
             <div className={styles.companyRow}>
-              {logoUrl ? (
-                <img src={logoUrl} alt={job.company_name} className={styles.companyLogo} onError={(e) => (e.currentTarget.style.display = 'none')} />
-              ) : (
-                <Building2 size={20} className={styles.icon} />
-              )}
+              <CompanyLogo
+                companyName={job.company_name}
+                companyWebsite={job.company_website}
+                applyUrl={job.application_url}
+                storedLogoUrl={job.company_logo_url}
+                size={28}
+                className={styles.companyLogo}
+              />
               <span className={styles.companyName}>{job.company_name}</span>
             </div>
             
@@ -97,10 +100,18 @@ export default async function JobDetailPage({
             </div>
 
             <div className={styles.applyWrapper}>
-              <a href={job.application_url} target="_blank" rel="noopener noreferrer" className={styles.applyButton}>
-                Apply on original website
-              </a>
-              <span className={styles.sourceText}>You will be redirected to {job.source_name}</span>
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <a href={job.application_url} target="_blank" rel="noopener noreferrer" className={styles.applyButton}>
+                  Apply on original website
+                </a>
+                <QueueAutoApplyButton
+                  company={job.company_name}
+                  title={job.job_title}
+                  url={job.application_url}
+                  jobId={job.job_id}
+                />
+              </div>
+              <span className={styles.sourceText}>You will be redirected to {job.source_name}, or click Auto-Apply to queue for your runner.</span>
             </div>
           </div>
 

@@ -3,6 +3,7 @@ import './globals.css';
 import Header from '../components/Header/Header';
 import { UserActivityProvider } from '../context/UserActivityContext';
 import WaterEffect from '../components/Effects/WaterEffect';
+import AuthSessionProvider from '../components/Auth/AuthSessionProvider';
 
 export const metadata: Metadata = {
   title: 'Global Careers | Find High-Paying Jobs Worldwide',
@@ -17,13 +18,15 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <UserActivityProvider>
-          <WaterEffect />
-          <Header />
-          <main>
-            {children}
-          </main>
-        </UserActivityProvider>
+        <AuthSessionProvider>
+          <UserActivityProvider>
+            <WaterEffect />
+            <Header />
+            <main>
+              {children}
+            </main>
+          </UserActivityProvider>
+        </AuthSessionProvider>
       </body>
     </html>
   );

@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { Search, MapPin, Briefcase } from 'lucide-react';
+import { MapPin, Briefcase } from 'lucide-react';
 import { prisma } from '../../lib/prisma';
 import styles from './companies.module.css';
 import Filters from '../../components/Filters/Filters';
+import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
 
 export default async function CompaniesPage({
   searchParams,
@@ -94,12 +95,12 @@ export default async function CompaniesPage({
             {companies.map(company => (
               <div key={company.name} className={styles.companyCard}>
                 <div className={styles.cardHeader}>
-                  {company.domain ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src={`https://logo.clearbit.com/${company.domain}?size=64`} alt={company.name} className={styles.companyLogo} />
-                  ) : (
-                    <div className={styles.logoFallback}>{company.name.charAt(0)}</div>
-                  )}
+                  <CompanyLogo
+                    companyName={company.name}
+                    companyWebsite={company.domain}
+                    size={50}
+                    className={styles.companyLogo}
+                  />
                   <h3 className={styles.companyName}>{company.name}</h3>
                 </div>
                 
