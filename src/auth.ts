@@ -8,6 +8,7 @@ const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.AUTH_
 export const isGoogleOAuthConfigured = Boolean(googleClientId && googleClientSecret);
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
   providers: [
     Google({
       clientId: googleClientId,
