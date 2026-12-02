@@ -1,5 +1,176 @@
 import { PDFDocument } from 'pdf-lib';
-import { PDFParse } from 'pdf-parse';
+import type { PDFParse as PDFParseClass } from 'pdf-parse';
+
+function ensurePdfJsPolyfills() {
+  const g = globalThis as Record<string, unknown>;
+
+  if (typeof g.DOMMatrix === 'undefined') {
+    class DOMMatrixPolyfill {
+      a: number;
+      b: number;
+      c: number;
+      d: number;
+      e: number;
+      f: number;
+
+      constructor(init?: number[] | string | { a?: number; b?: number; c?: number; d?: number; e?: number; f?: number }) {
+        this.a = 1;
+        this.b = 0;
+        this.c = 0;
+        this.d = 1;
+        this.e = 0;
+        this.f = 0;
+
+        if (Array.isArray(init)) {
+          if (init.length === 6) {
+            [this.a, this.b, this.c, this.d, this.e, this.f] = init;
+          } else if (init.length === 16) {
+            this.a = init[0] ?? 1;
+            this.b = init[1] ?? 0;
+            this.c = init[4] ?? 0;
+            this.d = init[5] ?? 1;
+            this.e = init[12] ?? 0;
+            this.f = init[13] ?? 0;
+          }
+        } else if (init && typeof init === 'object') {
+          this.a = init.a ?? 1;
+          this.b = init.b ?? 0;
+          this.c = init.c ?? 0;
+          this.d = init.d ?? 1;
+          this.e = init.e ?? 0;
+          this.f = init.f ?? 0;
+        }
+      }
+
+      get m11() { return this.a; }
+      get m12() { return this.b; }
+      get m21() { return this.c; }
+      get m22() { return this.d; }
+      get m41() { return this.e; }
+      get m42() { return this.f; }
+      get is2D() { return true; }
+      get isIdentity() {
+        return this.a === 1 && this.b === 0 && this.c === 0 && this.d === 1 && this.e === 0 && this.f === 0;
+      }
+
+      static fromMatrix(other?: DOMMatrixPolyfill) {
+        return new DOMMatrixPolyfill(other);
+      }
+
+      multiply(other: DOMMatrixPolyfill) {
+        return new DOMMatrixPolyfill([
+          this.a * other.a + this.c * other.b,
+          this.b * other.a + this.d * other.b,
+          this.a * other.c + this.c * other.d,
+          this.b * other.c + this.d * other.d,
+          this.a * other.e + this.c * other.f + this.e,
+          this.b * other.e + this.d * other.f + this.f,
+        ]);
+      }
+
+      multiplySelf(other: DOMMatrixPolyfill) {
+        const res = this.multiply(other);
+        this.a = res.a; this.b = res.b; this.c = res.c;
+        this.d = res.d; this.e = res.e; this.f = res.f;
+        return this;
+      }
+
+      preMultiplySelf(other: DOMMatrixPolyfill) {
+        const res = new DOMMatrixPolyfill(other).multiply(this);
+        this.a = res.a; this.b = res.b; this.c = res.c;
+        this.d = res.d; this.e = res.e; this.f = res.f;
+        return this;
+      }
+
+      translate(tx = 0, ty = 0) {
+        return this.multiply(new DOMMatrixPolyfill([1, 0, 0, 1, tx, ty]));
+      }
+
+      translateSelf(tx = 0, ty = 0) {
+        return this.multiplySelf(new DOMMatrixPolyfill([1, 0, 0, 1, tx, ty]));
+      }
+
+      scale(sx = 1, sy = sx) {
+        return this.multiply(new DOMMatrixPolyfill([sx, 0, 0, sy, 0, 0]));
+      }
+
+      scaleSelf(sx = 1, sy = sx) {
+        return this.multiplySelf(new DOMMatrixPolyfill([sx, 0, 0, sy, 0, 0]));
+      }
+
+      invertSelf() {
+        const det = this.a * this.d - this.b * this.c;
+        if (!det) {
+          this.a = NaN; this.b = NaN; this.c = NaN; this.d = NaN; this.e = NaN; this.f = NaN;
+          return this;
+        }
+        const a = this.d / det;
+        const b = -this.b / det;
+        const c = -this.c / det;
+        const d = this.a / det;
+        const e = (this.c * this.f - this.d * this.e) / det;
+        const f = (this.b * this.e - this.a * this.f) / det;
+        this.a = a; this.b = b; this.c = c; this.d = d; this.e = e; this.f = f;
+        return this;
+      }
+
+      inverse() {
+        return new DOMMatrixPolyfill(this).invertSelf();
+      }
+
+      transformPoint(point?: { x?: number; y?: number; z?: number; w?: number }) {
+        const x = point?.x ?? 0;
+        const y = point?.y ?? 0;
+        return {
+          x: this.a * x + this.c * y + this.e,
+          y: this.b * x + this.d * y + this.f,
+          z: point?.z ?? 0,
+          w: point?.w ?? 1,
+        };
+      }
+    }
+    g.DOMMatrix = DOMMatrixPolyfill;
+  }
+
+  if (typeof g.ImageData === 'undefined') {
+    class ImageDataPolyfill {
+      data: Uint8ClampedArray;
+      width: number;
+      height: number;
+      colorSpace = 'srgb';
+
+      constructor(dataOrWidth: Uint8ClampedArray | number, widthOrHeight: number, height?: number) {
+        if (typeof dataOrWidth === 'number') {
+          this.width = dataOrWidth;
+          this.height = widthOrHeight;
+          this.data = new Uint8ClampedArray(this.width * this.height * 4);
+        } else {
+          this.data = dataOrWidth;
+          this.width = widthOrHeight;
+          this.height = height ?? Math.floor(dataOrWidth.length / (widthOrHeight * 4));
+        }
+      }
+    }
+    g.ImageData = ImageDataPolyfill;
+  }
+
+  if (typeof g.Path2D === 'undefined') {
+    class Path2DPolyfill {
+      addPath() {}
+      closePath() {}
+      moveTo() {}
+      lineTo() {}
+      bezierCurveTo() {}
+      quadraticCurveTo() {}
+      arc() {}
+      arcTo() {}
+      ellipse() {}
+      rect() {}
+      roundRect() {}
+    }
+    g.Path2D = Path2DPolyfill;
+  }
+}
 
 export interface ParsedResumeResult {
   name: string | null;
@@ -168,14 +339,16 @@ export async function extractHyperlinksFromPDF(pdfBuffer: Buffer): Promise<strin
  * Extracts full plaintext from PDF document using PDFParse.
  */
 export async function extractTextFromPDF(pdfBuffer: Buffer): Promise<string> {
-  let parser: PDFParse | null = null;
+  let parser: PDFParseClass | null = null;
   try {
+    ensurePdfJsPolyfills();
+    const { PDFParse } = await import('pdf-parse');
     const uint8 = new Uint8Array(pdfBuffer);
     parser = new PDFParse(uint8);
     const result = await parser.getText();
     return typeof result?.text === 'string' ? result.text : '';
   } catch (err: any) {
-    console.warn('[PDF Text Extractor Warning]:', err.message);
+    console.warn('[PDF Text Extractor Warning]:', err?.message || String(err));
     return '';
   } finally {
     await parser?.destroy?.().catch(() => {});

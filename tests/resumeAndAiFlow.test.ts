@@ -27,6 +27,7 @@ vi.mock('@/lib/llmClient', async (importOriginal) => {
 });
 
 import { prisma } from '@/lib/prisma';
+import { extractTextFromPDF } from '@/lib/resume/parseResume';
 import { handleUserResumeUpload } from '@/lib/resume/processResumeUpload';
 import { analyzeResumeAndPreferences } from '@/lib/resume/analyzeResume';
 import { POST as postRecommend } from '@/app/api/user/resume/recommend/route';
@@ -190,5 +191,35 @@ describe('Resume Upload Auto-Fill, Preferences Recommendation & AI Resume Chat',
     expect(chatJson.resumeMatch.llmConsentGranted).toBe(true);
     expect(chatJson.resumeMatch.matchScore).toBeGreaterThan(40);
     expect(chatJson.content).toContain('Based on your resume');
+  });
+
+  it('installs DOMMatrix/ImageData/Path2D polyfills and extracts PDF text even without browser or canvas globals', async () => {
+    const g = globalThis as Record<string, unknown>;
+    const prevDOMMatrix = g.DOMMatrix;
+    const prevImageData = g.ImageData;
+    const prevPath2D = g.Path2D;
+
+    delete g.DOMMatrix;
+    delete g.ImageData;
+    delete g.Path2D;
+
+    try {
+      const pdfDoc = await PDFDocument.create();
+      const page = pdfDoc.addPage();
+      const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      page.drawText('Praveen Kumar\nReact TypeScript Node.js', { x: 50, y: 700, font, size: 12 });
+      const pdfBytes = Buffer.from(await pdfDoc.save());
+
+      const extracted = await extractTextFromPDF(pdfBytes);
+      expect(extracted).toContain('Praveen Kumar');
+      expect(extracted).toContain('React TypeScript Node.js');
+      expect(typeof g.DOMMatrix).toBe('function');
+      expect(typeof g.ImageData).toBe('function');
+      expect(typeof g.Path2D).toBe('function');
+    } finally {
+      if (prevDOMMatrix !== undefined) g.DOMMatrix = prevDOMMatrix;
+      if (prevImageData !== undefined) g.ImageData = prevImageData;
+      if (prevPath2D !== undefined) g.Path2D = prevPath2D;
+    }
   });
 });
