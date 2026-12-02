@@ -76,97 +76,102 @@ export const GreenhouseAdapter: JobSourceAdapter = {
     const warnings: string[] = [];
     const jobs: NormalizedJob[] = [];
 
-    for (const company of GREENHOUSE_COMPANIES) {
+    const batchSize = 5;
+    for (let i = 0; i < GREENHOUSE_COMPANIES.length; i += batchSize) {
       if (context.signal?.aborted) break;
-      const { signal, cleanup } = createCombinedSignal(context.signal, 15000);
-      try {
-        const response = await fetch(
-          `${this.baseUrl}/${company.boardToken}/jobs`,
-          { signal }
-        );
-        cleanup();
-
-        if (!response.ok) {
-          warnings.push(`Greenhouse: ${company.name} responded ${response.status} - skipping`);
-          continue;
-        }
-
-        const data = await response.json();
-        const rawJobs = data.jobs || [];
-
-        for (const rawJob of rawJobs) {
+      const batch = GREENHOUSE_COMPANIES.slice(i, i + batchSize);
+      const batchResults = await Promise.allSettled(
+        batch.map(async (company) => {
+          const localWarnings: string[] = [];
+          const localJobs: NormalizedJob[] = [];
+          const { signal, cleanup } = createCombinedSignal(context.signal, 15000);
           try {
-            const locationName = rawJob.location?.name || 'Not specified';
-            const { country, countryCode, city } = inferLocation(locationName);
+            const response = await fetch(
+              `${this.baseUrl}/${company.boardToken}/jobs`,
+              { signal }
+            );
+            cleanup();
 
-            // Detect remote from metadata if available
-            const workplaceType = rawJob.metadata?.find((m: any) => m.name === 'Workplace Type')?.value || '';
-            let remoteStatus: 'remote' | 'hybrid' | 'on-site' = 'on-site';
-            if (workplaceType.toLowerCase().includes('remote') || locationName.toLowerCase().includes('remote')) {
-              remoteStatus = 'remote';
-            } else if (workplaceType.toLowerCase().includes('hybrid')) {
-              remoteStatus = 'hybrid';
+            if (!response.ok) {
+              localWarnings.push(`Greenhouse: ${company.name} responded ${response.status} - skipping`);
+              return { jobs: localJobs, warnings: localWarnings };
             }
 
-            const applicationUrl = rawJob.absolute_url;
+            const data = await response.json();
+            const rawJobs = data.jobs || [];
 
-            const normalized: NormalizedJob = {
-              sourceId: context.sourceId,
-              sourceName: this.name,
-              sourceJobId: String(rawJob.id),
+            for (const rawJob of rawJobs) {
+              try {
+                const locationName = rawJob.location?.name || 'Not specified';
+                const { country, countryCode, city } = inferLocation(locationName);
 
-              jobTitle: rawJob.title || 'Unknown Role',
-              companyName: company.name,
-              companyLogoUrl: null,
-              companyWebsite: company.website,
+                const workplaceType = rawJob.metadata?.find((m: any) => m.name === 'Workplace Type')?.value || '';
+                let remoteStatus: 'remote' | 'hybrid' | 'on-site' = 'on-site';
+                if (workplaceType.toLowerCase().includes('remote') || locationName.toLowerCase().includes('remote')) {
+                  remoteStatus = 'remote';
+                } else if (workplaceType.toLowerCase().includes('hybrid')) {
+                  remoteStatus = 'hybrid';
+                }
 
-              country,
-              countryCode,
-              city,
-              location: locationName,
-              locationOriginal: locationName,
+                const applicationUrl = rawJob.absolute_url;
 
-              remoteStatus,
-
-              salaryDisclosed: false,
-              salaryTextOriginal: null,
-              salaryMin: null,
-              salaryMax: null,
-              salaryCurrency: null,
-              salaryPeriod: 'not_disclosed',
-
-              experienceRequired: 'Experience Required',
-              educationRequired: 'Degree Preferred',
-              skills: [],
-              jobType: 'full-time',
-              jobDescription: '',
-
-              sourceUrl: applicationUrl,
-              applicationUrl,
-
-              postedDate: rawJob.first_published ? new Date(rawJob.first_published) : context.fetchedAt,
-              lastChecked: context.fetchedAt,
-              lastSeenAt: context.fetchedAt,
-
-              language: rawJob.language || 'en',
-              visaSponsorship: false,
-              isStartup: false,
-              isExpired: false,
-            };
-
-            jobs.push(normalized);
+                localJobs.push({
+                  sourceId: context.sourceId,
+                  sourceName: this.name,
+                  sourceJobId: String(rawJob.id),
+                  jobTitle: rawJob.title || 'Unknown Role',
+                  companyName: company.name,
+                  companyLogoUrl: null,
+                  companyWebsite: company.website,
+                  country,
+                  countryCode,
+                  city,
+                  location: locationName,
+                  locationOriginal: locationName,
+                  remoteStatus,
+                  salaryDisclosed: false,
+                  salaryTextOriginal: null,
+                  salaryMin: null,
+                  salaryMax: null,
+                  salaryCurrency: null,
+                  salaryPeriod: 'not_disclosed',
+                  experienceRequired: 'Experience Required',
+                  educationRequired: 'Degree Preferred',
+                  skills: [],
+                  jobType: 'full-time',
+                  jobDescription: '',
+                  sourceUrl: applicationUrl,
+                  applicationUrl,
+                  postedDate: rawJob.first_published ? new Date(rawJob.first_published) : context.fetchedAt,
+                  lastChecked: context.fetchedAt,
+                  lastSeenAt: context.fetchedAt,
+                  language: rawJob.language || 'en',
+                  visaSponsorship: false,
+                  isStartup: false,
+                  isExpired: false,
+                });
+              } catch (e: any) {
+                localWarnings.push(`Greenhouse: Error parsing job ${rawJob.id} for ${company.name}: ${e.message}`);
+              }
+            }
           } catch (e: any) {
-            warnings.push(`Greenhouse: Error parsing job ${rawJob.id} for ${company.name}: ${e.message}`);
+            cleanup();
+            if (context.signal?.aborted) throw e;
+            localWarnings.push(`Greenhouse: Failed to fetch ${company.name}: ${e.message}`);
           }
+          return { jobs: localJobs, warnings: localWarnings };
+        })
+      );
+
+      for (const outcome of batchResults) {
+        if (outcome.status === 'fulfilled') {
+          jobs.push(...outcome.value.jobs);
+          warnings.push(...outcome.value.warnings);
         }
+      }
 
-        // Small delay to be respectful to the API
-        await new Promise(r => setTimeout(r, 200));
-
-      } catch (e: any) {
-        cleanup();
-        if (context.signal?.aborted) throw e;
-        warnings.push(`Greenhouse: Failed to fetch ${company.name}: ${e.message}`);
+      if (i + batchSize < GREENHOUSE_COMPANIES.length) {
+        await new Promise(r => setTimeout(r, 150));
       }
     }
 

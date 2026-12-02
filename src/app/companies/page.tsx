@@ -1,15 +1,41 @@
 import Link from 'next/link';
 import { MapPin, Briefcase } from 'lucide-react';
 import { prisma } from '../../lib/prisma';
+import { scheduleAutoSyncIfDue } from '../../lib/ingestion/autoSync';
 import styles from './companies.module.css';
 import Filters from '../../components/Filters/Filters';
 import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
+import TrackCompanyButton from '../../components/Companies/TrackCompanyButton';
+
+function inferCareerBoardUrl(companyWebsite?: string | null, applyUrl?: string | null): string {
+  if (applyUrl) {
+    try {
+      const parsed = new URL(applyUrl);
+      const host = parsed.hostname.toLowerCase();
+      const firstSegment = parsed.pathname.split('/').filter(Boolean)[0];
+      if (
+        (host === 'boards.greenhouse.io' || host === 'job-boards.greenhouse.io' || host === 'jobs.lever.co') &&
+        firstSegment
+      ) {
+        return `https://${host}/${firstSegment}`;
+      }
+      if (!companyWebsite) {
+        return parsed.origin;
+      }
+    } catch {
+      // fall through
+    }
+  }
+  const cleanSite = (companyWebsite || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  return cleanSite ? `https://${cleanSite}` : 'https://globalcareers.local';
+}
 
 export default async function CompaniesPage({
   searchParams,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
+  await scheduleAutoSyncIfDue();
   const params = await searchParams;
   
   const skill = typeof params.skill === 'string' ? params.skill.toLowerCase() : '';
@@ -20,8 +46,8 @@ export default async function CompaniesPage({
   const minSalaryStr = typeof params.minSalary === 'string' ? params.minSalary : '';
   const minSalary = minSalaryStr ? parseInt(minSalaryStr, 10) : 0;
 
-  // Build Prisma where clause
-  const where: any = {};
+  // Build Prisma where clause — exclude expired listings so dead companies disappear automatically
+  const where: any = { is_expired: false };
   if (skill) {
     where.OR = [
       { company_name: { contains: skill, mode: 'insensitive' } },
@@ -39,12 +65,13 @@ export default async function CompaniesPage({
     where.experience_required = { not: { contains: '0 years' } };
   }
 
-  // Fetch jobs from Prisma
+  // Fetch active jobs from Prisma
   const jobs = await prisma.job.findMany({
     where,
     select: {
       company_name: true,
       company_website: true,
+      application_url: true,
       country: true,
       job_title: true,
     }
@@ -58,6 +85,7 @@ export default async function CompaniesPage({
       companiesMap.set(job.company_name, {
         name: job.company_name,
         domain: job.company_website,
+        careerBoardUrl: inferCareerBoardUrl(job.company_website, job.application_url),
         jobsCount: 1,
         locations: new Set([job.country]),
         roles: new Set([job.job_title]),
@@ -125,6 +153,10 @@ export default async function CompaniesPage({
                   <Link href={`/jobs?skill=${encodeURIComponent(company.name)}`} className={styles.viewJobsBtn}>
                     View Jobs
                   </Link>
+                  <TrackCompanyButton
+                    companyName={company.name}
+                    careerUrl={company.careerBoardUrl}
+                  />
                 </div>
               </div>
             ))}

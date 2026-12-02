@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { prisma } from '../../lib/prisma';
+import { scheduleAutoSyncIfDue } from '../../lib/ingestion/autoSync';
 import JobCard from '../../components/JobCard/JobCard';
 import Filters from '../../components/Filters/Filters';
 import styles from './jobs.module.css';
@@ -9,6 +10,7 @@ export default async function JobsPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
+  await scheduleAutoSyncIfDue();
   const params = await searchParams;
   
   const country = typeof params.country === 'string' ? params.country : '';
@@ -19,8 +21,8 @@ export default async function JobsPage({
   const startup = params.startup === 'true';
   const experience = typeof params.experience === 'string' ? params.experience : '';
 
-  // Build Prisma where clause
-  const where: any = {};
+  // Build Prisma where clause — exclude expired listings automatically
+  const where: any = { is_expired: false };
   
   if (country) where.country = country;
   if (remote) where.remote_status = remote;

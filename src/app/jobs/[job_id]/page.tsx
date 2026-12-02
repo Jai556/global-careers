@@ -5,7 +5,7 @@ import { prisma } from '../../../lib/prisma';
 import styles from './job-detail.module.css';
 import ViewTracker from '../../../components/ViewTracker/ViewTracker';
 import AIBot from '../../../components/AIBot/AIBot';
-import QueueAutoApplyButton from '../../../components/AutoApplier/QueueAutoApplyButton';
+import JobDetailActions from '../../../components/JobDetailActions/JobDetailActions';
 import CompanyLogo from '../../../components/CompanyLogo/CompanyLogo';
 
 export default async function JobDetailPage({
@@ -100,17 +100,14 @@ export default async function JobDetailPage({
             </div>
 
             <div className={styles.applyWrapper}>
-              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                <a href={job.application_url} target="_blank" rel="noopener noreferrer" className={styles.applyButton}>
-                  Apply on original website
-                </a>
-                <QueueAutoApplyButton
-                  company={job.company_name}
-                  title={job.job_title}
-                  url={job.application_url}
-                  jobId={job.job_id}
-                />
-              </div>
+              <JobDetailActions
+                jobId={job.job_id}
+                companyName={job.company_name}
+                companyWebsite={job.company_website}
+                jobTitle={job.job_title}
+                applicationUrl={job.application_url}
+                applyButtonClassName={styles.applyButton}
+              />
               <span className={styles.sourceText}>Open the application directly on {job.source_name}, or click Save Job to track it in your Dashboard.</span>
             </div>
           </div>

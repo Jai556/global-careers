@@ -24,7 +24,8 @@ import {
   Sparkles
 } from 'lucide-react';
 import { queueJobForUser } from '../../lib/autoApplyClient';
-import type { ActivityRecord } from '../../context/UserActivityContext';
+import { formatDaysAgo } from '../../lib/dateUtils';
+import { useUserActivity, type ActivityRecord } from '../../context/UserActivityContext';
 
 export type WorkspaceSection = 'profile' | 'companies' | 'applied' | 'privacy';
 
@@ -46,6 +47,9 @@ function toPlainEnglishStatus(status: string): string {
   const s = (status || '').toUpperCase();
   if (s === 'SUBMITTED' || s === 'COMPLETED') return 'APPLIED';
   if (s === 'QUEUED') return 'SAVED';
+  if (s === 'INTERVIEW') return 'INTERVIEWING';
+  if (s === 'SELECTED') return 'GOT SELECTED';
+  if (s === 'REJECTED') return 'REJECTED';
   if (s === 'NEEDS_REVIEW') return 'NEEDS REVIEW';
   if (s === 'FAILED') return 'FAILED';
   return s || 'SAVED';
@@ -56,6 +60,7 @@ export default function AutoApplierManager({
   localAppliedJobs = []
 }: AutoApplierManagerProps) {
   const { data: session, status: sessionStatus } = useSession();
+  const { addApplied, updateApplicationStatus, refreshActivity } = useUserActivity();
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
@@ -353,6 +358,7 @@ export default function AutoApplierManager({
           setNewCompany('');
           setNewUrl('');
         }
+        await refreshActivity();
         setMessage({
           text: data.warning || `Added ${cName} to your saved companies!`,
           type: 'success'
@@ -370,6 +376,7 @@ export default function AutoApplierManager({
       const res = await fetch(`/api/user/companies?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (res.ok) {
         setCompanies(companies.filter(c => c.id !== id));
+        await refreshActivity();
       }
     } catch {}
   };
@@ -408,7 +415,7 @@ export default function AutoApplierManager({
     setMessage(null);
     const result = await queueJobForUser({ company: companyName, title, url });
     if (result.ok) {
-      loadApplications();
+      await Promise.all([loadApplications(), refreshActivity()]);
       setMessage({
         text: result.alreadyQueued
           ? `"${title}" at ${companyName} is already saved in Applications.`
@@ -428,8 +435,41 @@ export default function AutoApplierManager({
       const res = await queueJobForUser({ company: companyName, title: job.title, url: job.url });
       if (res.ok && !res.alreadyQueued) added++;
     }
-    loadApplications();
+    await Promise.all([loadApplications(), refreshActivity()]);
     setMessage({ text: `Saved ${added} matching role(s) from ${companyName} to your Applications list.`, type: 'success' });
+  };
+
+  const handleTrackScannedApply = async (companyName: string, title: string, url: string) => {
+    await addApplied({
+      companyName,
+      companyDomain: '',
+      jobTitle: title,
+      applyUrl: url
+    });
+    await loadApplications();
+  };
+
+  const handleStageChange = async (app: any, nextStatus: string) => {
+    const ok = await updateApplicationStatus(app.id, nextStatus);
+    if (ok) {
+      setApplications(prev =>
+        prev.map(item =>
+          item.id === app.id
+            ? {
+                ...item,
+                status: nextStatus,
+                appliedAt: item.status === 'QUEUED' && nextStatus === 'SUBMITTED' ? new Date().toISOString() : item.appliedAt
+              }
+            : item
+        )
+      );
+      setMessage({
+        text: `Updated ${app.company} (${app.title}) to ${toPlainEnglishStatus(nextStatus)}.`,
+        type: 'success'
+      });
+    } else {
+      setMessage({ text: 'Could not update application stage right now.', type: 'error' });
+    }
   };
 
   const handleSaveDirectUrl = async () => {
@@ -452,6 +492,7 @@ export default function AutoApplierManager({
       const res = await fetch(`/api/user/applications?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (res.ok) {
         setApplications(prev => prev.filter(a => a.id !== id));
+        await refreshActivity();
       }
     } catch {}
   };
@@ -986,11 +1027,12 @@ export default function AutoApplierManager({
                                 </div>
                                 <div style={{ fontSize: '0.76rem', color: '#64748b' }}>{job.location}</div>
                               </div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                                 <a
                                   href={job.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  onClick={() => void handleTrackScannedApply(c.companyName, job.title, job.url)}
                                   className={styles.secondaryBtn}
                                   style={{ fontSize: '0.76rem', padding: '0.3rem 0.65rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
                                 >
@@ -1080,7 +1122,7 @@ export default function AutoApplierManager({
                 Track your saved jobs, applied roles, and items needing a quick manual finish.
               </p>
             </div>
-            <button className={styles.primaryBtn} onClick={() => loadApplications()}>
+            <button className={styles.primaryBtn} onClick={() => { loadApplications(); refreshActivity(); }}>
               <RefreshCw size={14} /> Refresh
             </button>
           </div>
@@ -1125,27 +1167,55 @@ export default function AutoApplierManager({
                 </tr>
               ) : (
                 mergedApplications.map((app) => {
+                  const rawUpper = String(app.status || 'QUEUED').toUpperCase();
+                  const selectValue = rawUpper === 'COMPLETED' ? 'SUBMITTED' : rawUpper;
                   const displayStatus = toPlainEnglishStatus(app.status);
                   const badgeClass =
+                    displayStatus === 'GOT SELECTED' ? styles.statusSelected :
+                    displayStatus === 'INTERVIEWING' ? styles.statusInterview :
                     displayStatus === 'APPLIED' ? styles.statusSubmitted :
                     displayStatus === 'SAVED' ? styles.statusQueued :
+                    displayStatus === 'REJECTED' ? styles.statusRejected :
                     displayStatus === 'NEEDS REVIEW' ? styles.statusReview : styles.statusFailed;
+
+                  const elapsedLabel = formatDaysAgo(app.appliedAt);
 
                   return (
                     <tr key={app.id}>
                       <td style={{ fontWeight: 600 }}>{app.company}</td>
                       <td>{app.title}</td>
                       <td>
-                        <span className={`${styles.statusBadge} ${badgeClass}`}>
-                          {displayStatus}
-                        </span>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
+                          <span className={`${styles.statusBadge} ${badgeClass}`}>
+                            {displayStatus}
+                          </span>
+                          {!app.isLocalOnly && ['QUEUED', 'SUBMITTED', 'COMPLETED', 'INTERVIEW', 'SELECTED', 'REJECTED'].includes(rawUpper) && (
+                            <select
+                              aria-label={`Update stage for ${app.company}`}
+                              className={styles.stageSelect}
+                              value={selectValue}
+                              onChange={(e) => handleStageChange(app, e.target.value)}
+                            >
+                              <option value="QUEUED">Saved</option>
+                              <option value="SUBMITTED">Applied</option>
+                              <option value="INTERVIEW">Interviewing</option>
+                              <option value="SELECTED">Got Selected</option>
+                              <option value="REJECTED">Rejected</option>
+                            </select>
+                          )}
+                        </div>
                         {app.failureReason && (
                           <div style={{ marginTop: '0.3rem', fontSize: '0.74rem', color: '#92400e', maxWidth: '280px', lineHeight: 1.35 }}>
                             {app.failureReason}
                           </div>
                         )}
                       </td>
-                      <td>{new Date(app.appliedAt).toLocaleDateString()}</td>
+                      <td>
+                        <div>{new Date(app.appliedAt).toLocaleDateString()}</div>
+                        <div className={styles.daysAgoText}>
+                          {displayStatus === 'SAVED' ? `Saved ${elapsedLabel}` : `Applied ${elapsedLabel}`}
+                        </div>
+                      </td>
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                           {displayStatus === 'NEEDS REVIEW' && app.url && (

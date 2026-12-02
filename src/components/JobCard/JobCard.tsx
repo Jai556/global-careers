@@ -48,9 +48,9 @@ export default function JobCard({ job }: JobCardProps) {
   const dateString = diffDays === 0 ? 'Today' : diffDays === 1 ? '1 day ago' : `${diffDays} days ago`;
 
   const handleApplyClick = () => {
-    addApplied({
+    void addApplied({
       companyName: job.company_name,
-      companyDomain: job.company_website?.replace('https://', '') || '',
+      companyDomain: (job.company_website || '').replace(/^https?:\/\//, ''),
       jobId: job.job_id,
       jobTitle: job.job_title,
       applyUrl: job.application_url

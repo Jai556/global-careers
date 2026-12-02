@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { Bookmark, Check } from 'lucide-react';
 import { queueJobForUser } from '../../lib/autoApplyClient';
+import { useUserActivity } from '../../context/UserActivityContext';
 
 interface QueueAutoApplyButtonProps {
   company: string;
@@ -22,6 +23,7 @@ export default function QueueAutoApplyButton({
 }: QueueAutoApplyButtonProps) {
   const [status, setStatus] = useState<'idle' | 'loading' | 'queued' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { refreshActivity } = useUserActivity();
 
   const handleSave = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -40,6 +42,7 @@ export default function QueueAutoApplyButton({
 
     if (result.ok) {
       setStatus('queued');
+      await refreshActivity();
     } else if (result.needsAuth) {
       setStatus('idle');
       signIn('google');

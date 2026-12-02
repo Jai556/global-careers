@@ -345,6 +345,41 @@
   color: #0369a1;
 }
 
+.statusInterview {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.statusSelected {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+.statusRejected {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.stageSelect {
+  margin-top: 0.4rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 500;
+  max-width: 100%;
+}
+
+.daysAgoText {
+  font-size: 0.78rem;
+  color: #0284c7;
+  font-weight: 600;
+  margin-top: 0.2rem;
+}
+
 .statusReview {
   background: #fef3c7;
   color: #92400e;

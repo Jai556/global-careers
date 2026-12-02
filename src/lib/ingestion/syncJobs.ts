@@ -5,9 +5,10 @@ import { upsertJob } from './upsertJob';
 import { getExchangeRatesToInr, type ForexRatesSnapshot } from './forex';
 
 export const CRON_SYNC_ADVISORY_LOCK_ID = 84729103;
-const UPSERT_CHUNK_SIZE = 25;
+const UPSERT_CHUNK_SIZE = 50;
 const DEFAULT_ADAPTER_TIMEOUT_MS = 45000;
-const STALE_WINDOW_MS = 48 * 60 * 60 * 1000;
+const STALE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const EXPIRED_PRUNE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const CIRCUIT_BREAKER_MIN_RATIO = 0.3;
 
 export interface AdapterSyncResult {
@@ -31,6 +32,7 @@ export interface JobIngestionSummary {
   updated: number;
   skipped: number;
   expired: number;
+  pruned?: number;
   sources: AdapterSyncResult[];
 }
 
@@ -138,6 +140,7 @@ export async function runJobIngestion(
   let totalUpdated = 0;
   let totalSkipped = 0;
   let totalExpired = 0;
+  let totalPruned = 0;
   let totalFetched = 0;
   let forexSnapshot: ForexRatesSnapshot;
 
@@ -277,6 +280,21 @@ export async function runJobIngestion(
           });
           adapterStats.expired = expiredRes.count;
           totalExpired += expiredRes.count;
+
+          // Prune aged expired jobs (>7d) so outdated jobs & empty companies never accumulate
+          const pruneCutoff = new Date(fetchedAt.getTime() - EXPIRED_PRUNE_AGE_MS);
+          const prunedRes = await prisma.job.deleteMany({
+            where: {
+              sourceId: source.id,
+              is_expired: true,
+              OR: [
+                { lastSeenAt: { lt: pruneCutoff } },
+                { lastSeenAt: null, last_checked: { lt: pruneCutoff } }
+              ]
+            }
+          });
+          totalPruned += prunedRes.count;
+
           if (adapterStats.skipped > 0) {
             adapterStats.status = 'PARTIAL';
           }
@@ -309,6 +327,20 @@ export async function runJobIngestion(
       r => r.status === 'FAILED' || r.status === 'PARTIAL'
     );
 
+    if (!options.sourceFilter && activeResults.some(r => r.status === 'SUCCESS')) {
+      const legacyCutoff = new Date(runNow.getTime() - EXPIRED_PRUNE_AGE_MS);
+      const legacyPruned = await prisma.job.deleteMany({
+        where: {
+          sourceId: null,
+          OR: [
+            { is_expired: true },
+            { last_checked: { lt: legacyCutoff } }
+          ]
+        }
+      }).catch(() => ({ count: 0 }));
+      totalPruned += legacyPruned.count;
+    }
+
     return {
       status: allFailed ? 'failed' : anyPartialOrFailed ? 'partial' : 'completed',
       forexSource: forexSnapshot.source,
@@ -318,6 +350,7 @@ export async function runJobIngestion(
       updated: totalUpdated,
       skipped: totalSkipped,
       expired: totalExpired,
+      pruned: totalPruned,
       sources: results
     };
   } finally {

@@ -3,11 +3,17 @@ import { Search } from 'lucide-react';
 import CountryGrid from '../components/CountryGrid/CountryGrid';
 import JobCard from '../components/JobCard/JobCard';
 import { prisma } from '../lib/prisma';
+import { scheduleAutoSyncIfDue } from '../lib/ingestion/autoSync';
 import styles from './page.module.css';
 
+export const dynamic = 'force-dynamic';
+
 export default async function Home() {
-  // Get 3 recent jobs for the homepage
+  await scheduleAutoSyncIfDue();
+
+  // Get 3 recent active jobs for the homepage
   const recentJobsRaw = await prisma.job.findMany({
+    where: { is_expired: false },
     orderBy: { posted_date: 'desc' },
     take: 3
   });
@@ -19,8 +25,9 @@ export default async function Home() {
     lastSeenAt: j.lastSeenAt?.toISOString() || null
   }));
     
-  // Get 3 high paying jobs
+  // Get 3 high paying active jobs
   const highPayingJobsRaw = await prisma.job.findMany({
+    where: { is_expired: false },
     orderBy: { salary_inr_max: 'desc' },
     take: 3
   });

@@ -144,6 +144,16 @@
   gap: 1rem;
 }
 
+@media (max-width: 1024px) {
+  .hero {
+    padding: 3.5rem 0 2.5rem;
+  }
+
+  .heroTitle {
+    font-size: 2.75rem;
+  }
+}
+
 @media (max-width: 768px) {
   .hero {
     padding: 2.5rem 0 2rem;

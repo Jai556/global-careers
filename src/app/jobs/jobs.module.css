@@ -18,12 +18,34 @@
 
 .resultsHeader {
   margin-bottom: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .resultsTitle {
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--color-primary);
+  margin-right: 0.35rem;
+}
+
+.searchPill {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.clearLink {
+  display: inline-block;
+  margin-top: 1rem;
+  color: var(--color-accent);
+  font-weight: 600;
 }
 
 .jobList {
@@ -47,7 +69,7 @@
   font-size: 1.5rem;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .pageLayout {
     flex-direction: column;
     gap: 1.25rem;

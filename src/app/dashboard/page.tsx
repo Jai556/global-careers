@@ -1,11 +1,13 @@
 "use client";
 
-import React, { Suspense, useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect, useMemo } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useUserActivity, ActivityRecord } from '../../context/UserActivityContext';
+import { formatDaysAgo } from '../../lib/dateUtils';
 import styles from './dashboard.module.css';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import AutoApplierManager, { WorkspaceSection } from '../../components/AutoApplier/AutoApplierManager';
 import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
 
@@ -37,7 +39,34 @@ function DashboardContent() {
   const [syncResult, setSyncResult] = useState<any>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
 
-  const { recentlyViewed, appliedJobs } = useUserActivity();
+  const { recentlyViewed, appliedJobs, savedCompaniesCount } = useUserActivity();
+
+  const summaryCounts = useMemo(() => {
+    let saved = 0;
+    let applied = 0;
+    let interviewing = 0;
+    let selected = 0;
+    let needsReview = 0;
+
+    appliedJobs.forEach((job) => {
+      const st = (job.status || 'SUBMITTED').toUpperCase();
+      if (st === 'QUEUED') {
+        saved++;
+      } else if (st === 'INTERVIEW') {
+        interviewing++;
+        applied++;
+      } else if (st === 'SELECTED') {
+        selected++;
+        applied++;
+      } else if (st === 'NEEDS_REVIEW') {
+        needsReview++;
+      } else if (st === 'SUBMITTED' || st === 'COMPLETED') {
+        applied++;
+      }
+    });
+
+    return { saved, applied, interviewing, selected, needsReview };
+  }, [appliedJobs]);
 
   useEffect(() => {
     fetch('/api/user/session-meta')
@@ -113,19 +142,53 @@ function DashboardContent() {
     return Object.entries(counts)
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
+      .slice(0, 6);
   };
 
-  const getMostAppliedRoles = () => {
+  const getMostAppliedCompanies = () => {
     const counts: { [key: string]: number } = {};
     appliedJobs.forEach(r => {
-      if (!r.jobTitle) return;
-      counts[r.jobTitle] = (counts[r.jobTitle] || 0) + 1;
+      const label = r.companyName || r.jobTitle;
+      if (!label) return;
+      counts[label] = (counts[label] || 0) + 1;
     });
     return Object.entries(counts)
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
+  };
+
+  const getStageFunnelData = () => [
+    { stage: 'Saved', count: summaryCounts.saved },
+    { stage: 'Applied', count: summaryCounts.applied },
+    { stage: 'Interview', count: summaryCounts.interviewing },
+    { stage: 'Selected', count: summaryCounts.selected },
+    { stage: 'Review', count: summaryCounts.needsReview }
+  ];
+
+  const getDailyActivityTimeline = () => {
+    const daysMap: Record<string, { day: string; applied: number; viewed: number; ts: number }> = {};
+    const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+
+    const addPoint = (ts: number, kind: 'applied' | 'viewed') => {
+      if (!Number.isFinite(ts) || ts < cutoff) return;
+      const d = new Date(ts);
+      const dayKey = d.toISOString().slice(0, 10);
+      if (!daysMap[dayKey]) {
+        daysMap[dayKey] = {
+          day: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          applied: 0,
+          viewed: 0,
+          ts: new Date(dayKey).getTime()
+        };
+      }
+      daysMap[dayKey][kind] += 1;
+    };
+
+    appliedJobs.forEach(r => addPoint(r.timestamp, 'applied'));
+    recentlyViewed.forEach(r => addPoint(r.timestamp, 'viewed'));
+
+    return Object.values(daysMap).sort((a, b) => a.ts - b.ts);
   };
 
   const COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed'];
@@ -149,12 +212,21 @@ function DashboardContent() {
                       className={styles.recordLogo}
                     />
                     <div>
-                      <h4 className={styles.recordCompany}>{record.companyName}</h4>
+                      <h4 className={styles.recordCompany}>
+                        {record.jobId ? (
+                          <Link href={`/jobs/${record.jobId}`} style={{ color: 'inherit', textDecoration: 'underline' }}>
+                            {record.companyName}
+                          </Link>
+                        ) : (
+                          record.companyName
+                        )}
+                      </h4>
                       <p className={styles.recordRole}>{record.jobTitle}</p>
                     </div>
                   </div>
-                  <div className={styles.recordTime}>
-                    {new Date(record.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  <div className={styles.recordTime} style={{ textAlign: 'right' }}>
+                    <div>{new Date(record.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                    <div style={{ fontSize: '0.76rem', color: '#0284c7', fontWeight: 600 }}>{formatDaysAgo(record.timestamp)}</div>
                   </div>
                 </div>
               ))}
@@ -167,6 +239,29 @@ function DashboardContent() {
 
   return (
     <>
+      <div className={styles.kpiGrid}>
+        <div className={styles.kpiCard}>
+          <div className={`${styles.kpiValue} ${styles.kpiValueAccent}`}>{savedCompaniesCount}</div>
+          <div className={styles.kpiLabel}>Tracked Companies</div>
+        </div>
+        <div className={styles.kpiCard}>
+          <div className={styles.kpiValue}>{summaryCounts.saved}</div>
+          <div className={styles.kpiLabel}>Saved Jobs</div>
+        </div>
+        <div className={styles.kpiCard}>
+          <div className={styles.kpiValue}>{summaryCounts.applied}</div>
+          <div className={styles.kpiLabel}>Total Applied</div>
+        </div>
+        <div className={styles.kpiCard}>
+          <div className={styles.kpiValue}>{summaryCounts.interviewing}</div>
+          <div className={styles.kpiLabel}>Interviewing</div>
+        </div>
+        <div className={styles.kpiCard}>
+          <div className={`${styles.kpiValue} ${styles.kpiValueSuccess}`}>{summaryCounts.selected}</div>
+          <div className={styles.kpiLabel}>Got Selected</div>
+        </div>
+      </div>
+
       <div className={styles.tabs}>
         <button className={`${styles.tab} ${activeTab === 'profile' ? styles.activeTab : ''}`} onClick={() => setActiveTab('profile')}>
           Profile &amp; Resume
@@ -216,13 +311,47 @@ function DashboardContent() {
         {activeTab === 'insights' && (
           <div className={styles.insightsGrid}>
             <div className={styles.chartCard}>
+              <h3>Application Pipeline &amp; Outcomes</h3>
+              {appliedJobs.length === 0 ? <p className={styles.emptyState}>No application data yet. Apply or save a job to see progress.</p> : (
+                <div className={styles.chartWrapper}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={getStageFunnelData()} margin={{ top: 15, right: 15, left: 0, bottom: 5 }}>
+                      <XAxis dataKey="stage" tick={{ fontSize: 12 }} />
+                      <YAxis allowDecimals={false} width={32} />
+                      <Tooltip />
+                      <Bar dataKey="count" fill="#059669" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+
+            <div className={styles.chartCard}>
+              <h3>Daily Activity (Last 14 Days)</h3>
+              {appliedJobs.length === 0 && recentlyViewed.length === 0 ? <p className={styles.emptyState}>No recent activity yet.</p> : (
+                <div className={styles.chartWrapper}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={getDailyActivityTimeline()} margin={{ top: 15, right: 15, left: 0, bottom: 5 }}>
+                      <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                      <YAxis allowDecimals={false} width={32} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="viewed" name="Viewed" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="applied" name="Applied / Saved" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+
+            <div className={styles.chartCard}>
               <h3>Most Viewed Companies</h3>
               {recentlyViewed.length === 0 ? <p className={styles.emptyState}>No data yet.</p> : (
                 <div className={styles.chartWrapper}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={getMostViewedCompanies()} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                      <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                      <YAxis />
+                    <BarChart data={getMostViewedCompanies()} margin={{ top: 15, right: 15, left: 0, bottom: 5 }}>
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis allowDecimals={false} width={32} />
                       <Tooltip />
                       <Bar dataKey="count" fill="#2563eb" radius={[4, 4, 0, 0]} />
                     </BarChart>
@@ -232,25 +361,26 @@ function DashboardContent() {
             </div>
 
             <div className={styles.chartCard}>
-              <h3>Most Applied Roles</h3>
+              <h3>Top Applied Companies</h3>
               {appliedJobs.length === 0 ? <p className={styles.emptyState}>No data yet.</p> : (
                 <div className={styles.chartWrapper}>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
-                        data={getMostAppliedRoles()}
+                        data={getMostAppliedCompanies()}
                         cx="50%"
-                        cy="50%"
-                        outerRadius={80}
+                        cy="46%"
+                        outerRadius={72}
                         fill="#8884d8"
                         dataKey="count"
-                        label={({ name, percent }) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}
+                        nameKey="name"
                       >
-                        {getMostAppliedRoles().map((entry, index) => (
+                        {getMostAppliedCompanies().map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                         ))}
                       </Pie>
                       <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: '12px' }} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>

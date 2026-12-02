@@ -103,6 +103,24 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Deduplicate duplicate manual external-apply clicks for an already applied URL
+    if (!isRunner && normalizedSource === 'MANUAL' && normalizedStatus === 'SUBMITTED') {
+      const existingApplied = await prisma.applicationRecord.findFirst({
+        where: {
+          userId: activeUser.id,
+          url,
+          status: { in: ['SUBMITTED', 'COMPLETED', 'INTERVIEW', 'SELECTED'] }
+        }
+      });
+
+      if (existingApplied) {
+        return NextResponse.json({
+          application: existingApplied,
+          alreadyApplied: true
+        });
+      }
+    }
+
     const txResult = await prisma.$transaction(
       async (tx) => {
         const lockedUsers = await tx.$queryRaw<
@@ -200,6 +218,57 @@ export async function POST(req: NextRequest) {
     );
 
     return NextResponse.json(txResult.body, { status: txResult.statusCode });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+/**
+ * PATCH /api/user/applications
+ * Updates tracking stage (e.g. Saved -> Applied -> Interviewing -> Selected -> Rejected)
+ * strictly for an application owned by the authenticated session user.
+ */
+export async function PATCH(req: NextRequest) {
+  try {
+    const { userId, errorResponse } = await requireUserSession();
+    if (errorResponse) return errorResponse;
+
+    const body = await req.json();
+    const id = typeof body?.id === 'string' ? body.id.trim() : '';
+    const rawStatus = typeof body?.status === 'string' ? body.status.trim().toUpperCase() : '';
+    const allowedStatuses = new Set(['QUEUED', 'SUBMITTED', 'INTERVIEW', 'SELECTED', 'REJECTED']);
+
+    if (!id || !allowedStatuses.has(rawStatus)) {
+      return NextResponse.json(
+        { error: 'Valid application id and status (QUEUED, SUBMITTED, INTERVIEW, SELECTED, REJECTED) are required.' },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.applicationRecord.findFirst({
+      where: { id, userId }
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: 'Application record not found' }, { status: 404 });
+    }
+
+    // Never allow a queued entry promoted via the web UI to pose as an autonomous runner submission
+    const nextSource =
+      existing.source === 'AUTO' && existing.status === 'QUEUED' && rawStatus !== 'QUEUED'
+        ? 'MANUAL'
+        : existing.source;
+
+    const updated = await prisma.applicationRecord.update({
+      where: { id: existing.id },
+      data: {
+        status: rawStatus,
+        source: nextSource,
+        ...(existing.status === 'QUEUED' && rawStatus === 'SUBMITTED' ? { appliedAt: new Date() } : {})
+      }
+    });
+
+    return NextResponse.json({ application: updated });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

@@ -18,9 +18,12 @@ export interface ActivityRecord {
 interface UserActivityContextType {
   recentlyViewed: ActivityRecord[];
   appliedJobs: ActivityRecord[];
+  savedCompaniesCount: number;
+  savedCompanyNames: string[];
   currentUserEmail: string | null;
   addViewed: (record: Omit<ActivityRecord, 'id' | 'timestamp'>) => void;
-  addApplied: (record: Omit<ActivityRecord, 'id' | 'timestamp'>) => void;
+  addApplied: (record: Omit<ActivityRecord, 'id' | 'timestamp'>) => Promise<void>;
+  updateApplicationStatus: (id: string, nextStatus: string) => Promise<boolean>;
   refreshActivity: () => Promise<void>;
 }
 
@@ -33,12 +36,15 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
 
   const [recentlyViewed, setRecentlyViewed] = useState<ActivityRecord[]>([]);
   const [appliedJobs, setAppliedJobs] = useState<ActivityRecord[]>([]);
+  const [savedCompaniesCount, setSavedCompaniesCount] = useState(0);
+  const [savedCompanyNames, setSavedCompanyNames] = useState<string[]>([]);
 
   const hydrateFromPostgres = useCallback(async () => {
     try {
-      const [viewsRes, appsRes] = await Promise.all([
+      const [viewsRes, appsRes, companiesRes] = await Promise.all([
         fetch('/api/user/views'),
-        fetch('/api/user/applications')
+        fetch('/api/user/applications'),
+        fetch('/api/user/companies')
       ]);
 
       if (viewsRes.ok) {
@@ -70,6 +76,13 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
         }));
         setAppliedJobs(mappedApps);
       }
+
+      if (companiesRes.ok) {
+        const compData = await companiesRes.json();
+        const list = Array.isArray(compData.companies) ? compData.companies : [];
+        setSavedCompaniesCount(list.length);
+        setSavedCompanyNames(list.map((c: any) => String(c.companyName || '').toLowerCase()).filter(Boolean));
+      }
     } catch (err) {
       console.error('[UserActivity] Failed to hydrate Postgres activity:', err);
     }
@@ -87,9 +100,13 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
         const savedApplied = localStorage.getItem('appliedJobs_guest');
         setRecentlyViewed(savedViewed ? JSON.parse(savedViewed) : []);
         setAppliedJobs(savedApplied ? JSON.parse(savedApplied) : []);
+        setSavedCompaniesCount(0);
+        setSavedCompanyNames([]);
       } catch {
         setRecentlyViewed([]);
         setAppliedJobs([]);
+        setSavedCompaniesCount(0);
+        setSavedCompanyNames([]);
       }
     }
   }, [isAuthenticated, sessionStatus, hydrateFromPostgres]);
@@ -130,9 +147,17 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
     }
   }, [isAuthenticated]);
 
-  const addApplied = useCallback((record: Omit<ActivityRecord, 'id' | 'timestamp'>) => {
+  const addApplied = useCallback(async (record: Omit<ActivityRecord, 'id' | 'timestamp'>) => {
     setAppliedJobs(prev => {
-      if (prev.some(p => p.jobId === record.jobId && p.source === 'MANUAL')) return prev;
+      if (
+        prev.some(
+          p =>
+            ((record.jobId && p.jobId === record.jobId) || (record.applyUrl && p.applyUrl === record.applyUrl)) &&
+            p.status !== 'QUEUED'
+        )
+      ) {
+        return prev;
+      }
       const newRecord: ActivityRecord = {
         ...record,
         source: 'MANUAL',
@@ -144,29 +169,64 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
     });
 
     if (isAuthenticated) {
-      fetch('/api/user/applications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jobId: record.jobId,
-          company: record.companyName,
-          title: record.jobTitle || 'Role',
-          url: record.applyUrl || (record.companyDomain ? `https://${record.companyDomain}` : 'https://globalcareers.local'),
-          status: 'SUBMITTED',
-          source: 'MANUAL'
-        })
-      }).catch(() => {});
+      try {
+        const res = await fetch('/api/user/applications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jobId: record.jobId,
+            company: record.companyName,
+            title: record.jobTitle || 'Role',
+            url: record.applyUrl || (record.companyDomain ? `https://${record.companyDomain}` : 'https://globalcareers.local'),
+            status: 'SUBMITTED',
+            source: 'MANUAL'
+          })
+        });
+        if (res.ok) {
+          await hydrateFromPostgres();
+        }
+      } catch {
+        // Keep optimistic state on transient error
+      }
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, hydrateFromPostgres]);
+
+  const updateApplicationStatus = useCallback(async (id: string, nextStatus: string): Promise<boolean> => {
+    const cleanStatus = nextStatus.toUpperCase();
+    setAppliedJobs(prev => prev.map(item => (item.id === id ? { ...item, status: cleanStatus } : item)));
+
+    if (!isAuthenticated) {
+      return true;
+    }
+
+    try {
+      const res = await fetch('/api/user/applications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status: cleanStatus })
+      });
+      if (res.ok) {
+        await hydrateFromPostgres();
+        return true;
+      }
+    } catch {
+      // ignore and fall through
+    }
+    await hydrateFromPostgres();
+    return false;
+  }, [isAuthenticated, hydrateFromPostgres]);
 
   return (
     <UserActivityContext.Provider
       value={{
         recentlyViewed,
         appliedJobs,
+        savedCompaniesCount,
+        savedCompanyNames,
         currentUserEmail,
         addViewed,
         addApplied,
+        updateApplicationStatus,
         refreshActivity: hydrateFromPostgres
       }}
     >

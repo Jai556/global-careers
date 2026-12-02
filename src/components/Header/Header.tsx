@@ -70,39 +70,29 @@ export default function Header() {
           </Link>
 
           {status === 'authenticated' && session?.user ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div className={styles.authGroup}>
               <Link href="/dashboard?tab=profile" className={styles.userBadge} title={session.user.email || 'Profile'}>
-                <User size={14} />
-                <span>{session.user.name?.split(' ')[0] || session.user.email?.split('@')[0]}</span>
+                <User size={14} style={{ flexShrink: 0 }} />
+                <span className={styles.userName}>{session.user.name?.split(' ')[0] || session.user.email?.split('@')[0]}</span>
               </Link>
               <button
                 type="button"
-                onClick={() => signOut()}
+                onClick={() => signOut({ callbackUrl: '/' })}
                 title="Sign out"
-                style={{
-                  background: 'none',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '20px',
-                  padding: '0.35rem 0.65rem',
-                  fontSize: '0.8rem',
-                  color: '#64748b',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem'
-                }}
+                aria-label="Sign out"
+                className={styles.signOutBtn}
               >
-                <LogOut size={13} />
+                <LogOut size={14} style={{ flexShrink: 0 }} />
+                <span className={styles.signOutLabel}>Sign out</span>
               </button>
             </div>
           ) : (
             <button
               type="button"
               onClick={() => signIn('google')}
-              className={styles.userBadge}
-              style={{ cursor: 'pointer' }}
+              className={`${styles.userBadge} ${styles.signInBtn}`}
             >
-              <LogIn size={14} />
+              <LogIn size={14} style={{ flexShrink: 0 }} />
               <span className={styles.authFull}>Sign in with Google</span>
               <span className={styles.authCompact}>Sign in</span>
             </button>
@@ -110,6 +100,7 @@ export default function Header() {
 
           <div className={styles.menuContainer} ref={menuRef}>
             <button
+              type="button"
               className={styles.iconButton}
               onClick={(e) => {
                 e.stopPropagation();
@@ -117,11 +108,23 @@ export default function Header() {
               }}
               aria-label="More options"
             >
-              <MoreVertical size={20} />
+              <MoreVertical size={19} />
             </button>
 
             {menuOpen && (
               <div className={styles.dropdownMenu}>
+                {status === 'authenticated' && session?.user && (
+                  <div className={styles.dropdownUserHeader}>
+                    <span className={styles.dropdownUserEmail}>{session.user.email}</span>
+                  </div>
+                )}
+                <Link href="/companies" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
+                  <Building size={16} /> Companies
+                </Link>
+                <Link href="/jobs" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
+                  <Search size={16} /> Find Jobs
+                </Link>
+                <div style={{ height: '1px', background: 'var(--color-border)', margin: '4px 0' }}></div>
                 <Link href="/dashboard?tab=profile" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
                   <User size={16} /> Profile &amp; Resume
                 </Link>
@@ -142,7 +145,7 @@ export default function Header() {
                 </Link>
                 {isAdmin && (
                   <>
-                    <div style={{ height: '1px', background: 'var(--border-color)', margin: '4px 0' }}></div>
+                    <div style={{ height: '1px', background: 'var(--color-border)', margin: '4px 0' }}></div>
                     <Link href="/dashboard?tab=sync" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
                       <RefreshCw size={16} /> Ingestion Sync
                     </Link>
@@ -150,6 +153,30 @@ export default function Header() {
                       <Wrench size={16} /> Admin Tools
                     </Link>
                   </>
+                )}
+                <div style={{ height: '1px', background: 'var(--color-border)', margin: '4px 0' }}></div>
+                {status === 'authenticated' && session?.user ? (
+                  <button
+                    type="button"
+                    className={`${styles.dropdownItem} ${styles.dropdownSignOut}`}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      signOut({ callbackUrl: '/' });
+                    }}
+                  >
+                    <LogOut size={16} /> Sign out
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.dropdownItem}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      signIn('google');
+                    }}
+                  >
+                    <LogIn size={16} /> Sign in with Google
+                  </button>
                 )}
               </div>
             )}

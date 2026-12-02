@@ -83,6 +83,7 @@
   font-weight: 700;
   color: var(--color-primary);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .cardBody {
@@ -121,19 +122,23 @@
 
 .cardFooter {
   margin-top: 1.5rem;
-  padding-top: 1.5rem;
+  padding-top: 1.15rem;
   border-top: 1px solid var(--color-border-light);
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
 }
 
 .viewJobsBtn {
   display: block;
+  flex: 1 1 120px;
   text-align: center;
   background-color: var(--color-background-alt);
   color: var(--color-primary);
-  padding: 0.75rem;
+  padding: 0.7rem 0.85rem;
   border-radius: 8px;
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   transition: all 0.2s;
 }
 
@@ -151,7 +156,7 @@
   color: var(--color-text-secondary);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .pageLayout {
     flex-direction: column;
     gap: 1.25rem;
@@ -163,11 +168,17 @@
   }
 
   .companyGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
     gap: 1rem;
   }
 
   .companyCard {
     padding: 1.1rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .companyGrid {
+    grid-template-columns: 1fr;
   }
 }
