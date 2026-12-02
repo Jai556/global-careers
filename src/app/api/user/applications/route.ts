@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
-import { authenticateRunnerRequest } from '@/lib/runnerAuth';
+import { requireUserSession, requireUserOrRunner } from '@/lib/authGuard';
 
 const MAX_DAILY_APPLICATIONS = 15;
 
@@ -15,11 +14,11 @@ function getTodayUtcString(): string {
  */
 export async function GET() {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    const { userId, user: sessionUser, errorResponse } = await requireUserSession();
     if (errorResponse || !sessionUser) return errorResponse!;
 
     const applications = await prisma.applicationRecord.findMany({
-      where: { userId: sessionUser.id },
+      where: { userId },
       orderBy: { appliedAt: 'desc' }
     });
 
@@ -48,14 +47,11 @@ export async function GET() {
  */
 export async function POST(req: NextRequest) {
   try {
-    const runnerUser = await authenticateRunnerRequest(req);
-    let activeUser = runnerUser;
+    const authRes = await requireUserOrRunner(req);
+    if (authRes.errorResponse || !authRes.user) return authRes.errorResponse!;
 
-    if (!activeUser) {
-      const { user: sessionUser, errorResponse } = await requireSessionUser();
-      if (errorResponse || !sessionUser) return errorResponse!;
-      activeUser = sessionUser;
-    }
+    const activeUser = authRes.user;
+    const isRunner = authRes.authType === 'runner';
 
     const body = await req.json();
     const {
@@ -65,7 +61,8 @@ export async function POST(req: NextRequest) {
       title,
       url,
       status = 'SUBMITTED',
-      source = runnerUser ? 'AUTO' : status === 'QUEUED' ? 'AUTO' : 'MANUAL',
+      source = isRunner ? 'AUTO' : status === 'QUEUED' ? 'AUTO' : 'MANUAL',
+      failureReason,
       preSubmitScreenshot,
       codeFilledScreenshot,
       finalScreenshot
@@ -77,9 +74,15 @@ export async function POST(req: NextRequest) {
 
     const normalizedSource = String(source).toUpperCase() === 'MANUAL' ? 'MANUAL' : 'AUTO';
     const normalizedStatus = String(status).toUpperCase();
+    const cleanFailureReason =
+      normalizedStatus === 'SUBMITTED'
+        ? null
+        : typeof failureReason === 'string' && failureReason.trim()
+        ? failureReason.trim().slice(0, 1000)
+        : null;
 
     // Prevent web users from faking autonomous proof submissions directly
-    if (!runnerUser && normalizedSource === 'AUTO' && normalizedStatus !== 'QUEUED') {
+    if (!isRunner && normalizedSource === 'AUTO' && normalizedStatus !== 'QUEUED') {
       return NextResponse.json(
         { error: 'Only an authenticated desktop runner may record autonomous submissions.' },
         { status: 403 }
@@ -119,7 +122,7 @@ export async function POST(req: NextRequest) {
           return {
             statusCode: 429 as const,
             body: {
-              error: 'Daily application limit (15/day) reached',
+              error: 'Daily limit reached (15 per day). You can still apply manually on company websites.',
               dailyQuota: {
                 used: usedBefore,
                 limit: MAX_DAILY_APPLICATIONS,
@@ -146,6 +149,7 @@ export async function POST(req: NextRequest) {
               data: {
                 status: normalizedStatus,
                 source: normalizedSource,
+                failureReason: cleanFailureReason,
                 preSubmitScreenshot: preSubmitScreenshot ?? existingQueued.preSubmitScreenshot,
                 codeFilledScreenshot: codeFilledScreenshot ?? existingQueued.codeFilledScreenshot,
                 finalScreenshot: finalScreenshot ?? existingQueued.finalScreenshot,
@@ -161,6 +165,7 @@ export async function POST(req: NextRequest) {
                 url,
                 status: normalizedStatus,
                 source: normalizedSource,
+                failureReason: cleanFailureReason,
                 preSubmitScreenshot: preSubmitScreenshot || null,
                 codeFilledScreenshot: codeFilledScreenshot || null,
                 finalScreenshot: finalScreenshot || null
@@ -206,8 +211,8 @@ export async function POST(req: NextRequest) {
  */
 export async function DELETE(req: NextRequest) {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
-    if (errorResponse || !sessionUser) return errorResponse!;
+    const { userId, errorResponse } = await requireUserSession();
+    if (errorResponse) return errorResponse;
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
@@ -217,7 +222,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     const res = await prisma.applicationRecord.deleteMany({
-      where: { id, userId: sessionUser.id }
+      where: { id, userId }
     });
 
     if (res.count === 0) {

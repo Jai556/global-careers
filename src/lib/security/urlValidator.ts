@@ -42,10 +42,34 @@ export async function validateSafeUrl(targetUrl: string): Promise<boolean> {
   }
 }
 
-export function detectAtsFromUrl(url: string): 'greenhouse' | 'lever' | 'ashby' | 'custom' {
+export function detectAtsFromUrl(url: string): 'greenhouse' | 'lever' | 'ashby' | 'workday' | 'custom' {
   const lower = url.toLowerCase();
   if (lower.includes('greenhouse.io')) return 'greenhouse';
   if (lower.includes('lever.co')) return 'lever';
   if (lower.includes('ashbyhq.com')) return 'ashby';
+  if (lower.includes('workdayjobs.com') || lower.includes('myworkday.com')) return 'workday';
   return 'custom';
+}
+
+const LOGIN_GATED_PATTERNS = [
+  'myworkdayjobs.com',
+  'workdayjobs.com',
+  'careers.google.com',
+  'google.com/about/careers',
+  'amazon.jobs',
+  'jobs.apple.com',
+  'careers.microsoft.com',
+  'oraclecloud.com',
+  'taleo.net',
+  'successfactors.',
+  'icims.com'
+];
+
+/**
+ * Identifies enterprise/login-gated career portals that require candidate account sign-in
+ * and cannot be auto-applied by an unauthenticated runner.
+ */
+export function isLoginGatedPortalUrl(url: string): boolean {
+  const lower = (url || '').toLowerCase();
+  return LOGIN_GATED_PATTERNS.some(pattern => lower.includes(pattern));
 }

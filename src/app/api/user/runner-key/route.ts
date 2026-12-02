@@ -1,30 +1,56 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
+import { requireUserSession } from '@/lib/authGuard';
 import { generateRunnerApiKey } from '@/lib/runnerAuth';
+import { checkRateLimit, createRateLimitHeaders } from '@/lib/rateLimit';
 
 /**
  * POST /api/user/runner-key
- * Generates or rotates the authenticated user's RUNNER_API_KEY, stores only its SHA-256
- * hash in PostgreSQL, and returns the plaintext key once for pasting into runner .env.
+ * Requires ToS + automation consent before generating/rotating RUNNER_API_KEY.
+ * Enforces max 5 rotations per hour per user.
  */
 export async function POST() {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    const { userId, user: sessionUser, errorResponse } = await requireUserSession();
     if (errorResponse || !sessionUser) return errorResponse!;
+
+    if (!sessionUser.tosAcceptedAt || !sessionUser.automationConsentGivenAt) {
+      return NextResponse.json(
+        {
+          error:
+            'Please accept the Terms of Service and grant Autonomous Runner & R2 Proof Storage consent in Privacy Controls before generating a runner key.'
+        },
+        { status: 403 }
+      );
+    }
+
+    const rate = await checkRateLimit({
+      key: `runner-key:user:${userId}`,
+      limit: 5,
+      windowMs: 60 * 60 * 1000
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Runner key rotation rate limit reached (max 5/hour). Try again later.' },
+        { status: 429, headers: createRateLimitHeaders(rate) }
+      );
+    }
 
     const { plaintextKey, keyHash } = generateRunnerApiKey();
 
     await prisma.user.update({
-      where: { id: sessionUser.id },
+      where: { id: userId },
       data: { runnerApiKeyHash: keyHash }
     });
 
-    return NextResponse.json({
-      success: true,
-      key: plaintextKey,
-      message: 'Paste RUNNER_API_KEY into auto-applier-ai/.env. Keep this key private.'
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        key: plaintextKey,
+        message: 'Paste RUNNER_API_KEY into auto-applier-ai/.env. Keep this key private.'
+      },
+      { headers: createRateLimitHeaders(rate) }
+    );
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

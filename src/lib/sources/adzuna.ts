@@ -1,4 +1,5 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
+import { createCombinedSignal } from '../ingestion/shared';
 
 // Adzuna covers India, US, UK, Germany, Australia, Canada, France, etc.
 // Sign up FREE at: https://developer.adzuna.com/
@@ -32,14 +33,13 @@ export const AdzunaAdapter: JobSourceAdapter = {
     }
 
     for (const region of ADZUNA_COUNTRIES) {
+      if (context.signal?.aborted) break;
+      const { signal, cleanup } = createCombinedSignal(context.signal, 15000);
       try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000);
-
         // Fetch top 50 tech jobs per country
         const url = `${this.baseUrl}/${region.code}/search/1?app_id=${appId}&app_key=${appKey}&results_per_page=50&what=software+engineer&content-type=application/json`;
-        const response = await fetch(url, { signal: controller.signal });
-        clearTimeout(timeoutId);
+        const response = await fetch(url, { signal });
+        cleanup();
 
         if (!response.ok) {
           warnings.push(`Adzuna: ${region.country} responded ${response.status}`);
@@ -108,6 +108,8 @@ export const AdzunaAdapter: JobSourceAdapter = {
         await new Promise(r => setTimeout(r, 300));
 
       } catch (e: any) {
+        cleanup();
+        if (context.signal?.aborted) throw e;
         warnings.push(`Adzuna: Failed to fetch ${region.country}: ${e.message}`);
       }
     }

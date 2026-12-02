@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
+import { requireUserSession } from '@/lib/authGuard';
 
 /**
  * GET /api/user/views
@@ -8,11 +8,11 @@ import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
  */
 export async function GET() {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
-    if (errorResponse || !sessionUser) return errorResponse!;
+    const { userId, errorResponse } = await requireUserSession();
+    if (errorResponse) return errorResponse;
 
     const views = await prisma.viewedJob.findMany({
-      where: { userId: sessionUser.id },
+      where: { userId },
       orderBy: { viewedAt: 'desc' },
       take: 50,
       include: {
@@ -40,8 +40,8 @@ export async function GET() {
  */
 export async function POST(req: NextRequest) {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
-    if (errorResponse || !sessionUser) return errorResponse!;
+    const { userId, errorResponse } = await requireUserSession();
+    if (errorResponse) return errorResponse;
 
     const body = await req.json();
     const { jobId } = body || {};
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
     const view = await prisma.viewedJob.upsert({
       where: {
         userId_jobId: {
-          userId: sessionUser.id,
+          userId,
           jobId
         }
       },
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
         viewedAt: new Date()
       },
       create: {
-        userId: sessionUser.id,
+        userId,
         jobId
       }
     });

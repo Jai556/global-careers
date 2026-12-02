@@ -28,7 +28,7 @@
 
 .companyGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 275px), 1fr));
   gap: 1.5rem;
 }
 
@@ -154,9 +154,20 @@
 @media (max-width: 768px) {
   .pageLayout {
     flex-direction: column;
+    gap: 1.25rem;
+    padding-top: 1.25rem;
   }
-  
+
   .sidebar {
     width: 100%;
+  }
+
+  .companyGrid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .companyCard {
+    padding: 1.1rem;
   }
 }

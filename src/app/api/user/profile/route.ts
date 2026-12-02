@@ -1,23 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
-import { requireSessionUser, sanitizeUserForClient } from '@/lib/auth/getAuthenticatedUser';
-
-/**
- * Computes sha256 fingerprint from phone number and LinkedIn profile URL
- * to enforce "One Account per Person" and prevent multi-account quota abuse.
- */
-function computeFingerprint(phone?: string | null, linkedin?: string | null): string | null {
-  const cleanPhone = (phone || '').replace(/[^0-9]/g, '');
-  const cleanLinkedin = (linkedin || '').toLowerCase().trim().replace(/^https?:\/\/(www\.)?linkedin\.com\/(in\/)?/, '').replace(/\/$/, '');
-
-  if (!cleanPhone && !cleanLinkedin) return null;
-
-  return crypto
-    .createHash('sha256')
-    .update(`${cleanPhone}|${cleanLinkedin}`)
-    .digest('hex');
-}
+import { requireUserSession } from '@/lib/authGuard';
+import { sanitizeUserForClient } from '@/lib/auth/getAuthenticatedUser';
+import { computeFingerprint, isAdminEmail } from '@/lib/security';
 
 /**
  * GET /api/user/profile
@@ -25,7 +10,7 @@ function computeFingerprint(phone?: string | null, linkedin?: string | null): st
  */
 export async function GET() {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    const { user: sessionUser, errorResponse } = await requireUserSession();
     if (errorResponse || !sessionUser) return errorResponse!;
 
     const user = await prisma.user.findUnique({
@@ -42,7 +27,10 @@ export async function GET() {
       }
     });
 
-    return NextResponse.json({ user: sanitizeUserForClient(user) });
+    return NextResponse.json({
+      user: sanitizeUserForClient(user),
+      isAdmin: isAdminEmail(sessionUser.email)
+    });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -55,7 +43,7 @@ export async function GET() {
  */
 export async function POST(req: NextRequest) {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    const { user: sessionUser, errorResponse } = await requireUserSession();
     if (errorResponse || !sessionUser) return errorResponse!;
 
     const body = await req.json();

@@ -1,4 +1,5 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
+import { createCombinedSignal } from '../ingestion/shared';
 import { generateDeterministicId } from '../ingestion/shared';
 
 // VERIFIED working Greenhouse board tokens (tested live 2026-08-14)
@@ -76,15 +77,14 @@ export const GreenhouseAdapter: JobSourceAdapter = {
     const jobs: NormalizedJob[] = [];
 
     for (const company of GREENHOUSE_COMPANIES) {
+      if (context.signal?.aborted) break;
+      const { signal, cleanup } = createCombinedSignal(context.signal, 15000);
       try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000);
-
         const response = await fetch(
           `${this.baseUrl}/${company.boardToken}/jobs`,
-          { signal: controller.signal }
+          { signal }
         );
-        clearTimeout(timeoutId);
+        cleanup();
 
         if (!response.ok) {
           warnings.push(`Greenhouse: ${company.name} responded ${response.status} - skipping`);
@@ -164,6 +164,8 @@ export const GreenhouseAdapter: JobSourceAdapter = {
         await new Promise(r => setTimeout(r, 200));
 
       } catch (e: any) {
+        cleanup();
+        if (context.signal?.aborted) throw e;
         warnings.push(`Greenhouse: Failed to fetch ${company.name}: ${e.message}`);
       }
     }

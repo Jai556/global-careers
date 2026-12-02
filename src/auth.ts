@@ -1,82 +1,93 @@
 import NextAuth from 'next-auth';
-import Google from 'next-auth/providers/google';
+import { PrismaAdapter } from '@auth/prisma-adapter';
 import { prisma } from '@/lib/prisma';
+import authConfig, { isGoogleOAuthConfigured } from '@/auth.config';
 
-const googleClientId = process.env.GOOGLE_CLIENT_ID || process.env.AUTH_GOOGLE_ID || '';
-const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.AUTH_GOOGLE_SECRET || '';
-
-export const isGoogleOAuthConfigured = Boolean(googleClientId && googleClientSecret);
+export { isGoogleOAuthConfigured };
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  trustHost: true,
-  providers: [
-    Google({
-      clientId: googleClientId,
-      clientSecret: googleClientSecret
-    })
-  ],
+  ...authConfig,
+  adapter: PrismaAdapter(prisma),
   session: {
     strategy: 'jwt'
   },
-  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
   callbacks: {
+    ...authConfig.callbacks,
     async signIn({ user, account, profile }) {
       if (account?.provider !== 'google' || !user.email) {
         return false;
       }
 
-      // Ensure Google confirmed email ownership
       if (profile && (profile as any).email_verified === false) {
         return false;
       }
 
       const cleanEmail = user.email.toLowerCase().trim();
+      user.email = cleanEmail;
 
-      await prisma.user.upsert({
+      const existing = await prisma.user.findUnique({
         where: { email: cleanEmail },
-        update: {
-          emailVerified: true,
-          image: user.image || undefined
-        },
-        create: {
-          email: cleanEmail,
-          name: user.name || null,
-          image: user.image || null,
-          applicationEmail: cleanEmail,
-          applicationEmailLocked: false,
-          emailVerified: true,
-          preferences: {
-            create: {
-              targetRoles: ['Software Engineer', 'SDE', 'Backend Developer'],
-              preferredCities: [],
-              workModes: ['remote', 'onsite', 'hybrid'],
-              experienceLevel: 'entry'
-            }
-          }
-        }
+        select: { id: true, emailVerified: true }
       });
+
+      if (existing && !Boolean(existing.emailVerified)) {
+        await prisma.user.update({
+          where: { id: existing.id },
+          data: {
+            emailVerified: new Date(),
+            image: user.image || undefined
+          }
+        });
+      }
 
       return true;
     },
-
-    async jwt({ token }) {
-      if (token.email && !token.userId) {
+    async jwt({ token, user }) {
+      if (user?.id) {
+        token.userId = user.id;
+        token.sub = user.id;
+      } else if (token.email && !token.sub && !token.userId) {
         const dbUser = await prisma.user.findUnique({
           where: { email: token.email.toLowerCase().trim() },
           select: { id: true }
         });
         if (dbUser) {
           token.userId = dbUser.id;
+          token.sub = dbUser.id;
         }
       }
       return token;
-    },
+    }
+  },
+  events: {
+    async createUser({ user }) {
+      if (!user.id || !user.email) return;
+      const cleanEmail = user.email.toLowerCase().trim();
+      const current = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { applicationEmail: true, emailVerified: true }
+      }).catch(() => null);
 
-    async session({ session, token }) {
-      if (session.user && token.userId) {
-        (session.user as any).id = token.userId as string;
-      }
-      return session;
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          email: cleanEmail,
+          ...(current?.applicationEmail ? {} : { applicationEmail: cleanEmail, applicationEmailLocked: false }),
+          ...(current?.emailVerified ? {} : { emailVerified: new Date() })
+        }
+      }).catch(() => {});
+
+      await prisma.userPreference.upsert({
+        where: { userId: user.id },
+        update: {},
+        create: {
+          userId: user.id,
+          targetRoles: ['Software Engineer', 'SDE', 'Backend Developer'],
+          preferredCities: [],
+          workModes: ['remote', 'onsite', 'hybrid'],
+          experienceLevel: 'entry'
+        }
+      }).catch(() => {});
     }
   }
 });

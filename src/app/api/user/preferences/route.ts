@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
+import { requireUserSession } from '@/lib/authGuard';
 
 /**
  * PUT /api/user/preferences
@@ -8,7 +8,7 @@ import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
  */
 export async function PUT(req: NextRequest) {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    const { user: sessionUser, errorResponse } = await requireUserSession();
     if (errorResponse || !sessionUser) return errorResponse!;
 
     const body = await req.json();

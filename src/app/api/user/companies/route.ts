@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { validateSafeUrl, detectAtsFromUrl } from '@/lib/security/urlValidator';
-import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
+import { validateSafeUrl, detectAtsFromUrl, isLoginGatedPortalUrl } from '@/lib/security/urlValidator';
+import { requireUserSession } from '@/lib/authGuard';
+import { checkRateLimit, createRateLimitHeaders } from '@/lib/rateLimit';
 
 /**
  * GET /api/user/companies
@@ -9,11 +10,11 @@ import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
  */
 export async function GET() {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
-    if (errorResponse || !sessionUser) return errorResponse!;
+    const { userId, errorResponse } = await requireUserSession();
+    if (errorResponse) return errorResponse;
 
     const companies = await prisma.targetCompany.findMany({
-      where: { userId: sessionUser.id },
+      where: { userId },
       orderBy: { createdAt: 'desc' }
     });
 
@@ -25,54 +26,77 @@ export async function GET() {
 
 /**
  * POST /api/user/companies
- * Adds a custom target company strictly for the authenticated user, with SSRF validation.
+ * Adds a custom target company strictly for the authenticated user, with SSRF validation & 30/hr rate limit.
  */
 export async function POST(req: NextRequest) {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
-    if (errorResponse || !sessionUser) return errorResponse!;
+    const { userId, errorResponse } = await requireUserSession();
+    if (errorResponse) return errorResponse;
 
-    const body = await req.json();
-    const { companyName, careerUrl, enabled = true } = body;
-
-    if (!companyName || !careerUrl) {
-      return NextResponse.json({ error: 'companyName and careerUrl are required' }, { status: 400 });
+    const rate = await checkRateLimit({
+      key: `companies:user:${userId}`,
+      limit: 30,
+      windowMs: 60 * 60 * 1000
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many companies added right now. Please try again in a little while.' },
+        { status: 429, headers: createRateLimitHeaders(rate) }
+      );
     }
 
-    const cleanUrl = careerUrl.trim();
-    const cleanName = companyName.trim();
+    const body = await req.json();
+    const { companyName, careerUrl, enabled = true } = body || {};
+
+    if (!companyName || !careerUrl) {
+      return NextResponse.json({ error: 'Please enter both a company name and career page link.' }, { status: 400 });
+    }
+
+    const cleanUrl = String(careerUrl).trim();
+    const cleanName = String(companyName).trim();
 
     const isSafe = await validateSafeUrl(cleanUrl);
     if (!isSafe) {
       return NextResponse.json({
-        error: 'Invalid or restricted career URL. Internal, private, or loopback IP addresses cannot be added.'
+        error: 'Please enter a valid public company career page URL (starting with https:// or http://).'
       }, { status: 400 });
     }
 
     const atsType = detectAtsFromUrl(cleanUrl);
+    const loginGated = isLoginGatedPortalUrl(cleanUrl);
+    const effectiveEnabled = loginGated ? false : Boolean(enabled);
 
     const company = await prisma.targetCompany.upsert({
       where: {
         userId_careerUrl: {
-          userId: sessionUser.id,
+          userId,
           careerUrl: cleanUrl
         }
       },
       update: {
         companyName: cleanName,
         atsType,
-        enabled: Boolean(enabled)
+        enabled: effectiveEnabled
       },
       create: {
-        userId: sessionUser.id,
+        userId,
         companyName: cleanName,
         careerUrl: cleanUrl,
         atsType,
-        enabled: Boolean(enabled)
+        enabled: effectiveEnabled
       }
     });
 
-    return NextResponse.json({ company });
+    return NextResponse.json(
+      {
+        company,
+        loginGated,
+        warning: loginGated
+          ? `${cleanName} requires signing in directly on their website. Saved in Manual mode so you can open and apply in your browser.`
+          : null
+      },
+      { headers: createRateLimitHeaders(rate) }
+    );
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -84,18 +108,18 @@ export async function POST(req: NextRequest) {
  */
 export async function PATCH(req: NextRequest) {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
-    if (errorResponse || !sessionUser) return errorResponse!;
+    const { userId, errorResponse } = await requireUserSession();
+    if (errorResponse) return errorResponse;
 
     const body = await req.json();
-    const { id, enabled } = body;
+    const { id, enabled } = body || {};
 
     if (!id || typeof enabled !== 'boolean') {
       return NextResponse.json({ error: 'id and boolean enabled are required' }, { status: 400 });
     }
 
     const updated = await prisma.targetCompany.updateMany({
-      where: { id, userId: sessionUser.id },
+      where: { id, userId },
       data: { enabled }
     });
 
@@ -115,8 +139,8 @@ export async function PATCH(req: NextRequest) {
  */
 export async function DELETE(req: NextRequest) {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
-    if (errorResponse || !sessionUser) return errorResponse!;
+    const { userId, errorResponse } = await requireUserSession();
+    if (errorResponse) return errorResponse;
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
@@ -126,7 +150,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     const res = await prisma.targetCompany.deleteMany({
-      where: { id, userId: sessionUser.id }
+      where: { id, userId }
     });
 
     if (res.count === 0) {

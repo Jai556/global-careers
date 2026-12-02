@@ -69,3 +69,14 @@
   background-color: var(--color-background-alt);
   color: var(--color-primary);
 }
+
+@media (max-width: 768px) {
+  .filtersWrapper {
+    position: static;
+    padding: 1rem;
+  }
+
+  .title {
+    margin-bottom: 1rem;
+  }
+}

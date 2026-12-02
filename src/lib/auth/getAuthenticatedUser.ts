@@ -1,41 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/auth';
-import { prisma } from '@/lib/prisma';
+import { NextRequest } from 'next/server';
+import { requireUserSession } from '@/lib/authGuard';
 import { authenticateRunnerRequest } from '@/lib/runnerAuth';
 
-/**
- * Verifies the active Google OAuth NextAuth session and returns the owning DB user.
- * Fails closed with 401 if no verified session exists.
- */
 export async function requireSessionUser() {
-  const session = await auth();
-  const email = session?.user?.email?.toLowerCase().trim();
-
-  if (!email) {
-    return {
-      user: null,
-      errorResponse: NextResponse.json(
-        { error: 'Authentication required. Please sign in with Google.' },
-        { status: 401 }
-      )
-    };
-  }
-
-  const user = await prisma.user.findUnique({
-    where: { email }
-  });
-
-  if (!user) {
-    return {
-      user: null,
-      errorResponse: NextResponse.json(
-        { error: 'User account not found. Please sign in again.' },
-        { status: 401 }
-      )
-    };
-  }
-
-  return { user, errorResponse: null };
+  const res = await requireUserSession();
+  return { user: res.user, errorResponse: res.errorResponse };
 }
 
 export async function authenticateRunnerToken(req: NextRequest) {
@@ -50,6 +19,7 @@ export function sanitizeUserForClient(user: any) {
   const { runnerApiKeyHash, fingerprintHash, ...safeUser } = user;
   return {
     ...safeUser,
+    emailVerified: Boolean(user.emailVerified),
     hasRunnerToken: Boolean(runnerApiKeyHash),
     hasFingerprint: Boolean(fingerprintHash)
   };

@@ -4,10 +4,24 @@ import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import styles from './Header.module.css';
-import { Search, Building, MoreVertical, Eye, FileText, BarChart2, User, LogIn, LogOut } from 'lucide-react';
+import {
+  Search,
+  Building,
+  MoreVertical,
+  Eye,
+  FileText,
+  BarChart2,
+  User,
+  LogIn,
+  LogOut,
+  ShieldCheck,
+  Wrench,
+  RefreshCw
+} from 'lucide-react';
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const { data: session, status } = useSession();
 
@@ -20,6 +34,17 @@ export default function Header() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (status === 'authenticated') {
+      fetch('/api/user/session-meta')
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => setIsAdmin(Boolean(data?.isAdmin)))
+        .catch(() => setIsAdmin(false));
+    } else {
+      setIsAdmin(false);
+    }
+  }, [status]);
 
   return (
     <header className={styles.header}>
@@ -46,7 +71,7 @@ export default function Header() {
 
           {status === 'authenticated' && session?.user ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Link href="/dashboard?tab=auto-applier" className={styles.userBadge} title={session.user.email || 'Profile'}>
+              <Link href="/dashboard?tab=profile" className={styles.userBadge} title={session.user.email || 'Profile'}>
                 <User size={14} />
                 <span>{session.user.name?.split(' ')[0] || session.user.email?.split('@')[0]}</span>
               </Link>
@@ -78,7 +103,8 @@ export default function Header() {
               style={{ cursor: 'pointer' }}
             >
               <LogIn size={14} />
-              <span>Sign in with Google</span>
+              <span className={styles.authFull}>Sign in with Google</span>
+              <span className={styles.authCompact}>Sign in</span>
             </button>
           )}
 
@@ -96,19 +122,35 @@ export default function Header() {
 
             {menuOpen && (
               <div className={styles.dropdownMenu}>
+                <Link href="/dashboard?tab=profile" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
+                  <User size={16} /> Profile &amp; Resume
+                </Link>
+                <Link href="/dashboard?tab=companies" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
+                  <Building size={16} /> Saved Companies
+                </Link>
+                <Link href="/dashboard?tab=applied" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
+                  <FileText size={16} /> Applications
+                </Link>
                 <Link href="/dashboard?tab=viewed" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
                   <Eye size={16} /> Recently Viewed
                 </Link>
-                <Link href="/dashboard?tab=applied" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
-                  <FileText size={16} /> Applied Jobs
-                </Link>
                 <Link href="/dashboard?tab=insights" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
-                  <BarChart2 size={16} /> Graph Insights
+                  <BarChart2 size={16} /> Insights
                 </Link>
-                <div style={{ height: '1px', background: 'var(--border-color)', margin: '4px 0' }}></div>
-                <Link href="/dashboard?tab=sync" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
-                  <FileText size={16} /> Admin Sync
+                <Link href="/dashboard?tab=privacy" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
+                  <ShieldCheck size={16} /> Privacy &amp; Account
                 </Link>
+                {isAdmin && (
+                  <>
+                    <div style={{ height: '1px', background: 'var(--border-color)', margin: '4px 0' }}></div>
+                    <Link href="/dashboard?tab=sync" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
+                      <RefreshCw size={16} /> Ingestion Sync
+                    </Link>
+                    <Link href="/dashboard?tab=admin" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
+                      <Wrench size={16} /> Admin Tools
+                    </Link>
+                  </>
+                )}
               </div>
             )}
           </div>

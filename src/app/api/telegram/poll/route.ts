@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
+import { requireUserSession } from '@/lib/authGuard';
 
 /**
  * POST /api/telegram/poll
@@ -9,7 +9,7 @@ import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
  */
 export async function POST() {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    const { user: sessionUser, errorResponse } = await requireUserSession();
     if (errorResponse || !sessionUser) return errorResponse!;
 
     if (sessionUser.telegramChatId) {

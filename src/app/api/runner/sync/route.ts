@@ -1,25 +1,42 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { authenticateRunnerToken } from '@/lib/auth/getAuthenticatedUser';
+import { authenticateRunnerRequest } from '@/lib/runnerAuth';
 
 /**
  * POST /api/runner/sync
- * Authenticated runner heartbeat & sync. Requires Authorization: Bearer <RUNNER_API_TOKEN>
- * so one user's desktop runner can NEVER access another user's private profile, companies, or queue.
+ * Strictly authenticated via Authorization: Bearer <RUNNER_API_KEY>.
+ * Rejects any legacy userEmail / userId impersonation body parameters.
  */
 export async function POST(req: NextRequest) {
   try {
-    const runnerUser = await authenticateRunnerToken(req);
+    const runnerUser = await authenticateRunnerRequest(req);
 
     if (!runnerUser) {
       return NextResponse.json(
-        { error: 'Unauthorized runner. Generate RUNNER_API_TOKEN in your dashboard after signing in with Google.' },
+        { error: 'Unauthorized runner. Generate RUNNER_API_KEY in your dashboard after signing in with Google.' },
         { status: 401 }
       );
     }
 
-    const user = await prisma.user.findUnique({
+    const body = await req.json().catch(() => ({}));
+    if (body && (body.userEmail !== undefined || body.userId !== undefined)) {
+      return NextResponse.json(
+        { error: 'userEmail and userId parameters are not permitted; runner identity is strictly derived from RUNNER_API_KEY.' },
+        { status: 400 }
+      );
+    }
+
+    const headerVersion = req.headers.get('x-runner-version');
+    const bodyVersion = typeof body?.runnerVersion === 'string' ? body.runnerVersion : null;
+    const runnerVersion = (headerVersion || bodyVersion || '').trim().slice(0, 32) || null;
+    const syncedAt = new Date();
+
+    const user = await prisma.user.update({
       where: { id: runnerUser.id },
+      data: {
+        lastRunnerSyncAt: syncedAt,
+        ...(runnerVersion ? { lastRunnerVersion: runnerVersion } : {})
+      },
       include: {
         preferences: true,
         targetCompanies: {

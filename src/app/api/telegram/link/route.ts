@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
-import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
+import { requireUserSession } from '@/lib/authGuard';
+import { checkRateLimit, createRateLimitHeaders } from '@/lib/rateLimit';
 
 async function resolveBotUsername(): Promise<string> {
   if (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME) {
@@ -30,8 +31,20 @@ async function resolveBotUsername(): Promise<string> {
  */
 export async function GET() {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    const { userId, user: sessionUser, errorResponse } = await requireUserSession();
     if (errorResponse || !sessionUser) return errorResponse!;
+
+    const rate = await checkRateLimit({
+      key: `tg-link:user:${userId}`,
+      limit: 10,
+      windowMs: 60 * 60 * 1000
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Rate limit exceeded for Telegram pairing link generation. Try again later.' },
+        { status: 429, headers: createRateLimitHeaders(rate) }
+      );
+    }
 
     const botUsername = await resolveBotUsername();
 
@@ -85,7 +98,7 @@ export async function GET() {
  */
 export async function DELETE() {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    const { user: sessionUser, errorResponse } = await requireUserSession();
     if (errorResponse || !sessionUser) return errorResponse!;
 
     await prisma.user.update({

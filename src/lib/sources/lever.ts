@@ -1,4 +1,5 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
+import { createCombinedSignal } from '../ingestion/shared';
 
 // VERIFIED working Lever slugs (tested live 2026-08-14)
 const LEVER_COMPANIES = [
@@ -31,11 +32,11 @@ export const LeverAdapter: JobSourceAdapter = {
     const jobs: NormalizedJob[] = [];
 
     for (const company of LEVER_COMPANIES) {
+      if (context.signal?.aborted) break;
+      const { signal, cleanup } = createCombinedSignal(context.signal, 15000);
       try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000);
-        const response = await fetch(`${this.baseUrl}/${company.slug}?mode=json`, { signal: controller.signal });
-        clearTimeout(timeoutId);
+        const response = await fetch(`${this.baseUrl}/${company.slug}?mode=json`, { signal });
+        cleanup();
 
         if (!response.ok) {
           warnings.push(`Lever: ${company.name} (${company.slug}) responded ${response.status}`);
@@ -97,6 +98,8 @@ export const LeverAdapter: JobSourceAdapter = {
 
         await new Promise(r => setTimeout(r, 200));
       } catch (e: any) {
+        cleanup();
+        if (context.signal?.aborted) throw e;
         warnings.push(`Lever: Failed ${company.name}: ${e.message}`);
       }
     }

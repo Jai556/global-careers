@@ -120,21 +120,22 @@ describe('FIX 5: Private Cloudflare R2 Proof Presigning & Ownership Verification
     );
     expect(unauthRes.status).toBe(401);
 
-    // 2. Different authenticated user (User B) -> 403 Forbidden
+    // 2. Different authenticated user (User B) -> 404 Not Found (anti-enumeration)
     mockAuth.mockResolvedValueOnce({ user: { email: userBEmail } });
     const forbiddenRes = await getApplicationProofs(
       new NextRequest(`http://localhost/api/user/applications/${appRecordAId}/proofs`),
       { params: Promise.resolve({ id: appRecordAId }) }
     );
-    expect(forbiddenRes.status).toBe(403);
+    expect(forbiddenRes.status).toBe(404);
 
-    // 3. Owning user (User A) -> 200 signed R2 GET URLs, null for legacy local path
+    // 3. Owning user (User A) -> 200 signed R2 GET URLs, no-store header, null for legacy local path
     mockAuth.mockResolvedValueOnce({ user: { email: userAEmail } });
     const ownerRes = await getApplicationProofs(
       new NextRequest(`http://localhost/api/user/applications/${appRecordAId}/proofs`),
       { params: Promise.resolve({ id: appRecordAId }) }
     );
     expect(ownerRes.status).toBe(200);
+    expect(ownerRes.headers.get('cache-control')).toBe('private, no-store, max-age=0');
     const proofs = await ownerRes.json();
 
     expect(proofs.preSubmitUrl).toContain('r2.cloudflarestorage.com');

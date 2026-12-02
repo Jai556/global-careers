@@ -111,7 +111,7 @@ export default async function JobDetailPage({
                   jobId={job.job_id}
                 />
               </div>
-              <span className={styles.sourceText}>You will be redirected to {job.source_name}, or click Auto-Apply to queue for your runner.</span>
+              <span className={styles.sourceText}>Open the application directly on {job.source_name}, or click Save Job to track it in your Dashboard.</span>
             </div>
           </div>
 

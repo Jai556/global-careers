@@ -1,21 +1,30 @@
 .dashboardContainer {
-  padding-top: 3rem;
-  padding-bottom: 5rem;
+  padding-top: 2rem;
+  padding-bottom: 4rem;
 }
 
 .tabs {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   border-bottom: 1px solid var(--color-border);
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.5rem;
 }
 
 .tab {
-  padding: 1rem 1.5rem;
+  padding: 0.7rem 1.1rem;
   font-weight: 500;
+  font-size: 0.95rem;
   color: var(--color-text-secondary);
   border-bottom: 3px solid transparent;
+  background: transparent;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  border-radius: 8px 8px 0 0;
   transition: all 0.2s;
+  white-space: nowrap;
 }
 
 .tab:hover {
@@ -215,8 +224,8 @@
 
 .insightsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-  gap: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 1.5rem;
 }
 
 .chartCard {
@@ -224,6 +233,8 @@
   border: 1px solid var(--color-border);
   border-radius: 12px;
   padding: 1.5rem;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .chartCard h3 {
@@ -235,4 +246,75 @@
 .chartWrapper {
   height: 300px;
   width: 100%;
+}
+
+@media (max-width: 768px) {
+  .dashboardContainer {
+    padding-top: 1.25rem;
+    padding-bottom: 3rem;
+  }
+
+  .tabs {
+    gap: 0.4rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .tab {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.84rem;
+    border-radius: 8px;
+    border-bottom: 2px solid transparent;
+    background: rgba(255, 255, 255, 0.55);
+  }
+
+  .activeTab {
+    background: #ffffff;
+  }
+
+  .sectionTitle {
+    font-size: 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .dayGroup {
+    padding: 1rem;
+  }
+
+  .recordCard {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.85rem;
+  }
+
+  .recordInfo {
+    min-width: 0;
+    flex: 1 1 200px;
+  }
+
+  .recordCompany,
+  .recordRole {
+    overflow-wrap: anywhere;
+  }
+
+  .syncHeader {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .emptyState {
+    padding: 2rem 1rem;
+  }
+
+  .insightsGrid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .chartCard {
+    padding: 1rem;
+  }
+
+  .chartWrapper {
+    height: 240px;
+  }
 }

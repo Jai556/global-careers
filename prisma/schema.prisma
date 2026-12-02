@@ -84,32 +84,78 @@ model Job {
 }
 
 model User {
-  id                      String              @id @default(cuid())
-  email                   String              @unique
-  emailVerified           Boolean             @default(false)
-  name                    String?
-  image                   String?
-  phone                   String?
-  linkedin                String?
-  resumeEmail             String?
-  applicationEmail        String?
-  applicationEmailLocked  Boolean             @default(false)
-  runnerApiKeyHash        String?             @unique
-  fingerprintHash         String?             @unique
-  resumeUrl               String?
-  resumeParsedText        String?             @db.Text
-  telegramChatId          String?             @unique
-  dailyApplicationsCount  Int                 @default(0)
-  lastApplicationDate     String?
-  createdAt               DateTime            @default(now())
-  updatedAt               DateTime            @updatedAt
+  id                       String              @id @default(cuid())
+  email                    String              @unique
+  emailVerified            DateTime?
+  name                     String?
+  image                    String?
+  phone                    String?
+  linkedin                 String?
+  resumeEmail              String?
+  applicationEmail         String?
+  applicationEmailLocked   Boolean             @default(false)
+  runnerApiKeyHash         String?             @unique
+  fingerprintHash          String?             @unique
+  resumeUrl                String?
+  resumeParsedText         String?             @db.Text
+  telegramChatId           String?             @unique
+  dailyApplicationsCount   Int                 @default(0)
+  lastApplicationDate      String?
+  lastRunnerSyncAt         DateTime?
+  lastRunnerVersion        String?
+  tosAcceptedAt            DateTime?
+  llmConsentGivenAt        DateTime?
+  automationConsentGivenAt DateTime?
+  consentVersion           String?
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
 
-  preferences             UserPreference?
-  targetCompanies         TargetCompany[]
-  applications            ApplicationRecord[]
-  linkTokens              TelegramLinkToken[]
-  twoFactorChallenges     TwoFactorChallenge[]
-  viewedJobs              ViewedJob[]
+  accounts                 Account[]
+  sessions                 Session[]
+  preferences              UserPreference?
+  targetCompanies          TargetCompany[]
+  applications             ApplicationRecord[]
+  linkTokens               TelegramLinkToken[]
+  twoFactorChallenges      TwoFactorChallenge[]
+  viewedJobs               ViewedJob[]
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
 }
 
 model UserPreference {
@@ -150,6 +196,7 @@ model ApplicationRecord {
   url                  String
   status               String   @default("QUEUED")
   source               String   @default("AUTO") // "AUTO" | "MANUAL"
+  failureReason        String?  @db.Text
   preSubmitScreenshot  String?
   codeFilledScreenshot String?
   finalScreenshot      String?
@@ -167,6 +214,8 @@ model TwoFactorChallenge {
   tabId             String
   company           String
   jobTitle          String
+  challengeType     String   @default("2FA") // "2FA" | "QUESTION"
+  promptText        String?  @db.Text
   status            String   @default("PENDING") // PENDING | ANSWERED | CONSUMED | EXPIRED
   screenshotKey     String?
   code              String?
@@ -206,5 +255,20 @@ model JobMatchCache {
   score        Int
   matchReasons String?  @db.Text
   createdAt    DateTime @default(now())
+}
+
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(1)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+model ExchangeRate {
+  currency   String   @id
+  rateToInr  Float
+  fixingDate String
+  updatedAt  DateTime @updatedAt
 }
 

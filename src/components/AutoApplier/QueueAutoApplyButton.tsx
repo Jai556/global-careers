@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { signIn } from 'next-auth/react';
-import { Zap, Check } from 'lucide-react';
+import { Bookmark, Check } from 'lucide-react';
 import { queueJobForUser } from '../../lib/autoApplyClient';
 
 interface QueueAutoApplyButtonProps {
@@ -23,7 +23,7 @@ export default function QueueAutoApplyButton({
   const [status, setStatus] = useState<'idle' | 'loading' | 'queued' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleQueue = async (e: React.MouseEvent) => {
+  const handleSave = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
@@ -45,16 +45,16 @@ export default function QueueAutoApplyButton({
       signIn('google');
     } else {
       setStatus('error');
-      setErrorMsg(result.error || 'Failed');
+      setErrorMsg(result.error || 'Could not save job right now.');
     }
   };
 
   return (
     <button
       type="button"
-      onClick={handleQueue}
+      onClick={handleSave}
       disabled={status === 'loading' || status === 'queued'}
-      title={errorMsg || 'Add this job to your private Auto-Applier queue'}
+      title={errorMsg || 'Save this job to your Dashboard Applications tracker'}
       className={className}
       style={
         !className
@@ -77,8 +77,8 @@ export default function QueueAutoApplyButton({
           : undefined
       }
     >
-      {status === 'queued' ? <Check size={15} /> : <Zap size={15} />}
-      {status === 'loading' ? 'Queuing...' : status === 'queued' ? 'Queued' : status === 'error' ? 'Retry Queue' : 'Auto-Apply'}
+      {status === 'queued' ? <Check size={15} /> : <Bookmark size={15} />}
+      {status === 'loading' ? 'Saving...' : status === 'queued' ? 'Saved' : status === 'error' ? 'Try Again' : 'Save Job'}
     </button>
   );
 }

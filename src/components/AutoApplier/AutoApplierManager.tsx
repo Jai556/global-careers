@@ -1,35 +1,39 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { useSession, signIn } from 'next-auth/react';
 import styles from './AutoApplierManager.module.css';
 import {
-  Send,
-  User,
-  Sliders,
-  Building,
   CheckCircle,
-  AlertCircle,
   ExternalLink,
   Plus,
   Trash2,
   RefreshCw,
   ShieldCheck,
-  Play,
   Camera,
   X,
   UploadCloud,
   FileText,
   Search,
-  Zap,
+  Bookmark,
   Lock,
   Unlock,
-  KeyRound,
-  LogIn
+  LogIn,
+  Download,
+  Sparkles
 } from 'lucide-react';
 import { queueJobForUser } from '../../lib/autoApplyClient';
+import type { ActivityRecord } from '../../context/UserActivityContext';
 
-const GLOBAL_CAREER_SUGGESTIONS = [
+export type WorkspaceSection = 'profile' | 'companies' | 'applied' | 'privacy';
+
+interface AutoApplierManagerProps {
+  activeSection?: WorkspaceSection;
+  localAppliedJobs?: ActivityRecord[];
+}
+
+const POPULAR_COMPANY_BOARDS = [
   { companyName: 'Stripe', careerUrl: 'https://boards.greenhouse.io/stripe' },
   { companyName: 'Figma', careerUrl: 'https://job-boards.greenhouse.io/figma' },
   { companyName: 'Databricks', careerUrl: 'https://boards.greenhouse.io/databricks' },
@@ -38,12 +42,21 @@ const GLOBAL_CAREER_SUGGESTIONS = [
   { companyName: 'Scale AI', careerUrl: 'https://job-boards.greenhouse.io/scaleai' }
 ];
 
-export default function AutoApplierManager() {
+function toPlainEnglishStatus(status: string): string {
+  const s = (status || '').toUpperCase();
+  if (s === 'SUBMITTED' || s === 'COMPLETED') return 'APPLIED';
+  if (s === 'QUEUED') return 'SAVED';
+  if (s === 'NEEDS_REVIEW') return 'NEEDS REVIEW';
+  if (s === 'FAILED') return 'FAILED';
+  return s || 'SAVED';
+}
+
+export default function AutoApplierManager({
+  activeSection = 'profile',
+  localAppliedJobs = []
+}: AutoApplierManagerProps) {
   const { data: session, status: sessionStatus } = useSession();
-  const [googleConfigured, setGoogleConfigured] = useState<boolean | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'preferences' | 'companies' | 'telegram'>('overview');
   const [loading, setLoading] = useState(false);
-  const [user, setUser] = useState<any>(null);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   // Profile State
@@ -58,34 +71,24 @@ export default function AutoApplierManager() {
   const [emailChoice, setEmailChoice] = useState('');
   const [needsEmailChoice, setNeedsEmailChoice] = useState(false);
 
-  // Runner Pairing Key State
-  const [generatedRunnerToken, setGeneratedRunnerToken] = useState<string | null>(null);
-  const [generatingToken, setGeneratingToken] = useState(false);
-
   // Preferences State
   const [targetRoles, setTargetRoles] = useState('Software Engineer, SDE, Backend Developer');
   const [preferredCities, setPreferredCities] = useState('');
   const [workModes, setWorkModes] = useState<string[]>(['remote', 'onsite', 'hybrid']);
   const [experienceLevel, setExperienceLevel] = useState('entry');
 
-  // Companies State
+  // Saved & Target Companies State
   const [companies, setCompanies] = useState<any[]>([]);
   const [newCompany, setNewCompany] = useState('');
   const [newUrl, setNewUrl] = useState('');
   const [scanningCompanyId, setScanningCompanyId] = useState<string | null>(null);
-  const [scannedJobsByCompany, setScannedJobsByCompany] = useState<Record<string, { atsType: string; totalFound: number; jobs: any[] }>>({});
+  const [scannedJobsByCompany, setScannedJobsByCompany] = useState<Record<string, { totalFound: number; jobs: any[] }>>({});
   const [directCompany, setDirectCompany] = useState('');
   const [directTitle, setDirectTitle] = useState('');
   const [directUrl, setDirectUrl] = useState('');
 
-  // Telegram State
-  const [telegramStatus, setTelegramStatus] = useState<any>(null);
-  const [deepLink, setDeepLink] = useState('');
-  const [pollingTelegram, setPollingTelegram] = useState(false);
-
-  // Applications & Proofs State
+  // Applications & Optional Proof Previews
   const [applications, setApplications] = useState<any[]>([]);
-  const [dailyQuota, setDailyQuota] = useState({ used: 0, limit: 15, remaining: 15 });
   const [selectedProof, setSelectedProof] = useState<any | null>(null);
   const [proofUrls, setProofUrls] = useState<{ preSubmitUrl: string | null; codeFilledUrl: string | null; finalUrl: string | null }>({
     preSubmitUrl: null,
@@ -95,16 +98,20 @@ export default function AutoApplierManager() {
   const [loadingProofs, setLoadingProofs] = useState(false);
   const [proofTab, setProofTab] = useState<'final' | 'code' | 'presubmit'>('final');
 
-  // Resume Parsing State
+  // Resume Upload & Editable Preview
   const [parsingResume, setParsingResume] = useState(false);
   const [parsedSummary, setParsedSummary] = useState<any | null>(null);
+  const [resumeParsedText, setResumeParsedText] = useState('');
+  const [hasUploadedPdf, setHasUploadedPdf] = useState(false);
 
-  useEffect(() => {
-    fetch('/api/auth/status')
-      .then(r => r.json())
-      .then(d => setGoogleConfigured(Boolean(d.googleConfigured)))
-      .catch(() => setGoogleConfigured(false));
-  }, []);
+  // Consumer Privacy & Account Controls
+  const [acceptTos, setAcceptTos] = useState(false);
+  const [llmConsent, setLlmConsent] = useState(false);
+  const [savingConsent, setSavingConsent] = useState(false);
+  const [exportingData, setExportingData] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const loadApplications = useCallback(async () => {
     try {
@@ -112,33 +119,29 @@ export default function AutoApplierManager() {
       if (res.ok) {
         const data = await res.json();
         setApplications(data.applications || []);
-        if (data.dailyQuota) setDailyQuota(data.dailyQuota);
-      }
-    } catch {}
-  }, []);
-
-  const loadTelegramLink = useCallback(async () => {
-    try {
-      const res = await fetch('/api/telegram/link');
-      if (res.ok) {
-        const data = await res.json();
-        setTelegramStatus(data);
-        if (data.deepLink) setDeepLink(data.deepLink);
       }
     } catch {}
   }, []);
 
   const applyUserPayload = useCallback((u: any) => {
     if (!u) return;
-    setUser(u);
     setName(u.name || '');
     setPhone(u.phone || '');
     setLinkedin(u.linkedin || '');
     setResumeEmail(u.resumeEmail || null);
     setApplicationEmail(u.applicationEmail || u.email || '');
     setApplicationEmailLocked(Boolean(u.applicationEmailLocked));
+    setResumeParsedText(u.resumeParsedText || '');
+    setHasUploadedPdf(Boolean(u.resumeUrl));
+    setAcceptTos(Boolean(u.tosAcceptedAt));
+    setLlmConsent(Boolean(u.llmConsentGivenAt));
 
-    const conflict = Boolean(u.resumeEmail && u.email && u.resumeEmail.toLowerCase() !== u.email.toLowerCase() && !u.applicationEmailLocked);
+    const conflict = Boolean(
+      u.resumeEmail &&
+        u.email &&
+        u.resumeEmail.toLowerCase() !== u.email.toLowerCase() &&
+        !u.applicationEmailLocked
+    );
     setNeedsEmailChoice(conflict);
     setEmailChoice(u.applicationEmail || u.email || '');
 
@@ -161,14 +164,13 @@ export default function AutoApplierManager() {
         const data = await res.json();
         applyUserPayload(data.user);
         loadApplications();
-        loadTelegramLink();
       }
-    } catch (e) {
-      console.error(e);
+    } catch {
+      // ignore initial transient error
     } finally {
       setLoading(false);
     }
-  }, [applyUserPayload, loadApplications, loadTelegramLink]);
+  }, [applyUserPayload, loadApplications]);
 
   useEffect(() => {
     if (sessionStatus === 'authenticated') {
@@ -180,6 +182,11 @@ export default function AutoApplierManager() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage({ text: 'Please select a PDF file smaller than 5 MB.', type: 'error' });
+      return;
+    }
+
     setParsingResume(true);
     setParsedSummary(null);
     setMessage(null);
@@ -188,7 +195,7 @@ export default function AutoApplierManager() {
       const formData = new FormData();
       formData.append('resume', file);
 
-      const res = await fetch('/api/user/resume-parse', {
+      const res = await fetch('/api/user/resume', {
         method: 'POST',
         body: formData
       });
@@ -199,6 +206,10 @@ export default function AutoApplierManager() {
         if (d.name && !name) setName(d.name);
         if (d.phone && !phone) setPhone(d.phone);
         if (d.linkedin && !linkedin) setLinkedin(d.linkedin);
+        if (json.resumeParsedText !== undefined) {
+          setResumeParsedText(json.resumeParsedText || '');
+        }
+        setHasUploadedPdf(Boolean(json.resumeUrl));
         setParsedSummary(d);
 
         const decision = json.emailDecision;
@@ -211,21 +222,21 @@ export default function AutoApplierManager() {
 
           if (decision.status === 'selection_required') {
             setMessage({
-              text: `Resume email (${decision.resumeEmail}) differs from login email (${decision.loginEmail}). Please select & lock which email to use in applications.`,
+              text: `Your resume lists ${decision.resumeEmail}, which differs from your Google email (${decision.loginEmail}). Choose which email you prefer below.`,
               type: 'error'
             });
           } else {
             setMessage({
-              text: `Resume parsed! Application email locked to ${decision.applicationEmail}.`,
+              text: 'Resume uploaded and details extracted! Review your profile below and click Save.',
               type: 'success'
             });
           }
         }
       } else {
-        setMessage({ text: json.error || 'Failed to parse resume document', type: 'error' });
+        setMessage({ text: json.error || 'Could not read this PDF. Please try another PDF file.', type: 'error' });
       }
-    } catch (err: any) {
-      setMessage({ text: `Resume upload error: ${err.message}`, type: 'error' });
+    } catch {
+      setMessage({ text: 'Could not upload your resume right now. Please try again.', type: 'error' });
     } finally {
       setParsingResume(false);
     }
@@ -247,12 +258,12 @@ export default function AutoApplierManager() {
       if (res.ok && data.user) {
         applyUserPayload(data.user);
         setNeedsEmailChoice(false);
-        setMessage({ text: `Application email locked to ${data.user.applicationEmail}.`, type: 'success' });
+        setMessage({ text: `Application email set to ${data.user.applicationEmail}.`, type: 'success' });
       } else {
-        setMessage({ text: data.error || 'Could not lock email', type: 'error' });
+        setMessage({ text: data.error || 'Please enter a valid email address.', type: 'error' });
       }
-    } catch (e: any) {
-      setMessage({ text: e.message, type: 'error' });
+    } catch {
+      setMessage({ text: 'Could not update your email selection right now.', type: 'error' });
     } finally {
       setLoading(false);
     }
@@ -271,60 +282,48 @@ export default function AutoApplierManager() {
       if (res.ok && data.user) {
         applyUserPayload(data.user);
         setNeedsEmailChoice(true);
-        setMessage({ text: 'Application email unlocked. Choose your email and confirm to lock it again.', type: 'success' });
       }
-    } catch (e: any) {
-      setMessage({ text: e.message, type: 'error' });
-    } finally {
+    } catch {}
+    finally {
       setLoading(false);
     }
   };
 
-  const saveProfile = async () => {
+  const saveProfileAndPreferences = async () => {
     setLoading(true);
     setMessage(null);
     try {
-      const res = await fetch('/api/user/profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, phone, linkedin })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        applyUserPayload(data.user);
-        setMessage({ text: 'Private profile saved!', type: 'success' });
-      } else {
-        setMessage({ text: data.error || 'Failed to save profile', type: 'error' });
-      }
-    } catch (e: any) {
-      setMessage({ text: e.message, type: 'error' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const savePreferences = async () => {
-    setLoading(true);
-    setMessage(null);
-    try {
-      const res = await fetch('/api/user/preferences', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          targetRoles: targetRoles.split(',').map(s => s.trim()).filter(Boolean),
-          preferredCities: preferredCities.split(',').map(s => s.trim()).filter(Boolean),
-          workModes,
-          experienceLevel
+      const [profRes, prefRes] = await Promise.all([
+        fetch('/api/user/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, phone, linkedin, resumeParsedText })
+        }),
+        fetch('/api/user/preferences', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetRoles: targetRoles.split(',').map(s => s.trim()).filter(Boolean),
+            preferredCities: preferredCities.split(',').map(s => s.trim()).filter(Boolean),
+            workModes,
+            experienceLevel
+          })
         })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setMessage({ text: 'Job preferences updated successfully!', type: 'success' });
+      ]);
+
+      const profData = await profRes.json();
+      if (profRes.ok && prefRes.ok) {
+        if (profData.user) applyUserPayload(profData.user);
+        setMessage({ text: 'Your profile and job preferences have been saved!', type: 'success' });
       } else {
-        setMessage({ text: data.error || 'Failed to save preferences', type: 'error' });
+        const prefErr = !prefRes.ok ? await prefRes.json().catch(() => ({})) : {};
+        setMessage({
+          text: profData.error || prefErr.error || 'Could not save your profile. Please check your details.',
+          type: 'error'
+        });
       }
-    } catch (e: any) {
-      setMessage({ text: e.message, type: 'error' });
+    } catch {
+      setMessage({ text: 'Unable to save right now. Please try again.', type: 'error' });
     } finally {
       setLoading(false);
     }
@@ -333,7 +332,10 @@ export default function AutoApplierManager() {
   const handleAddCompany = async (overrideName?: string, overrideUrl?: string) => {
     const cName = (overrideName ?? newCompany).trim();
     const cUrl = (overrideUrl ?? newUrl).trim();
-    if (!cName || !cUrl) return;
+    if (!cName || !cUrl) {
+      setMessage({ text: 'Please enter both a company name and its career page link.', type: 'error' });
+      return;
+    }
     setMessage(null);
     try {
       const res = await fetch('/api/user/companies', {
@@ -351,36 +353,21 @@ export default function AutoApplierManager() {
           setNewCompany('');
           setNewUrl('');
         }
-        setMessage({ text: `Added ${cName} to your private target companies!`, type: 'success' });
-      } else {
-        setMessage({ text: data.error || 'Failed to add company', type: 'error' });
-      }
-    } catch (e: any) {
-      setMessage({ text: e.message, type: 'error' });
-    }
-  };
-
-  const handleToggleCompanyMode = async (company: any) => {
-    const nextEnabled = !company.enabled;
-    try {
-      const res = await fetch('/api/user/companies', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: company.id, enabled: nextEnabled })
-      });
-      if (res.ok) {
-        setCompanies(prev => prev.map(c => (c.id === company.id ? { ...c, enabled: nextEnabled } : c)));
         setMessage({
-          text: `${company.companyName} set to ${nextEnabled ? 'Auto-Apply Enabled' : 'Manual Apply Only (skipped by runner)'}.`,
+          text: data.warning || `Added ${cName} to your saved companies!`,
           type: 'success'
         });
+      } else {
+        setMessage({ text: data.error || 'Please enter a valid company career page URL.', type: 'error' });
       }
-    } catch {}
+    } catch {
+      setMessage({ text: 'Could not save company right now. Please try again.', type: 'error' });
+    }
   };
 
   const handleDeleteCompany = async (id: string) => {
     try {
-      const res = await fetch(`/api/user/companies?id=${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/user/companies?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (res.ok) {
         setCompanies(companies.filter(c => c.id !== id));
       }
@@ -404,36 +391,36 @@ export default function AutoApplierManager() {
       if (res.ok) {
         setScannedJobsByCompany(prev => ({ ...prev, [company.id]: data }));
         setMessage({
-          text: `Found ${data.jobs?.length || 0} openings at ${company.companyName} (${data.atsType}).`,
+          text: `Found ${data.jobs?.length || 0} open role(s) at ${company.companyName}.`,
           type: 'success'
         });
       } else {
-        setMessage({ text: data.error || 'Could not scan career board', type: 'error' });
+        setMessage({ text: data.error || 'Could not scan this career page. Open the link directly instead.', type: 'error' });
       }
-    } catch (err: any) {
-      setMessage({ text: `Scan error: ${err.message}`, type: 'error' });
+    } catch {
+      setMessage({ text: 'Unable to check open roles right now. Try opening the career page directly.', type: 'error' });
     } finally {
       setScanningCompanyId(null);
     }
   };
 
-  const handleQueueDiscoveredJob = async (companyName: string, title: string, url: string) => {
+  const handleSaveDiscoveredJob = async (companyName: string, title: string, url: string) => {
     setMessage(null);
     const result = await queueJobForUser({ company: companyName, title, url });
     if (result.ok) {
       loadApplications();
       setMessage({
         text: result.alreadyQueued
-          ? `"${title}" at ${companyName} is already in your runner queue.`
-          : `Queued "${title}" at ${companyName}! Run start-runner.bat to apply.`,
+          ? `"${title}" at ${companyName} is already saved in Applications.`
+          : `Saved "${title}" at ${companyName} to your Applications tracker!`,
         type: 'success'
       });
     } else {
-      setMessage({ text: result.error || 'Failed to queue job', type: 'error' });
+      setMessage({ text: result.error || 'Could not save job right now.', type: 'error' });
     }
   };
 
-  const handleQueueAllMatched = async (companyName: string, jobs: any[]) => {
+  const handleSaveAllMatched = async (companyName: string, jobs: any[]) => {
     const matched = jobs.filter(j => j.matchesRole).slice(0, 5);
     const list = matched.length > 0 ? matched : jobs.slice(0, 5);
     let added = 0;
@@ -442,14 +429,17 @@ export default function AutoApplierManager() {
       if (res.ok && !res.alreadyQueued) added++;
     }
     loadApplications();
-    setMessage({ text: `Queued ${added} matching roles from ${companyName} for your runner.`, type: 'success' });
+    setMessage({ text: `Saved ${added} matching role(s) from ${companyName} to your Applications list.`, type: 'success' });
   };
 
-  const handleQueueDirectUrl = async () => {
-    if (!directUrl.trim()) return;
-    await handleQueueDiscoveredJob(
+  const handleSaveDirectUrl = async () => {
+    if (!directUrl.trim()) {
+      setMessage({ text: 'Please paste a job link to save.', type: 'error' });
+      return;
+    }
+    await handleSaveDiscoveredJob(
       directCompany.trim() || 'Target Company',
-      directTitle.trim() || 'Direct Job Link',
+      directTitle.trim() || 'Saved Job Posting',
       directUrl.trim()
     );
     setDirectCompany('');
@@ -457,9 +447,9 @@ export default function AutoApplierManager() {
     setDirectUrl('');
   };
 
-  const handleCancelQueued = async (id: string) => {
+  const handleRemoveApplication = async (id: string) => {
     try {
-      const res = await fetch(`/api/user/applications?id=${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/user/applications?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (res.ok) {
         setApplications(prev => prev.filter(a => a.id !== id));
       }
@@ -487,54 +477,81 @@ export default function AutoApplierManager() {
     }
   };
 
-  const handleGenerateRunnerToken = async () => {
-    setGeneratingToken(true);
+  const handleUpdateConsent = async (patch: { acceptTos?: boolean; llmConsent?: boolean }) => {
+    setSavingConsent(true);
     setMessage(null);
     try {
-      const res = await fetch('/api/user/runner-key', { method: 'POST' });
+      const res = await fetch('/api/user/consent', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch)
+      });
       const data = await res.json();
-      if (res.ok && data.key) {
-        setGeneratedRunnerToken(data.key);
-        setUser((prev: any) => (prev ? { ...prev, hasRunnerToken: true } : prev));
+      if (res.ok) {
+        setAcceptTos(Boolean(data.tosAcceptedAt));
+        setLlmConsent(Boolean(data.llmConsentGivenAt));
+        setMessage({ text: 'Privacy preferences updated.', type: 'success' });
       } else {
-        setMessage({ text: data.error || 'Could not generate runner key', type: 'error' });
+        setMessage({ text: data.error || 'Could not update consent preferences.', type: 'error' });
       }
-    } catch (err: any) {
-      setMessage({ text: err.message, type: 'error' });
+    } catch {
+      setMessage({ text: 'Unable to update preferences right now.', type: 'error' });
     } finally {
-      setGeneratingToken(false);
+      setSavingConsent(false);
     }
   };
 
-  const handleCheckTelegram = async () => {
-    setPollingTelegram(true);
+  const handleExportData = async () => {
+    setExportingData(true);
     setMessage(null);
     try {
-      const pollRes = await fetch('/api/telegram/poll', { method: 'POST' });
-      const pollData = await pollRes.json();
-      if (pollRes.ok && pollData.isLinked) {
-        setMessage({ text: `Telegram connected (Chat ID: ${pollData.chatId})!`, type: 'success' });
-        await loadTelegramLink();
-      } else {
-        await loadTelegramLink();
-        setMessage({ text: pollData.message || 'Not connected yet. Tap Start in Telegram first.', type: 'error' });
+      const res = await fetch('/api/user/export');
+      if (!res.ok) {
+        setMessage({ text: 'Could not download your data right now. Please try again.', type: 'error' });
+        return;
       }
-    } catch (err: any) {
-      setMessage({ text: err.message, type: 'error' });
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'my-career-data.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setMessage({ text: 'Downloaded your complete personal data archive.', type: 'success' });
+    } catch {
+      setMessage({ text: 'Could not prepare your data export. Please try again.', type: 'error' });
     } finally {
-      setPollingTelegram(false);
+      setExportingData(false);
     }
   };
 
-  const handleDisconnectTelegram = async () => {
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText.trim() !== 'DELETE_MY_ACCOUNT') {
+      setMessage({ text: 'Please type DELETE_MY_ACCOUNT exactly to confirm account deletion.', type: 'error' });
+      return;
+    }
+    setDeletingAccount(true);
+    setMessage(null);
     try {
-      const res = await fetch('/api/telegram/link', { method: 'DELETE' });
-      if (res.ok) {
-        setTelegramStatus(null);
-        await loadTelegramLink();
-        setMessage({ text: 'Telegram disconnected. You can link another Telegram account below.', type: 'success' });
+      const res = await fetch('/api/user/account', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: 'DELETE_MY_ACCOUNT' })
+      });
+      const data = await res.json();
+      if (res.ok && data.deleted) {
+        setShowDeleteModal(false);
+        window.location.href = '/';
+      } else {
+        setMessage({ text: data.error || 'Account deletion could not be completed.', type: 'error' });
       }
-    } catch {}
+    } catch {
+      setMessage({ text: 'Account deletion failed. Please try again.', type: 'error' });
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   const toggleWorkMode = (mode: string) => {
@@ -548,19 +565,18 @@ export default function AutoApplierManager() {
   };
 
   if (sessionStatus === 'loading') {
-    return <div className={styles.card}>Checking your session...</div>;
+    return <div className={styles.card}>Loading your career workspace...</div>;
   }
 
-  // Strict Google OAuth Sign-In Gate (Protects privacy for open-source users)
   if (sessionStatus !== 'authenticated' || !session?.user?.email) {
     return (
       <div className={styles.authGateCard}>
         <ShieldCheck size={44} color="#0284c7" style={{ margin: '0 auto 0.75rem' }} />
         <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800, color: '#0f172a' }}>
-          Sign in with Google to Use Auto-Applier
+          Sign in to Save Your Profile &amp; Track Applications
         </h2>
         <p style={{ color: '#64748b', fontSize: '0.92rem', marginTop: '0.5rem', lineHeight: 1.55 }}>
-          Your resume, profile, target companies, Telegram 2FA link, and application proofs are strictly private and isolated to your Google account. Nobody else can view or access your data.
+          Keep your resume, job preferences, saved companies, and application tracker privately synced to your Google account.
         </p>
 
         <button
@@ -572,270 +588,75 @@ export default function AutoApplierManager() {
           <LogIn size={18} /> Continue with Google
         </button>
 
-        {googleConfigured === false && (
-          <div style={{
-            marginTop: '1.5rem',
-            padding: '0.9rem 1rem',
-            borderRadius: '8px',
-            background: '#fffbeb',
-            border: '1px solid #fcd34d',
-            color: '#92400e',
-            fontSize: '0.8rem',
-            textAlign: 'left'
-          }}>
-            <strong>Developer Setup Required (.env.local):</strong>
-            <div style={{ marginTop: '0.35rem' }}>
-              Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in <code>.env.local</code>, with Authorized Redirect URI:
-              <br />
-              <code>http://localhost:3000/api/auth/callback/google</code>
-            </div>
-          </div>
-        )}
+        <div style={{ marginTop: '1rem', fontSize: '0.8rem', color: '#64748b' }}>
+          By signing in, you agree to our{' '}
+          <Link href="/privacy" style={{ color: '#0284c7', fontWeight: 600 }}>Privacy Policy</Link> and{' '}
+          <Link href="/terms" style={{ color: '#0284c7', fontWeight: 600 }}>Terms of Service</Link>.
+        </div>
       </div>
     );
   }
 
+  // Merge DB ApplicationRecord items + local manual clicks seamlessly
+  const mergedApplications = (() => {
+    const dbUrls = new Set(applications.map(a => a.url).filter(Boolean));
+    const localExtras = (localAppliedJobs || [])
+      .filter(r => r.applyUrl && !dbUrls.has(r.applyUrl))
+      .map(r => ({
+        id: r.id,
+        company: r.companyName,
+        title: r.jobTitle,
+        url: r.applyUrl,
+        status: 'SUBMITTED',
+        source: 'MANUAL',
+        appliedAt: new Date(r.timestamp).toISOString(),
+        isLocalOnly: true
+      }));
+    return [...applications, ...localExtras];
+  })();
+
+  const hasCloudScreenshot = (app: any) =>
+    Boolean(
+      (typeof app.finalScreenshot === 'string' && app.finalScreenshot.startsWith('proofs/')) ||
+      (typeof app.codeFilledScreenshot === 'string' && app.codeFilledScreenshot.startsWith('proofs/')) ||
+      (typeof app.preSubmitScreenshot === 'string' && app.preSubmitScreenshot.startsWith('proofs/'))
+    );
+
   return (
     <div className={styles.container}>
-      {/* Top Banner */}
-      <div className={styles.headerCard}>
-        <div>
-          <div className={styles.headerTitle}>
-            <span>⚡ Private Auto-Applier Workspace</span>
-            <span style={{ fontSize: '0.75rem', background: '#0284c7', padding: '0.2rem 0.6rem', borderRadius: '20px' }}>
-              Private & Isolated
-            </span>
-          </div>
-          <div className={styles.headerSubtitle} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.4rem' }}>
-            <span>Google Login: <strong>{session.user.email}</strong></span>
-            <span>• App Form Email: <strong>{applicationEmail || session.user.email}</strong> {applicationEmailLocked ? '🔒' : '(Unlock/Select in Profile)'}</span>
-            {telegramStatus?.isLinked ? (
-              <span style={{ background: 'rgba(16, 185, 129, 0.2)', color: '#6ee7b7', padding: '0.15rem 0.55rem', borderRadius: '12px', fontSize: '0.78rem' }}>
-                ✓ Telegram Linked
-              </span>
-            ) : deepLink ? (
-              <a
-                href={deepLink}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  background: '#0284c7',
-                  color: '#fff',
-                  padding: '0.2rem 0.65rem',
-                  borderRadius: '12px',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  textDecoration: 'none'
-                }}
-              >
-                📱 Connect Telegram (@{telegramStatus?.botUsername || 'autojobbbot'})
-              </a>
-            ) : null}
-          </div>
-        </div>
-        <div className={styles.quotaBadge}>
-          <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Daily Applications</div>
-          <div className={styles.quotaCount}>{dailyQuota.used} / {dailyQuota.limit}</div>
-        </div>
-      </div>
-
-      {needsEmailChoice && (
-        <div className={`${styles.emailLockBox} ${styles.emailLockBoxWarning}`} style={{ marginTop: 0 }}>
-          <div style={{ fontWeight: 700, color: '#92400e', fontSize: '0.92rem' }}>
-            Action Needed: Choose Your Application Email
-          </div>
-          <div style={{ fontSize: '0.84rem', color: '#78350f', marginTop: '0.2rem' }}>
-            Your login email (<strong>{session.user.email}</strong>) and resume email (<strong>{resumeEmail}</strong>) are different. Select which email to lock for applications in the <strong>Profile &amp; Resume</strong> tab.
-          </div>
-        </div>
-      )}
-
       {message && (
-        <div style={{
-          padding: '0.75rem 1rem',
-          borderRadius: '8px',
-          background: message.type === 'success' ? '#ecfdf5' : '#fee2e2',
-          color: message.type === 'success' ? '#065f46' : '#991b1b',
-          border: `1px solid ${message.type === 'success' ? '#a7f3d0' : '#fca5a5'}`,
-          fontSize: '0.9rem'
-        }}>
+        <div
+          style={{
+            padding: '0.75rem 1rem',
+            borderRadius: '8px',
+            background: message.type === 'success' ? '#ecfdf5' : '#fee2e2',
+            color: message.type === 'success' ? '#065f46' : '#991b1b',
+            border: `1px solid ${message.type === 'success' ? '#a7f3d0' : '#fca5a5'}`,
+            fontSize: '0.9rem'
+          }}
+        >
           {message.text}
         </div>
       )}
 
-      {/* Navigation Sub-Tabs */}
-      <div className={styles.navTabs}>
-        <button
-          className={`${styles.navTab} ${activeTab === 'overview' ? styles.activeNavTab : ''}`}
-          onClick={() => setActiveTab('overview')}
-        >
-          <Play size={16} /> Overview & Proofs
-        </button>
-        <button
-          className={`${styles.navTab} ${activeTab === 'profile' ? styles.activeNavTab : ''}`}
-          onClick={() => setActiveTab('profile')}
-        >
-          <User size={16} /> Profile & Resume
-        </button>
-        <button
-          className={`${styles.navTab} ${activeTab === 'preferences' ? styles.activeNavTab : ''}`}
-          onClick={() => setActiveTab('preferences')}
-        >
-          <Sliders size={16} /> Job Preferences
-        </button>
-        <button
-          className={`${styles.navTab} ${activeTab === 'companies' ? styles.activeNavTab : ''}`}
-          onClick={() => setActiveTab('companies')}
-        >
-          <Building size={16} /> Target Companies ({companies.length})
-        </button>
-        <button
-          className={`${styles.navTab} ${activeTab === 'telegram' ? styles.activeNavTab : ''}`}
-          onClick={() => setActiveTab('telegram')}
-        >
-          <Send size={16} /> Telegram Bot
-        </button>
-      </div>
-
-      {/* TAB 1: OVERVIEW & APPLICATIONS */}
-      {activeTab === 'overview' && (
+      {/* TAB: PROFILE & RESUME (Includes Job Preferences) */}
+      {activeSection === 'profile' && (
         <div className={styles.card}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Live Applications & Proofs</h3>
-              <p style={{ margin: '0.25rem 0 0', color: '#64748b', fontSize: '0.85rem' }}>
-                Private audit log of your queued jobs and submissions. Only visible to your Google account.
+              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Profile &amp; Resume</h3>
+              <p style={{ color: '#64748b', fontSize: '0.85rem', marginTop: '0.25rem' }}>
+                Signed in as <strong>{session.user.email}</strong>. Your contact details and resume are completely private.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button className={styles.secondaryBtn} onClick={handleGenerateRunnerToken} disabled={generatingToken} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                <KeyRound size={14} /> {generatingToken ? 'Generating...' : user?.hasRunnerToken ? 'Rotate Runner Key' : 'Generate Runner Key'}
-              </button>
-              <button className={styles.primaryBtn} onClick={() => loadApplications()}>
-                <RefreshCw size={14} /> Refresh Status
-              </button>
-            </div>
+            {hasUploadedPdf && (
+              <span style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', padding: '0.28rem 0.65rem', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 600 }}>
+                <CheckCircle size={13} style={{ verticalAlign: 'middle', marginRight: '0.25rem' }} /> PDF Resume Saved
+              </span>
+            )}
           </div>
 
-          {generatedRunnerToken && (
-            <div style={{ marginTop: '1rem', padding: '0.9rem 1rem', borderRadius: '8px', background: '#0f172a', color: '#f8fafc', fontSize: '0.82rem' }}>
-              <div style={{ fontWeight: 700, color: '#38bdf8' }}>🔑 Private Runner Pairing Key (shown once — paste into auto-applier-ai/.env):</div>
-              <code style={{ display: 'block', marginTop: '0.4rem', padding: '0.45rem 0.6rem', background: '#1e293b', borderRadius: '4px', wordBreak: 'break-all' }}>
-                RUNNER_API_KEY={generatedRunnerToken}
-              </code>
-            </div>
-          )}
-
-          {applications.some(a => a.status === 'QUEUED') && (
-            <div className={styles.runnerHintBanner}>
-              <div>
-                <strong>⏳ {applications.filter(a => a.status === 'QUEUED').length} job(s) queued</strong> and waiting for your local desktop runner.
-              </div>
-              <code style={{ background: '#dbeafe', padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.78rem' }}>
-                auto-applier-ai\start-runner.bat
-              </code>
-            </div>
-          )}
-
-          <table className={styles.statusTable}>
-            <thead>
-              <tr>
-                <th>Company</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Time</th>
-                <th>Actions / Proofs</th>
-              </tr>
-            </thead>
-            <tbody>
-              {applications.length === 0 ? (
-                <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
-                    No applications recorded yet. Go to <strong>Target Companies</strong> or <strong>Find Jobs</strong> to apply manually or queue jobs for your runner.
-                  </td>
-                </tr>
-              ) : (
-                applications.map((app) => (
-                  <tr key={app.id}>
-                    <td style={{ fontWeight: 600 }}>
-                      {app.company}
-                      <span style={{
-                        marginLeft: '0.4rem',
-                        fontSize: '0.68rem',
-                        padding: '0.1rem 0.35rem',
-                        borderRadius: '4px',
-                        background: app.source === 'MANUAL' ? '#f3e8ff' : '#e0f2fe',
-                        color: app.source === 'MANUAL' ? '#7e22ce' : '#0369a1'
-                      }}>
-                        {app.source || 'AUTO'}
-                      </span>
-                    </td>
-                    <td>{app.title}</td>
-                    <td>
-                      <span className={`${styles.statusBadge} ${
-                        app.status === 'SUBMITTED' || app.status === 'COMPLETED' ? styles.statusSubmitted :
-                        app.status === 'QUEUED' ? styles.statusQueued :
-                        app.status.includes('WAITING') ? styles.statusShelved : styles.statusFailed
-                      }`}>
-                        {app.status}
-                      </span>
-                    </td>
-                    <td>{new Date(app.appliedAt).toLocaleTimeString()}</td>
-                    <td>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                        {app.status === 'QUEUED' ? (
-                          <button
-                            onClick={() => handleCancelQueued(app.id)}
-                            className={styles.dangerBtn}
-                            style={{ width: 'fit-content', padding: '0.2rem 0.5rem', fontSize: '0.75rem' }}
-                          >
-                            Remove Queue
-                          </button>
-                        ) : (app.finalScreenshot || app.codeFilledScreenshot || app.preSubmitScreenshot) ? (
-                          <button
-                            onClick={() => handleOpenProofModal(app)}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                              color: '#0284c7',
-                              background: '#e0f2fe',
-                              border: '1px solid #bae6fd',
-                              padding: '0.2rem 0.5rem',
-                              borderRadius: '4px',
-                              cursor: 'pointer',
-                              fontSize: '0.78rem',
-                              fontWeight: 600,
-                              width: 'fit-content'
-                            }}
-                          >
-                            <Camera size={12} /> View Proofs
-                          </button>
-                        ) : (
-                          <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>Proofs in Telegram</span>
-                        )}
-                        <a href={app.url} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: '#64748b', fontSize: '0.75rem' }}>
-                          Open Job in Browser <ExternalLink size={10} />
-                        </a>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* TAB 2: PROFILE & RESUME */}
-      {activeTab === 'profile' && (
-        <div className={styles.card}>
-          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Private Candidate Profile &amp; Resume</h3>
-          <p style={{ color: '#64748b', fontSize: '0.85rem', marginTop: '0.25rem' }}>
-            Secured by your Google login. Your resume and contact details are strictly visible only to you.
-          </p>
-
-          {/* PDF Resume Auto-Fill Banner */}
+          {/* PDF Resume Upload Banner */}
           <div style={{
             marginTop: '1.25rem',
             padding: '1.25rem',
@@ -845,9 +666,9 @@ export default function AutoApplierManager() {
             textAlign: 'center'
           }}>
             <FileText size={28} style={{ color: '#0284c7', margin: '0 auto 0.5rem' }} />
-            <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>Auto-Fill Profile from PDF Resume</div>
+            <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>Upload PDF Resume (Max 5 MB)</div>
             <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.25rem 0 0.75rem' }}>
-              Upload your PDF resume — parses contact info, skills, and clickable GitHub / LinkedIn PDF annotations.
+              We extract your contact info, skills, and links automatically so your profile stays up to date.
             </p>
             <label style={{
               display: 'inline-flex',
@@ -861,8 +682,8 @@ export default function AutoApplierManager() {
               fontWeight: 600,
               cursor: parsingResume ? 'not-allowed' : 'pointer'
             }}>
-              <UploadCloud size={16} /> {parsingResume ? 'Parsing PDF...' : 'Select PDF Resume'}
-              <input type="file" accept=".pdf" onChange={handleResumeUpload} disabled={parsingResume} style={{ display: 'none' }} />
+              <UploadCloud size={16} /> {parsingResume ? 'Uploading & Reading PDF...' : hasUploadedPdf ? 'Replace PDF Resume' : 'Upload PDF Resume'}
+              <input type="file" accept=".pdf,application/pdf" onChange={handleResumeUpload} disabled={parsingResume} style={{ display: 'none' }} />
             </label>
 
             {parsedSummary && (
@@ -873,12 +694,24 @@ export default function AutoApplierManager() {
             )}
           </div>
 
-          {/* Login Email vs Resume Email Lock Box */}
+          <div className={styles.formGroup} style={{ marginTop: '1rem' }}>
+            <label className={styles.label}>Extracted Resume Text (Review / Edit)</label>
+            <textarea
+              className={styles.input}
+              rows={4}
+              value={resumeParsedText}
+              onChange={e => setResumeParsedText(e.target.value)}
+              placeholder="Upload a PDF resume above to populate extracted text automatically..."
+              style={{ fontFamily: 'inherit', resize: 'vertical' }}
+            />
+          </div>
+
+          {/* Preferred Application Email Box */}
           <div className={`${styles.emailLockBox} ${needsEmailChoice ? styles.emailLockBoxWarning : ''}`}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
               <div style={{ fontWeight: 700, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 {applicationEmailLocked ? <Lock size={16} color="#059669" /> : <Unlock size={16} color="#d97706" />}
-                Application Form Email ({applicationEmailLocked ? 'Locked' : 'Selection Required'})
+                Preferred Application Email ({applicationEmailLocked ? 'Confirmed' : 'Selection Needed'})
               </div>
               {applicationEmailLocked && (
                 <button
@@ -887,14 +720,14 @@ export default function AutoApplierManager() {
                   className={styles.secondaryBtn}
                   style={{ padding: '0.3rem 0.7rem', fontSize: '0.78rem' }}
                 >
-                  Change Manually
+                  Change
                 </button>
               )}
             </div>
 
             {applicationEmailLocked ? (
               <div style={{ marginTop: '0.5rem', fontSize: '0.85rem', color: '#334155' }}>
-                Using <strong>{applicationEmail || session.user.email}</strong> on all job application forms.
+                Using <strong>{applicationEmail || session.user.email}</strong> across your job profile.
                 {resumeEmail && (
                   <span style={{ color: '#64748b', marginLeft: '0.5rem' }}>(Resume email detected: {resumeEmail})</span>
                 )}
@@ -902,7 +735,7 @@ export default function AutoApplierManager() {
             ) : (
               <div style={{ marginTop: '0.65rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <div style={{ fontSize: '0.83rem', color: '#475569' }}>
-                  Select which email to put inside job applications. Once confirmed, it stays locked until you click &ldquo;Change Manually&rdquo;.
+                  Select which email to associate with your job applications:
                 </div>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem', cursor: 'pointer' }}>
                   <input
@@ -911,7 +744,7 @@ export default function AutoApplierManager() {
                     checked={emailChoice === (session?.user?.email || '')}
                     onChange={() => setEmailChoice(session?.user?.email || '')}
                   />
-                  <span>Google Login Email: <strong>{session?.user?.email}</strong></span>
+                  <span>Google Email: <strong>{session?.user?.email}</strong></span>
                 </label>
                 {resumeEmail && resumeEmail.toLowerCase() !== (session?.user?.email || '').toLowerCase() && (
                   <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem', cursor: 'pointer' }}>
@@ -932,7 +765,7 @@ export default function AutoApplierManager() {
                     onClick={() => handleLockApplicationEmail(emailChoice || session?.user?.email || '')}
                     disabled={loading}
                   >
-                    <Lock size={14} /> Confirm &amp; Lock Application Email
+                    <Lock size={14} /> Confirm Email
                   </button>
                 </div>
               </div>
@@ -941,7 +774,7 @@ export default function AutoApplierManager() {
 
           <div className={styles.formGrid}>
             <div className={styles.formGroup}>
-              <label className={styles.label}>Google Login Email (Verified)</label>
+              <label className={styles.label}>Account Email</label>
               <input className={styles.input} type="text" value={session.user.email} disabled style={{ backgroundColor: '#f8fafc' }} />
             </div>
             <div className={styles.formGroup}>
@@ -958,105 +791,93 @@ export default function AutoApplierManager() {
             </div>
           </div>
 
-          <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
-            <button className={styles.primaryBtn} onClick={saveProfile} disabled={loading}>
-              <ShieldCheck size={16} /> Save Private Profile
-            </button>
-          </div>
-        </div>
-      )}
+          <div style={{ marginTop: '1.75rem', paddingTop: '1.5rem', borderTop: '1px solid #e2e8f0' }}>
+            <h4 style={{ margin: '0 0 0.35rem', fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>Job Preferences</h4>
+            <p style={{ margin: '0 0 1rem', fontSize: '0.83rem', color: '#64748b' }}>
+              Used to highlight relevant openings when browsing your saved target companies.
+            </p>
+            <div className={styles.formGrid} style={{ marginTop: 0 }}>
+              <div className={styles.formGroupWide}>
+                <label className={styles.label}>Target Job Roles (comma separated)</label>
+                <input
+                  className={styles.input}
+                  type="text"
+                  value={targetRoles}
+                  onChange={e => setTargetRoles(e.target.value)}
+                  placeholder="Software Engineer, SDE, Backend, Full Stack"
+                />
+              </div>
 
-      {/* TAB 3: PREFERENCES */}
-      {activeTab === 'preferences' && (
-        <div className={styles.card}>
-          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Job Matching Preferences</h3>
-          <p style={{ color: '#64748b', fontSize: '0.85rem', marginTop: '0.25rem' }}>
-            Used to filter matching jobs when scanning your Target Companies.
-          </p>
+              <div className={styles.formGroup}>
+                <label className={styles.label}>Work Mode</label>
+                <div className={styles.checkboxGroup}>
+                  {['remote', 'onsite', 'hybrid'].map(mode => (
+                    <div
+                      key={mode}
+                      className={`${styles.checkboxChip} ${workModes.includes(mode) ? styles.checkboxChipActive : ''}`}
+                      onClick={() => toggleWorkMode(mode)}
+                    >
+                      {mode.charAt(0).toUpperCase() + mode.slice(1)}
+                    </div>
+                  ))}
+                </div>
+              </div>
 
-          <div className={styles.formGrid}>
-            <div className={styles.formGroup} style={{ gridColumn: 'span 2' }}>
-              <label className={styles.label}>Target Job Roles (comma separated)</label>
-              <input
-                className={styles.input}
-                type="text"
-                value={targetRoles}
-                onChange={e => setTargetRoles(e.target.value)}
-                placeholder="Software Engineer, SDE, Backend, Full Stack"
-              />
-            </div>
+              <div className={styles.formGroup}>
+                <label className={styles.label}>Experience Level</label>
+                <select
+                  className={styles.select}
+                  value={experienceLevel}
+                  onChange={e => setExperienceLevel(e.target.value)}
+                >
+                  <option value="intern">Intern / Co-Op</option>
+                  <option value="entry">Entry-Level (0 - 2 years)</option>
+                  <option value="mid">Mid-Level (2 - 5 years)</option>
+                  <option value="senior">Senior (5+ years)</option>
+                </select>
+              </div>
 
-            <div className={styles.formGroup}>
-              <label className={styles.label}>Work Mode</label>
-              <div className={styles.checkboxGroup}>
-                {['remote', 'onsite', 'hybrid'].map(mode => (
-                  <div
-                    key={mode}
-                    className={`${styles.checkboxChip} ${workModes.includes(mode) ? styles.checkboxChipActive : ''}`}
-                    onClick={() => toggleWorkMode(mode)}
-                  >
-                    {mode.charAt(0).toUpperCase() + mode.slice(1)}
-                  </div>
-                ))}
+              <div className={styles.formGroupWide}>
+                <label className={styles.label}>Preferred Cities</label>
+                <input
+                  className={styles.input}
+                  type="text"
+                  value={preferredCities}
+                  onChange={e => setPreferredCities(e.target.value)}
+                  placeholder="Hyderabad, Bengaluru, San Francisco"
+                />
               </div>
             </div>
-
-            <div className={styles.formGroup}>
-              <label className={styles.label}>Experience Level</label>
-              <select
-                className={styles.select}
-                value={experienceLevel}
-                onChange={e => setExperienceLevel(e.target.value)}
-              >
-                <option value="intern">Intern / Co-Op</option>
-                <option value="entry">Entry-Level (0 - 2 years)</option>
-                <option value="mid">Mid-Level (2 - 5 years)</option>
-                <option value="senior">Senior (5+ years)</option>
-              </select>
-            </div>
-
-            <div className={styles.formGroup} style={{ gridColumn: 'span 2' }}>
-              <label className={styles.label}>Preferred Cities (for Onsite &amp; Hybrid)</label>
-              <input
-                className={styles.input}
-                type="text"
-                value={preferredCities}
-                onChange={e => setPreferredCities(e.target.value)}
-                placeholder="Hyderabad, Bangalore, San Francisco"
-              />
-            </div>
           </div>
 
           <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
-            <button className={styles.primaryBtn} onClick={savePreferences} disabled={loading}>
-              Save Preferences
+            <button className={styles.primaryBtn} onClick={saveProfileAndPreferences} disabled={loading}>
+              <ShieldCheck size={16} /> Save Profile &amp; Preferences
             </button>
           </div>
         </div>
       )}
 
-      {/* TAB 4: TARGET COMPANIES */}
-      {activeTab === 'companies' && (
+      {/* TAB: SAVED & TARGET COMPANIES */}
+      {activeSection === 'companies' && (
         <div className={styles.card}>
-          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Target Companies &amp; Career Websites (Private)</h3>
+          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Saved &amp; Target Companies</h3>
           <p style={{ color: '#64748b', fontSize: '0.85rem', marginTop: '0.25rem' }}>
-            Only visible to you. Add any company career portal, choose whether to <strong>Auto-Apply</strong> or keep it <strong>Manual Only</strong> (opens in your phone/laptop browser), or scan openings directly.
+            Track companies you want to follow, scan open roles, and save direct job links to apply at your pace.
           </p>
 
-          <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
+          <div className={styles.inlineInputRow}>
             <input
-              className={styles.input}
-              style={{ flex: 1, minWidth: '180px' }}
+              className={`${styles.input} ${styles.inlineField}`}
               type="text"
               placeholder="Company Name (e.g. Datadog)"
               value={newCompany}
               onChange={e => setNewCompany(e.target.value)}
             />
             <input
-              className={styles.input}
-              style={{ flex: 2, minWidth: '260px' }}
+              className={`${styles.input} ${styles.inlineFieldUrl}`}
               type="text"
-              placeholder="Career Website URL (e.g. https://boards.greenhouse.io/datadog or https://company.com/careers)"
+              placeholder="Career Website URL (e.g. https://boards.greenhouse.io/datadog)"
               value={newUrl}
               onChange={e => setNewUrl(e.target.value)}
             />
@@ -1065,10 +886,9 @@ export default function AutoApplierManager() {
             </button>
           </div>
 
-          {/* 1-Click Global Careers ATS Shortcuts */}
           <div style={{ marginTop: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', fontSize: '0.78rem', color: '#64748b' }}>
-            <span>Quick-import from Global Careers ATS:</span>
-            {GLOBAL_CAREER_SUGGESTIONS.map(s => (
+            <span>Popular Career Pages:</span>
+            {POPULAR_COMPANY_BOARDS.map(s => (
               <button
                 key={s.companyName}
                 type="button"
@@ -1092,7 +912,7 @@ export default function AutoApplierManager() {
           <div className={styles.companyList}>
             {companies.length === 0 ? (
               <div style={{ padding: '1.25rem', textAlign: 'center', color: '#94a3b8' }}>
-                No custom target companies added yet. Add a company career link above or quick-import one!
+                No target companies saved yet. Add a company career page above or pick one from the suggestions.
               </div>
             ) : (
               companies.map(c => {
@@ -1101,22 +921,13 @@ export default function AutoApplierManager() {
                 return (
                   <div key={c.id} className={styles.companyItem} style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.6rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-                      <div>
+                      <div style={{ minWidth: 0, flex: '1 1 200px' }}>
                         <div style={{ fontWeight: 600 }}>{c.companyName}</div>
-                        <a href={c.careerUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', color: '#0284c7' }}>
+                        <a href={c.careerUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', color: '#0284c7', wordBreak: 'break-all' }}>
                           {c.careerUrl}
                         </a>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        <span className={styles.atsTag}>{c.atsType || 'custom'}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleCompanyMode(c)}
-                          className={c.enabled ? styles.modeToggleAuto : styles.modeToggleManual}
-                          title={c.enabled ? 'Click to switch to Manual Only' : 'Click to enable Auto-Apply runner'}
-                        >
-                          {c.enabled ? '⚡ Auto-Apply On' : '🖐️ Manual Only'}
-                        </button>
                         <a
                           href={c.careerUrl}
                           target="_blank"
@@ -1124,7 +935,7 @@ export default function AutoApplierManager() {
                           className={styles.secondaryBtn}
                           style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.36rem 0.7rem', textDecoration: 'none', fontSize: '0.78rem' }}
                         >
-                          Apply Manually <ExternalLink size={12} />
+                          Open Careers <ExternalLink size={12} />
                         </a>
                         <button
                           className={styles.secondaryBtn}
@@ -1132,9 +943,9 @@ export default function AutoApplierManager() {
                           disabled={isScanning}
                           style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.36rem 0.7rem', fontSize: '0.78rem' }}
                         >
-                          <Search size={13} /> {isScanning ? 'Scanning...' : 'Scan Jobs'}
+                          <Search size={13} /> {isScanning ? 'Finding Roles...' : 'Find Open Roles'}
                         </button>
-                        <button className={styles.dangerBtn} onClick={() => handleDeleteCompany(c.id)}>
+                        <button className={styles.dangerBtn} onClick={() => handleDeleteCompany(c.id)} title="Remove company">
                           <Trash2 size={14} />
                         </button>
                       </div>
@@ -1144,22 +955,22 @@ export default function AutoApplierManager() {
                       <div className={styles.scannedPanel}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                           <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#334155' }}>
-                            Discovered {scanData.jobs.length} of {scanData.totalFound} openings ({scanData.atsType})
+                            Found {scanData.jobs.length} of {scanData.totalFound} open role(s)
                           </div>
-                          {scanData.jobs.length > 0 && c.enabled && (
+                          {scanData.jobs.length > 0 && (
                             <button
                               className={styles.primaryBtn}
                               style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
-                              onClick={() => handleQueueAllMatched(c.companyName, scanData.jobs)}
+                              onClick={() => handleSaveAllMatched(c.companyName, scanData.jobs)}
                             >
-                              <Zap size={13} /> Queue Matched (Top 5)
+                              <Bookmark size={13} /> Save Top Matching Roles
                             </button>
                           )}
                         </div>
 
                         {scanData.jobs.length === 0 ? (
                           <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                            No static role links detected via HTTP scan. Use <strong>Apply Manually</strong> on your browser or run <code>runner.js</code> for JS-rendered portals.
+                            No public job links could be listed automatically for this page. Click <strong>Open Careers</strong> to browse openings directly on the company site.
                           </div>
                         ) : (
                           scanData.jobs.slice(0, 10).map((job: any, idx: number) => (
@@ -1169,7 +980,7 @@ export default function AutoApplierManager() {
                                   {job.title}{' '}
                                   {job.matchesRole && (
                                     <span style={{ fontSize: '0.7rem', background: '#dcfce7', color: '#15803d', padding: '0.1rem 0.4rem', borderRadius: '10px', marginLeft: '0.35rem' }}>
-                                      Matched
+                                      Recommended
                                     </span>
                                   )}
                                 </div>
@@ -1183,14 +994,14 @@ export default function AutoApplierManager() {
                                   className={styles.secondaryBtn}
                                   style={{ fontSize: '0.76rem', padding: '0.3rem 0.65rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
                                 >
-                                  Apply Manually <ExternalLink size={11} />
+                                  Apply Now <ExternalLink size={11} />
                                 </a>
                                 <button
-                                  onClick={() => handleQueueDiscoveredJob(c.companyName, job.title, job.url)}
+                                  onClick={() => handleSaveDiscoveredJob(c.companyName, job.title, job.url)}
                                   className={styles.secondaryBtn}
                                   style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', borderColor: '#bae6fd', color: '#0369a1', background: '#f0f9ff' }}
                                 >
-                                  <Zap size={12} /> Queue Auto-Apply
+                                  <Bookmark size={12} /> Save Job
                                 </button>
                               </div>
                             </div>
@@ -1204,146 +1015,284 @@ export default function AutoApplierManager() {
             )}
           </div>
 
-          {/* Direct Single Job Link Queue */}
           <div style={{ marginTop: '1.75rem', paddingTop: '1.25rem', borderTop: '1px solid #e2e8f0' }}>
-            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>⚡ Quick Queue a Single Job URL</h4>
+            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>Save a Direct Job Posting Link</h4>
             <p style={{ color: '#64748b', fontSize: '0.82rem', marginTop: '0.2rem' }}>
-              Paste a direct job URL from any company portal to add it to your runner queue.
+              Found a role elsewhere? Paste the URL below to add it to your Applications list.
             </p>
-            <div style={{ display: 'flex', gap: '0.65rem', marginTop: '0.75rem', flexWrap: 'wrap' }}>
+            <div className={styles.inlineInputRow}>
               <input
-                className={styles.input}
-                style={{ flex: 1, minWidth: '150px' }}
+                className={`${styles.input} ${styles.inlineField}`}
                 type="text"
                 placeholder="Company"
                 value={directCompany}
                 onChange={e => setDirectCompany(e.target.value)}
               />
               <input
-                className={styles.input}
-                style={{ flex: 1, minWidth: '170px' }}
+                className={`${styles.input} ${styles.inlineField}`}
                 type="text"
                 placeholder="Role Title"
                 value={directTitle}
                 onChange={e => setDirectTitle(e.target.value)}
               />
               <input
-                className={styles.input}
-                style={{ flex: 2, minWidth: '250px' }}
+                className={`${styles.input} ${styles.inlineFieldUrl}`}
                 type="text"
-                placeholder="Direct Job URL (https://...)"
+                placeholder="Job Posting URL (https://...)"
                 value={directUrl}
                 onChange={e => setDirectUrl(e.target.value)}
               />
-              <button className={styles.primaryBtn} onClick={handleQueueDirectUrl}>
-                <Zap size={15} /> Queue Direct Job
+              <button className={styles.primaryBtn} onClick={handleSaveDirectUrl}>
+                <Bookmark size={15} /> Save to Applications
+              </button>
+            </div>
+          </div>
+
+          <div
+            style={{
+              marginTop: '1.5rem',
+              padding: '0.9rem 1.1rem',
+              borderRadius: '10px',
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.65rem',
+              color: '#334155',
+              fontSize: '0.85rem'
+            }}
+          >
+            <Sparkles size={17} color="#0284c7" />
+            <span>
+              <strong>1-Click Auto-Apply (Desktop &amp; Browser Extension)</strong> — Coming Soon
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: APPLICATIONS */}
+      {activeSection === 'applied' && (
+        <div className={styles.card}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Applications</h3>
+              <p style={{ margin: '0.25rem 0 0', color: '#64748b', fontSize: '0.85rem' }}>
+                Track your saved jobs, applied roles, and items needing a quick manual finish.
+              </p>
+            </div>
+            <button className={styles.primaryBtn} onClick={() => loadApplications()}>
+              <RefreshCw size={14} /> Refresh
+            </button>
+          </div>
+
+          <div
+            style={{
+              marginTop: '1rem',
+              padding: '0.8rem 1rem',
+              borderRadius: '10px',
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.6rem',
+              color: '#1e40af',
+              fontSize: '0.84rem'
+            }}
+          >
+            <Sparkles size={16} />
+            <span>
+              <strong>1-Click Auto-Apply (Desktop &amp; Browser Extension)</strong> — Coming Soon
+            </span>
+          </div>
+
+          <div className={styles.tableWrapper}>
+            <table className={styles.statusTable}>
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mergedApplications.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                    You haven&apos;t saved or applied to any jobs yet. Browse <strong>Find Jobs</strong> or add companies in <strong>Saved &amp; Target Companies</strong>.
+                  </td>
+                </tr>
+              ) : (
+                mergedApplications.map((app) => {
+                  const displayStatus = toPlainEnglishStatus(app.status);
+                  const badgeClass =
+                    displayStatus === 'APPLIED' ? styles.statusSubmitted :
+                    displayStatus === 'SAVED' ? styles.statusQueued :
+                    displayStatus === 'NEEDS REVIEW' ? styles.statusReview : styles.statusFailed;
+
+                  return (
+                    <tr key={app.id}>
+                      <td style={{ fontWeight: 600 }}>{app.company}</td>
+                      <td>{app.title}</td>
+                      <td>
+                        <span className={`${styles.statusBadge} ${badgeClass}`}>
+                          {displayStatus}
+                        </span>
+                        {app.failureReason && (
+                          <div style={{ marginTop: '0.3rem', fontSize: '0.74rem', color: '#92400e', maxWidth: '280px', lineHeight: 1.35 }}>
+                            {app.failureReason}
+                          </div>
+                        )}
+                      </td>
+                      <td>{new Date(app.appliedAt).toLocaleDateString()}</td>
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          {displayStatus === 'NEEDS REVIEW' && app.url && (
+                            <a
+                              href={app.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className={styles.primaryBtn}
+                              style={{ width: 'fit-content', padding: '0.24rem 0.6rem', fontSize: '0.76rem', textDecoration: 'none' }}
+                            >
+                              Finish Manually ↗
+                            </a>
+                          )}
+                          {!app.isLocalOnly && app.status === 'QUEUED' && (
+                            <button
+                              onClick={() => handleRemoveApplication(app.id)}
+                              className={styles.dangerBtn}
+                              style={{ width: 'fit-content', padding: '0.22rem 0.55rem', fontSize: '0.75rem' }}
+                            >
+                              Remove
+                            </button>
+                          )}
+                          {hasCloudScreenshot(app) && (
+                            <button
+                              onClick={() => handleOpenProofModal(app)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.3rem',
+                                color: '#0284c7',
+                                background: '#e0f2fe',
+                                border: '1px solid #bae6fd',
+                                padding: '0.2rem 0.5rem',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                fontSize: '0.76rem',
+                                fontWeight: 600,
+                                width: 'fit-content'
+                              }}
+                            >
+                              <Camera size={12} /> View Receipt
+                            </button>
+                          )}
+                          {app.url && displayStatus !== 'NEEDS REVIEW' && (
+                            <a
+                              href={app.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: '#0284c7', fontSize: '0.78rem', fontWeight: 500 }}
+                            >
+                              Open Job <ExternalLink size={11} />
+                            </a>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: PRIVACY & ACCOUNT */}
+      {activeSection === 'privacy' && (
+        <div className={styles.card}>
+          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Privacy &amp; Account</h3>
+          <p style={{ margin: '0.25rem 0 1.25rem', fontSize: '0.85rem', color: '#64748b' }}>
+            Manage your permissions, download a copy of your data, or permanently delete your account. See our{' '}
+            <Link href="/privacy" style={{ color: '#0284c7' }}>Privacy Policy</Link> and{' '}
+            <Link href="/terms" style={{ color: '#0284c7' }}>Terms of Service</Link>.
+          </p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.88rem', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={acceptTos}
+                disabled={savingConsent}
+                onChange={e => handleUpdateConsent({ acceptTos: e.target.checked })}
+                style={{ marginTop: '0.2rem' }}
+              />
+              <span>
+                <strong>Terms of Service:</strong> I accept the <Link href="/terms" style={{ color: '#0284c7' }}>Terms of Service</Link> and confirm that my resume and profile information are accurate.
+              </span>
+            </label>
+
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.88rem', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={llmConsent}
+                disabled={savingConsent}
+                onChange={e => handleUpdateConsent({ llmConsent: e.target.checked })}
+                style={{ marginTop: '0.2rem' }}
+              />
+              <span>
+                <strong>AI Career Assistant:</strong> Allow the AI Career Assistant to help summarize job listings and answer my career questions.
+              </span>
+            </label>
+          </div>
+
+          <div style={{ marginTop: '1.75rem', padding: '1.15rem', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+            <h4 style={{ margin: '0 0 0.4rem', fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
+              Data Export &amp; Account Deletion
+            </h4>
+            <p style={{ margin: '0 0 0.9rem', fontSize: '0.84rem', color: '#64748b' }}>
+              Download a portable JSON copy of your profile, saved companies, and job applications, or permanently delete your account and all stored files.
+            </p>
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                onClick={handleExportData}
+                disabled={exportingData}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+              >
+                <Download size={14} /> {exportingData ? 'Preparing Download...' : 'Download My Data'}
+              </button>
+              <button
+                type="button"
+                className={styles.dangerBtn}
+                onClick={() => {
+                  setDeleteConfirmText('');
+                  setShowDeleteModal(true);
+                }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+              >
+                <Trash2 size={14} /> Delete Account
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 5: TELEGRAM PROOF BOT */}
-      {activeTab === 'telegram' && (
-        <div className={styles.card}>
-          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Telegram 2FA &amp; Proof Bot (@{telegramStatus?.botUsername || 'autojobbbot'})</h3>
-          <p style={{ color: '#64748b', fontSize: '0.85rem', marginTop: '0.25rem' }}>
-            Connect your personal Telegram account to receive real-time application screenshots and reply with 2FA verification PINs.
-          </p>
-
-          <div style={{ marginTop: '1.25rem' }}>
-            {telegramStatus?.isLinked ? (
-              <div className={styles.telegramConnected} style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <CheckCircle size={24} color="#059669" />
-                  <div>
-                    <strong>Telegram Connected!</strong>
-                    <div style={{ fontSize: '0.85rem' }}>Private Chat ID: {telegramStatus.chatId}</div>
-                  </div>
-                </div>
-                <button type="button" onClick={handleDisconnectTelegram} className={styles.dangerBtn}>
-                  Disconnect / Change Telegram
-                </button>
-              </div>
-            ) : (
-              <div className={styles.telegramDisconnected}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <AlertCircle size={20} />
-                  <strong>Connect Your Telegram Account</strong>
-                </div>
-                <div style={{ fontSize: '0.85rem' }}>
-                  1. Click the Telegram button below to open <strong>@{telegramStatus?.botUsername || 'autojobbbot'}</strong> and tap <strong>Start</strong>.<br />
-                  2. Then click <strong>Check Connection</strong> (or run <code>runner.js</code>) to finish linking.
-                </div>
-                <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                  {deepLink && (
-                    <a href={deepLink} target="_blank" rel="noreferrer" className={styles.primaryBtn} style={{ width: 'fit-content', textDecoration: 'none' }}>
-                      <Send size={16} /> Open Telegram (@{telegramStatus?.botUsername || 'autojobbbot'})
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleCheckTelegram}
-                    disabled={pollingTelegram}
-                    className={styles.secondaryBtn}
-                  >
-                    <RefreshCw size={14} /> {pollingTelegram ? 'Checking...' : 'Check Connection'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={loadTelegramLink}
-                    className={styles.secondaryBtn}
-                  >
-                    Generate New Link
-                  </button>
-                </div>
-                {telegramStatus?.command && (
-                  <div style={{ fontSize: '0.78rem', color: '#78350f' }}>
-                    Manual fallback: open <code>https://t.me/{telegramStatus.botUsername}</code> and send: <code>{telegramStatus.command}</code>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <h4 style={{ marginTop: '1.75rem', fontSize: '1rem', fontWeight: 600 }}>📸 3-Screenshot Private Proof Delivery</h4>
-          <div className={styles.proofSteps}>
-            <div className={styles.proofStepCard}>
-              <div className={styles.stepNumber}>Screenshot 1</div>
-              <strong>Pre-Submit Form</strong>
-              <p style={{ color: '#64748b', marginTop: '0.25rem' }}>
-                Shows all questions, essays, and details filled out before submission.
-              </p>
-            </div>
-            <div className={styles.proofStepCard}>
-              <div className={styles.stepNumber}>Screenshot 2</div>
-              <strong>2FA Verification</strong>
-              <p style={{ color: '#64748b', marginTop: '0.25rem' }}>
-                Shows the email verification code injected into the ATS PIN boxes.
-              </p>
-            </div>
-            <div className={styles.proofStepCard}>
-              <div className={styles.stepNumber}>Screenshot 3</div>
-              <strong>Official Confirmation</strong>
-              <p style={{ color: '#64748b', marginTop: '0.25rem' }}>
-                Verified &ldquo;Application submitted! Thank you for applying&rdquo; confirmation screen.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* SCREENSHOT PROOF MODAL */}
+      {/* OPTIONAL RECEIPT MODAL (ONLY FOR RECORDS WITH CLOUD PROOFS) */}
       {selectedProof && (
         <div className={styles.modalBackdrop} onClick={() => setSelectedProof(null)}>
           <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHeader}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>
-                  Submission Proof: {selectedProof.company}
+                  Application Receipt: {selectedProof.company}
                 </h3>
                 <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                  {selectedProof.title} • Applied at {new Date(selectedProof.appliedAt).toLocaleString()}
+                  {selectedProof.title} • {new Date(selectedProof.appliedAt).toLocaleString()}
                 </div>
               </div>
               <button
@@ -1372,7 +1321,7 @@ export default function AutoApplierManager() {
                     className={`${styles.screenshotTab} ${proofTab === 'final' ? styles.screenshotTabActive : ''}`}
                     onClick={() => setProofTab('final')}
                   >
-                    1. Final Confirmation
+                    Confirmation Screen
                   </button>
                 )}
                 {selectedProof.codeFilledScreenshot && (
@@ -1380,7 +1329,7 @@ export default function AutoApplierManager() {
                     className={`${styles.screenshotTab} ${proofTab === 'code' ? styles.screenshotTabActive : ''}`}
                     onClick={() => setProofTab('code')}
                   >
-                    2. 2FA Code Injected
+                    Verification Step
                   </button>
                 )}
                 {selectedProof.preSubmitScreenshot && (
@@ -1388,14 +1337,14 @@ export default function AutoApplierManager() {
                     className={`${styles.screenshotTab} ${proofTab === 'presubmit' ? styles.screenshotTabActive : ''}`}
                     onClick={() => setProofTab('presubmit')}
                   >
-                    3. Form Pre-Submit
+                    Form Preview
                   </button>
                 )}
               </div>
 
               <div className={styles.screenshotContainer}>
                 {loadingProofs ? (
-                  <div style={{ color: '#94a3b8', padding: '2rem' }}>Loading signed cloud screenshot proof...</div>
+                  <div style={{ color: '#94a3b8', padding: '2rem' }}>Loading snapshot...</div>
                 ) : (() => {
                   const signedUrl =
                     proofTab === 'final'
@@ -1404,36 +1353,88 @@ export default function AutoApplierManager() {
                       ? proofUrls.codeFilledUrl
                       : proofUrls.preSubmitUrl;
 
-                  const storedVal =
-                    proofTab === 'final'
-                      ? selectedProof.finalScreenshot
-                      : proofTab === 'code'
-                      ? selectedProof.codeFilledScreenshot
-                      : selectedProof.preSubmitScreenshot;
-
-                  if (!storedVal) {
-                    return <div style={{ color: '#94a3b8', padding: '2rem' }}>No screenshot captured for this stage.</div>;
-                  }
-
                   if (signedUrl) {
                     return (
                       /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={signedUrl}
-                        alt="Application Proof"
-                        className={styles.screenshotImg}
-                      />
+                      <img src={signedUrl} alt="Application Confirmation" className={styles.screenshotImg} />
                     );
                   }
 
                   return (
                     <div style={{ color: '#94a3b8', padding: '2rem', textAlign: 'center' }}>
-                      <Camera size={32} style={{ marginBottom: '0.5rem', opacity: 0.7 }} />
-                      <div>Legacy local screenshot unavailable in cloud storage</div>
-                      <code style={{ fontSize: '0.75rem', color: '#38bdf8' }}>{storedVal}</code>
+                      No snapshot is attached to this stage.
                     </div>
                   );
                 })()}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ACCOUNT DELETION CONFIRMATION MODAL */}
+      {showDeleteModal && (
+        <div className={styles.modalBackdrop} onClick={() => !deletingAccount && setShowDeleteModal(false)}>
+          <div className={styles.modalContent} style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.modalHeader}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#991b1b' }}>
+                  Permanently Delete Account
+                </h3>
+                <div style={{ fontSize: '0.82rem', color: '#64748b' }}>
+                  This permanently deletes your profile, saved companies, application history, and uploaded resume.
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setShowDeleteModal(false)}
+                style={{
+                  background: '#f1f5f9',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: '32px',
+                  height: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  color: '#475569'
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className={styles.modalBody} style={{ padding: '1.25rem' }}>
+              <label className={styles.label} style={{ display: 'block', marginBottom: '0.45rem' }}>
+                Type <code>DELETE_MY_ACCOUNT</code> to confirm:
+              </label>
+              <input
+                type="text"
+                className={styles.input}
+                value={deleteConfirmText}
+                onChange={e => setDeleteConfirmText(e.target.value)}
+                placeholder="DELETE_MY_ACCOUNT"
+                disabled={deletingAccount}
+                style={{ width: '100%' }}
+              />
+              <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                <button
+                  type="button"
+                  className={styles.secondaryBtn}
+                  onClick={() => setShowDeleteModal(false)}
+                  disabled={deletingAccount}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className={styles.dangerBtn}
+                  onClick={handleDeleteAccount}
+                  disabled={deletingAccount || deleteConfirmText.trim() !== 'DELETE_MY_ACCOUNT'}
+                >
+                  {deletingAccount ? 'Deleting...' : 'Confirm Permanent Deletion'}
+                </button>
               </div>
             </div>
           </div>

@@ -163,6 +163,7 @@
   color: var(--color-text-secondary);
   line-height: 1.6;
   margin-bottom: 2rem;
+  overflow-wrap: anywhere;
 }
 
 .skillsList {
@@ -263,5 +264,36 @@
 @media (max-width: 992px) {
   .contentGrid {
     grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .detailContainer {
+    padding-top: 1.25rem;
+    padding-bottom: 3rem;
+  }
+
+  .headerCard,
+  .detailsCard,
+  .infoCard,
+  .metaCard {
+    padding: 1.1rem;
+    margin-bottom: 1rem;
+  }
+
+  .jobTitle {
+    font-size: 1.45rem;
+    overflow-wrap: anywhere;
+  }
+
+  .companyRow,
+  .locationRow {
+    flex-wrap: wrap;
+    font-size: 0.95rem;
+  }
+
+  .salaryBig {
+    font-size: 1.25rem;
   }
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { timingSafeSecretEqual } from '@/lib/security';
 
 /**
  * POST /api/telegram/verify
@@ -8,9 +9,13 @@ import { prisma } from '@/lib/prisma';
 export async function POST(req: NextRequest) {
   try {
     const internalSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+    if (!internalSecret) {
+      return NextResponse.json({ error: 'TELEGRAM_WEBHOOK_SECRET is not configured' }, { status: 500 });
+    }
+
     const headerSecret = req.headers.get('x-internal-bot-secret');
 
-    if (!internalSecret || headerSecret !== internalSecret) {
+    if (!timingSafeSecretEqual(headerSecret, internalSecret)) {
       return NextResponse.json({ error: 'Unauthorized internal verification request' }, { status: 401 });
     }
 

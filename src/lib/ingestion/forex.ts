@@ -1,17 +1,19 @@
 /**
- * @fileoverview Forex & Currency Conversion Engine
+ * @fileoverview Live Daily Forex & Currency Conversion Engine
  *
- * Provides real-time daily exchange rate fetching into Indian Rupees (INR)
- * with in-memory 24-hour caching and robust offline fallbacks.
+ * Fetches official ECB daily reference rates via Frankfurter v2 API (zero API key),
+ * caches normalized currency -> INR multipliers in PostgreSQL `ExchangeRate` for 24h,
+ * and falls back cleanly to DB cache or static reference rates on network outages.
  */
 
-interface ForexCache {
-  rates: { [currency: string]: number };
-  timestamp: number;
-  dateString: string;
-}
+import { prisma } from '../prisma';
 
-const FALLBACK_RATES_TO_INR: { [currency: string]: number } = {
+export const FRANKFURTER_ECB_INR_URL =
+  'https://api.frankfurter.dev/v2/providers/ecb/rates?base=INR';
+
+export const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+export const FALLBACK_RATES_TO_INR: Record<string, number> = {
   USD: 84.5,
   EUR: 91.8,
   GBP: 108.2,
@@ -19,89 +21,247 @@ const FALLBACK_RATES_TO_INR: { [currency: string]: number } = {
   AUD: 55.2,
   SGD: 63.8,
   JPY: 0.55,
+  CHF: 96.0,
   INR: 1.0
 };
 
-let cachedForex: ForexCache | null = null;
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+export interface ForexRatesSnapshot {
+  rates: Record<string, number>;
+  fixingDate: string;
+  fetchedAtMs: number;
+  source: 'frankfurter_ecb' | 'db_cache' | 'static_fallback';
+}
 
-/**
- * Fetches the latest USD-based exchange rates from the open exchange API.
- */
-async function fetchLatestRates(): Promise<ForexCache> {
-  const now = Date.now();
-  if (cachedForex && (now - cachedForex.timestamp) < CACHE_TTL_MS) {
-    return cachedForex;
-  }
+interface FrankfurterRateEntry {
+  date?: string;
+  base?: string;
+  quote?: string;
+  rate?: number;
+}
 
-  try {
-    const res = await fetch('https://open.er-api.com/v6/latest/USD', {
-      signal: AbortSignal.timeout(5000)
-    });
+let memorySnapshot: ForexRatesSnapshot | null = null;
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.rates && data.rates.INR) {
-        const usdToInr = data.rates.INR;
-        const ratesToInr: { [curr: string]: number } = { INR: 1.0, USD: usdToInr };
-
-        // For any currency X: rate to INR = (1 / rates[X]) * usdToInr
-        for (const [curr, usdRate] of Object.entries(data.rates)) {
-          if (typeof usdRate === 'number' && usdRate > 0) {
-            ratesToInr[curr.toUpperCase()] = usdToInr / usdRate;
-          }
-        }
-
-        cachedForex = {
-          rates: ratesToInr,
-          timestamp: now,
-          dateString: data.time_last_update_utc || new Date().toISOString()
-        };
-
-        return cachedForex;
-      }
-    }
-  } catch (err: any) {
-    console.warn(`[Forex Engine] Live rate fetch failed (${err.message}). Using fallback rates.`);
-  }
-
-  // Fallback to static table
-  cachedForex = {
-    rates: FALLBACK_RATES_TO_INR,
-    timestamp: now,
-    dateString: new Date().toISOString()
-  };
-
-  return cachedForex;
+export function clearForexMemoryCache() {
+  memorySnapshot = null;
 }
 
 /**
- * Converts any currency amount into normalized Indian Rupees (INR).
- *
- * @param amount - Raw salary amount
- * @param currency - 3-letter currency code (e.g. 'USD', 'EUR', 'GBP')
- * @returns { inrAmount: number | null, rateDate: string }
+ * Parses Frankfurter v2 array format (`[{ date, base, quote, rate }]`) or object `{ date, base, rates }`.
+ */
+export function parseFrankfurterResponse(
+  payload: unknown
+): { ratesToInr: Record<string, number>; fixingDate: string } | null {
+  const ratesToInr: Record<string, number> = { INR: 1.0 };
+  let fixingDate = '';
+
+  if (Array.isArray(payload)) {
+    let parsedCount = 0;
+    for (const rawEntry of payload as FrankfurterRateEntry[]) {
+      if (!rawEntry || typeof rawEntry.rate !== 'number' || rawEntry.rate <= 0) continue;
+      const base = String(rawEntry.base || '').toUpperCase().trim();
+      const quote = String(rawEntry.quote || '').toUpperCase().trim();
+      if (!fixingDate && rawEntry.date) {
+        fixingDate = String(rawEntry.date);
+      }
+
+      if (base === 'INR' && quote && quote !== 'INR') {
+        // 1 INR = rawEntry.rate QUOTE  =>  1 QUOTE = (1 / rawEntry.rate) INR
+        ratesToInr[quote] = 1 / rawEntry.rate;
+        parsedCount++;
+      } else if (quote === 'INR' && base && base !== 'INR') {
+        ratesToInr[base] = rawEntry.rate;
+        parsedCount++;
+      }
+    }
+
+    if (parsedCount > 0) {
+      return {
+        ratesToInr,
+        fixingDate: fixingDate || new Date().toISOString().split('T')[0]
+      };
+    }
+    return null;
+  }
+
+  if (payload && typeof payload === 'object') {
+    const obj = payload as {
+      base?: string;
+      date?: string;
+      rates?: Record<string, number>;
+    };
+    if (obj.rates && typeof obj.rates === 'object') {
+      const base = String(obj.base || 'INR').toUpperCase().trim();
+      fixingDate = String(obj.date || new Date().toISOString().split('T')[0]);
+      if (base === 'INR') {
+        let count = 0;
+        for (const [quote, val] of Object.entries(obj.rates)) {
+          if (typeof val === 'number' && val > 0) {
+            ratesToInr[quote.toUpperCase().trim()] = 1 / val;
+            count++;
+          }
+        }
+        if (count > 0) return { ratesToInr, fixingDate };
+      } else if (typeof obj.rates.INR === 'number' && obj.rates.INR > 0) {
+        const baseToInr = obj.rates.INR;
+        ratesToInr[base] = baseToInr;
+        let count = 0;
+        for (const [curr, val] of Object.entries(obj.rates)) {
+          if (typeof val === 'number' && val > 0) {
+            ratesToInr[curr.toUpperCase().trim()] = baseToInr / val;
+            count++;
+          }
+        }
+        if (count > 0) return { ratesToInr, fixingDate };
+      }
+    }
+  }
+
+  return null;
+}
+
+async function readDbCachedRates(): Promise<ForexRatesSnapshot | null> {
+  try {
+    const rows = await prisma.exchangeRate.findMany();
+    if (!rows || rows.length === 0) return null;
+
+    const rates: Record<string, number> = { ...FALLBACK_RATES_TO_INR };
+    let latestUpdatedMs = 0;
+    let fixingDate = rows[0].fixingDate;
+
+    for (const row of rows) {
+      rates[row.currency.toUpperCase()] = row.rateToInr;
+      const updatedMs = row.updatedAt.getTime();
+      if (updatedMs > latestUpdatedMs) {
+        latestUpdatedMs = updatedMs;
+        fixingDate = row.fixingDate;
+      }
+    }
+
+    return {
+      rates,
+      fixingDate,
+      fetchedAtMs: latestUpdatedMs,
+      source: 'db_cache'
+    };
+  } catch (err: any) {
+    console.warn(`[Forex Engine] DB cache read failed (${err.message}).`);
+    return null;
+  }
+}
+
+async function persistDbRates(ratesToInr: Record<string, number>, fixingDate: string): Promise<void> {
+  const entries = Object.entries(ratesToInr).filter(
+    ([currency, rate]) => currency.length === 3 && Number.isFinite(rate) && rate > 0
+  );
+  if (entries.length === 0) return;
+
+  await prisma.$transaction(
+    entries.map(([currency, rateToInr]) =>
+      prisma.exchangeRate.upsert({
+        where: { currency },
+        update: { rateToInr, fixingDate },
+        create: { currency, rateToInr, fixingDate }
+      })
+    )
+  );
+}
+
+/**
+ * Retrieves live or 24h-cached ExchangeRate multipliers into INR.
+ */
+export async function getExchangeRatesToInr(options?: {
+  forceRefresh?: boolean;
+  fetchFn?: typeof fetch;
+}): Promise<ForexRatesSnapshot> {
+  const forceRefresh = options?.forceRefresh === true;
+  const fetchImpl = options?.fetchFn || fetch;
+  const now = Date.now();
+
+  if (!forceRefresh && memorySnapshot && now - memorySnapshot.fetchedAtMs < CACHE_TTL_MS) {
+    return memorySnapshot;
+  }
+
+  const dbCached = await readDbCachedRates();
+  if (!forceRefresh && dbCached && now - dbCached.fetchedAtMs < CACHE_TTL_MS) {
+    memorySnapshot = dbCached;
+    return dbCached;
+  }
+
+  try {
+    const res = await fetchImpl(FRANKFURTER_ECB_INR_URL, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(10000)
+    });
+
+    if (!res.ok) {
+      throw new Error(`Frankfurter API responded HTTP ${res.status}`);
+    }
+
+    const json = await res.json();
+    const parsed = parseFrankfurterResponse(json);
+    if (!parsed) {
+      throw new Error('Frankfurter API returned unexpected rate payload');
+    }
+
+    await persistDbRates(parsed.ratesToInr, parsed.fixingDate).catch((dbErr: any) => {
+      console.warn(`[Forex Engine] Could not persist ExchangeRate table (${dbErr.message}).`);
+    });
+
+    memorySnapshot = {
+      rates: { ...FALLBACK_RATES_TO_INR, ...parsed.ratesToInr },
+      fixingDate: parsed.fixingDate,
+      fetchedAtMs: now,
+      source: 'frankfurter_ecb'
+    };
+    return memorySnapshot;
+  } catch (err: any) {
+    console.warn(`[Forex Engine] Live ECB fetch failed (${err.message}). Falling back cleanly.`);
+  }
+
+  if (dbCached) {
+    memorySnapshot = dbCached;
+    return dbCached;
+  }
+
+  const fallbackSnapshot: ForexRatesSnapshot = {
+    rates: { ...FALLBACK_RATES_TO_INR },
+    fixingDate: new Date().toISOString().split('T')[0],
+    fetchedAtMs: now,
+    source: 'static_fallback'
+  };
+  memorySnapshot = fallbackSnapshot;
+  return fallbackSnapshot;
+}
+
+/**
+ * Converts a currency amount into normalized Indian Rupees (INR).
+ * Accepts an optional preloaded snapshot for zero-overhead batch ingestion.
  */
 export async function convertToINR(
   amount: number | null | undefined,
-  currency: string | null | undefined
+  currency: string | null | undefined,
+  preloadedRates?: ForexRatesSnapshot
 ): Promise<{ inrAmount: number | null; rateDate: string }> {
   if (amount === null || amount === undefined || isNaN(amount) || amount <= 0) {
-    return { inrAmount: null, rateDate: new Date().toISOString() };
+    return { inrAmount: null, rateDate: new Date().toISOString().split('T')[0] };
   }
 
   const cleanCurrency = (currency || 'USD').toUpperCase().trim();
   if (cleanCurrency === 'INR') {
-    return { inrAmount: Math.round(amount), rateDate: new Date().toISOString() };
+    return {
+      inrAmount: Math.round(amount),
+      rateDate: preloadedRates?.fixingDate || new Date().toISOString().split('T')[0]
+    };
   }
 
-  const forex = await fetchLatestRates();
-  const multiplier = forex.rates[cleanCurrency] || FALLBACK_RATES_TO_INR[cleanCurrency] || FALLBACK_RATES_TO_INR['USD'];
-
-  const inrAmount = Math.round(amount * multiplier);
+  const forex = preloadedRates || (await getExchangeRatesToInr());
+  const multiplier =
+    forex.rates[cleanCurrency] ||
+    FALLBACK_RATES_TO_INR[cleanCurrency] ||
+    FALLBACK_RATES_TO_INR['USD'];
 
   return {
-    inrAmount,
-    rateDate: forex.dateString
+    inrAmount: Math.round(amount * multiplier),
+    rateDate: forex.fixingDate
   };
 }

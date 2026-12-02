@@ -118,11 +118,11 @@ export async function parseResumeBuffer(pdfBuffer: Buffer): Promise<ParsedResume
     }
   }
 
-  // Detect technical skills
+  // Detect technical skills (properly escaping metacharacters like C++ and C#)
   const lowerText = rawText.toLowerCase();
   const matchedSkills = COMMON_SKILLS.filter(skill => {
-    const escaped = skill.toLowerCase().replace('.', '\\.');
-    const regex = new RegExp(`\\b${escaped}\\b`, 'i');
+    const escaped = skill.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, 'i');
     return regex.test(lowerText);
   });
 

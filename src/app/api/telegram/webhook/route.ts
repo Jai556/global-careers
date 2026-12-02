@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { timingSafeSecretEqual } from '@/lib/security';
 
 async function sendTelegramMessage(chatId: string | number, text: string) {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
@@ -34,9 +35,13 @@ function extractTwoFactorCode(rawText: string): string | null {
 export async function POST(req: NextRequest) {
   try {
     const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+    if (!expectedSecret) {
+      return NextResponse.json({ error: 'TELEGRAM_WEBHOOK_SECRET is not configured' }, { status: 500 });
+    }
+
     const providedSecret = req.headers.get('x-telegram-bot-api-secret-token');
 
-    if (!expectedSecret || providedSecret !== expectedSecret) {
+    if (!timingSafeSecretEqual(providedSecret, expectedSecret)) {
       return NextResponse.json({ error: 'Unauthorized webhook caller' }, { status: 401 });
     }
 
@@ -112,11 +117,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, unlinked: true });
     }
 
-    const code = extractTwoFactorCode(text);
-    if (!code) {
-      await sendTelegramMessage(chatId, 'Please reply with a valid 4-8 character verification code.');
-      return NextResponse.json({ ok: true, ignored: 'invalid_code_format' });
-    }
+    const extractReplyForChallenge = (challengeType: string): string | null => {
+      if (challengeType === 'QUESTION') {
+        const clean = text.trim();
+        return clean.length >= 1 && clean.length <= 500 ? clean : null;
+      }
+      return extractTwoFactorCode(text);
+    };
 
     const now = new Date();
     const replyToMsgId = message.reply_to_message?.message_id
@@ -135,26 +142,38 @@ export async function POST(req: NextRequest) {
       });
 
       if (!targetChallenge) {
-        await sendTelegramMessage(chatId, 'That 2FA request has already been answered or expired.');
+        await sendTelegramMessage(chatId, 'That request has already been answered or expired.');
         return NextResponse.json({ ok: true, expiredOrHandled: true });
+      }
+
+      const answerValue = extractReplyForChallenge(targetChallenge.challengeType);
+      if (!answerValue) {
+        const errMsg =
+          targetChallenge.challengeType === 'QUESTION'
+            ? 'Please reply with a valid text answer (1-500 characters).'
+            : 'Please reply with a valid 4-8 character verification code.';
+        await sendTelegramMessage(chatId, errMsg);
+        return NextResponse.json({ ok: true, ignored: 'invalid_reply_format' });
       }
 
       await prisma.twoFactorChallenge.update({
         where: { id: targetChallenge.id },
         data: {
           status: 'ANSWERED',
-          code
+          code: answerValue
         }
       });
 
-      await sendTelegramMessage(
-        chatId,
-        `Code "${code}" received for ${targetChallenge.company} (${targetChallenge.jobTitle}). Submitting now!`
-      );
+      const ackText =
+        targetChallenge.challengeType === 'QUESTION'
+          ? `Answer "${answerValue}" saved for ${targetChallenge.company} (${targetChallenge.jobTitle}). Filling form and remembering for future apps!`
+          : `Code "${answerValue}" received for ${targetChallenge.company} (${targetChallenge.jobTitle}). Submitting now!`;
+
+      await sendTelegramMessage(chatId, ackText);
       return NextResponse.json({ ok: true, challengeId: targetChallenge.id, status: 'ANSWERED', matchedBy: 'reply' });
     }
 
-    // 4. Unreplied ("naked") code routing: strictly safe only when 1 PENDING challenge exists
+    // 4. Unreplied ("naked") routing: safe only when 1 PENDING challenge exists
     const activePending = await prisma.twoFactorChallenge.findMany({
       where: {
         userId: user.id,
@@ -165,32 +184,47 @@ export async function POST(req: NextRequest) {
     });
 
     if (activePending.length === 0) {
-      await sendTelegramMessage(chatId, 'No active 2FA challenges are waiting right now.');
+      await sendTelegramMessage(chatId, 'No active 2FA challenges or question prompts are waiting right now.');
       return NextResponse.json({ ok: true, pending: 0 });
     }
 
     if (activePending.length === 1) {
       const target = activePending[0];
+      const answerValue = extractReplyForChallenge(target.challengeType);
+      if (!answerValue) {
+        const errMsg =
+          target.challengeType === 'QUESTION'
+            ? 'Please reply with a valid text answer (1-500 characters).'
+            : 'Please reply with a valid 4-8 character verification code.';
+        await sendTelegramMessage(chatId, errMsg);
+        return NextResponse.json({ ok: true, ignored: 'invalid_code_format' });
+      }
+
       await prisma.twoFactorChallenge.update({
         where: { id: target.id },
         data: {
           status: 'ANSWERED',
-          code
+          code: answerValue
         }
       });
 
-      await sendTelegramMessage(
-        chatId,
-        `Code "${code}" routed to ${target.company} (${target.jobTitle}). Resuming submission!`
-      );
+      const ackText =
+        target.challengeType === 'QUESTION'
+          ? `Answer "${answerValue}" saved for ${target.company} (${target.jobTitle}). Resuming and saving to memory!`
+          : `Code "${answerValue}" routed to ${target.company} (${target.jobTitle}). Resuming submission!`;
+
+      await sendTelegramMessage(chatId, ackText);
       return NextResponse.json({ ok: true, challengeId: target.id, status: 'ANSWERED', matchedBy: 'single_pending' });
     }
 
     // Multiple active challenges: ask user to swipe-reply to the specific alert
-    const companiesList = activePending.slice(0, 5).map(c => `• ${c.company} (${c.jobTitle})`).join('\n');
+    const companiesList = activePending
+      .slice(0, 5)
+      .map(c => `• [${c.challengeType}] ${c.company} (${c.jobTitle})`)
+      .join('\n');
     await sendTelegramMessage(
       chatId,
-      `You have ${activePending.length} active 2FA challenges:\n${companiesList}\n\nPlease swipe-reply directly to the specific company alert message with your code.`
+      `You have ${activePending.length} active requests:\n${companiesList}\n\nPlease swipe-reply directly to the specific message.`
     );
     return NextResponse.json({ ok: true, disambiguationRequired: true, pendingCount: activePending.length });
   } catch (error: any) {

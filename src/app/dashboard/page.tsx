@@ -1,54 +1,92 @@
 "use client";
 
 import React, { Suspense, useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useUserActivity, ActivityRecord } from '../../context/UserActivityContext';
 import styles from './dashboard.module.css';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import AutoApplierManager from '../../components/AutoApplier/AutoApplierManager';
+import AutoApplierManager, { WorkspaceSection } from '../../components/AutoApplier/AutoApplierManager';
 import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
+
+const AdminRunnerTools = dynamic(
+  () => import('../../components/Admin/AdminRunnerTools'),
+  { ssr: false }
+);
+
+type DashboardTab =
+  | 'profile'
+  | 'companies'
+  | 'applied'
+  | 'viewed'
+  | 'insights'
+  | 'privacy'
+  | 'sync'
+  | 'admin';
+
+function isWorkspaceSection(tab: DashboardTab): tab is WorkspaceSection {
+  return tab === 'profile' || tab === 'companies' || tab === 'applied' || tab === 'privacy';
+}
 
 function DashboardContent() {
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<'auto-applier' | 'applied' | 'viewed' | 'insights' | 'sync'>('auto-applier');
+  const [activeTab, setActiveTab] = useState<DashboardTab>('profile');
+  const [isAdmin, setIsAdmin] = useState(false);
   const [syncLogs, setSyncLogs] = useState<any[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState<any>(null);
-  
+  const [syncError, setSyncError] = useState<string | null>(null);
+
   const { recentlyViewed, appliedJobs } = useUserActivity();
 
   useEffect(() => {
-    const tab = searchParams.get('tab');
-    if (tab === 'auto-applier' || tab === 'applied' || tab === 'viewed' || tab === 'insights' || tab === 'sync') {
-      setActiveTab(tab as any);
-    }
-  }, [searchParams]);
+    fetch('/api/user/session-meta')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data?.isAdmin) setIsAdmin(true);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
-    if (activeTab === 'sync') {
-      fetch('/api/cron/sync-logs').then(res => res.json()).then(data => {
-        if (Array.isArray(data)) setSyncLogs(data);
-      }).catch(console.error);
+    const tab = searchParams.get('tab');
+    if (tab === 'profile' || tab === 'auto-applier') {
+      setActiveTab('profile');
+    } else if (tab === 'companies' || tab === 'applied' || tab === 'viewed' || tab === 'insights' || tab === 'privacy') {
+      setActiveTab(tab);
+    } else if ((tab === 'sync' || tab === 'admin') && isAdmin) {
+      setActiveTab(tab);
     }
-  }, [activeTab]);
+  }, [searchParams, isAdmin]);
+
+  useEffect(() => {
+    if (activeTab === 'sync' && isAdmin) {
+      fetch('/api/cron/sync-logs')
+        .then(res => (res.ok ? res.json() : []))
+        .then(data => {
+          if (Array.isArray(data)) setSyncLogs(data);
+        })
+        .catch(() => {});
+    }
+  }, [activeTab, isAdmin]);
 
   const handleSyncJobs = async () => {
     setIsSyncing(true);
     setSyncResult(null);
+    setSyncError(null);
     try {
       const res = await fetch('/api/admin/sync', { method: 'POST' });
       const data = await res.json();
       if (res.ok) {
         setSyncResult(data);
-        // Refresh logs
         const logsRes = await fetch('/api/cron/sync-logs');
         const logsData = await logsRes.json();
         if (Array.isArray(logsData)) setSyncLogs(logsData);
       } else {
-        alert(`Sync Failed: ${data.error || 'Unknown error'}`);
+        setSyncError(data.error || 'Could not trigger job sync.');
       }
     } catch (e: any) {
-      alert(`Error triggering sync: ${e.message}`);
+      setSyncError(e.message || 'Unable to run job sync.');
     } finally {
       setIsSyncing(false);
     }
@@ -66,7 +104,6 @@ function DashboardContent() {
   };
 
   const viewedGroups = groupRecords(recentlyViewed);
-  const appliedGroups = groupRecords(appliedJobs);
 
   const getMostViewedCompanies = () => {
     const counts: { [key: string]: number } = {};
@@ -93,9 +130,9 @@ function DashboardContent() {
 
   const COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed'];
 
-  const renderList = (groups: { [key: string]: ActivityRecord[] }, emptyMsg: string) => {
+  const renderViewedList = (groups: { [key: string]: ActivityRecord[] }, emptyMsg: string) => {
     if (Object.keys(groups).length === 0) return <div className={styles.emptyState}>{emptyMsg}</div>;
-    
+
     return (
       <div className={styles.timeline}>
         {Object.entries(groups).map(([date, records]) => (
@@ -131,29 +168,48 @@ function DashboardContent() {
   return (
     <>
       <div className={styles.tabs}>
-        <button className={`${styles.tab} ${activeTab === 'auto-applier' ? styles.activeTab : ''}`} onClick={() => setActiveTab('auto-applier')}>⚡ Auto-Applier</button>
-        <button className={`${styles.tab} ${activeTab === 'viewed' ? styles.activeTab : ''}`} onClick={() => setActiveTab('viewed')}>Recently Viewed</button>
-        <button className={`${styles.tab} ${activeTab === 'applied' ? styles.activeTab : ''}`} onClick={() => setActiveTab('applied')}>Applied Jobs</button>
-        <button className={`${styles.tab} ${activeTab === 'insights' ? styles.activeTab : ''}`} onClick={() => setActiveTab('insights')}>Graph Insights</button>
-        <button className={`${styles.tab} ${activeTab === 'sync' ? styles.activeTab : ''}`} onClick={() => setActiveTab('sync')}>Admin Sync</button>
+        <button className={`${styles.tab} ${activeTab === 'profile' ? styles.activeTab : ''}`} onClick={() => setActiveTab('profile')}>
+          Profile &amp; Resume
+        </button>
+        <button className={`${styles.tab} ${activeTab === 'companies' ? styles.activeTab : ''}`} onClick={() => setActiveTab('companies')}>
+          Saved &amp; Target Companies
+        </button>
+        <button className={`${styles.tab} ${activeTab === 'applied' ? styles.activeTab : ''}`} onClick={() => setActiveTab('applied')}>
+          Applications
+        </button>
+        <button className={`${styles.tab} ${activeTab === 'viewed' ? styles.activeTab : ''}`} onClick={() => setActiveTab('viewed')}>
+          Recently Viewed
+        </button>
+        <button className={`${styles.tab} ${activeTab === 'insights' ? styles.activeTab : ''}`} onClick={() => setActiveTab('insights')}>
+          Insights
+        </button>
+        <button className={`${styles.tab} ${activeTab === 'privacy' ? styles.activeTab : ''}`} onClick={() => setActiveTab('privacy')}>
+          Privacy &amp; Account
+        </button>
+        {isAdmin && (
+          <>
+            <button className={`${styles.tab} ${activeTab === 'sync' ? styles.activeTab : ''}`} onClick={() => setActiveTab('sync')}>
+              Ingestion Sync
+            </button>
+            <button className={`${styles.tab} ${activeTab === 'admin' ? styles.activeTab : ''}`} onClick={() => setActiveTab('admin')}>
+              Admin Tools
+            </button>
+          </>
+        )}
       </div>
 
       <div className={styles.content}>
-        {activeTab === 'auto-applier' && (
-          <AutoApplierManager />
+        {isWorkspaceSection(activeTab) && (
+          <AutoApplierManager
+            activeSection={activeTab}
+            localAppliedJobs={appliedJobs}
+          />
         )}
 
         {activeTab === 'viewed' && (
           <div>
-            <h2 className={styles.sectionTitle}>Recently Viewed Companies</h2>
-            {renderList(viewedGroups, "You haven't viewed any jobs yet.")}
-          </div>
-        )}
-
-        {activeTab === 'applied' && (
-          <div>
-            <h2 className={styles.sectionTitle}>Applied Companies</h2>
-            {renderList(appliedGroups, "You haven't applied to any jobs yet.")}
+            <h2 className={styles.sectionTitle}>Recently Viewed Jobs</h2>
+            {renderViewedList(viewedGroups, "You haven't viewed any jobs yet.")}
           </div>
         )}
 
@@ -203,22 +259,27 @@ function DashboardContent() {
           </div>
         )}
 
-        {activeTab === 'sync' && (
+        {activeTab === 'sync' && isAdmin && (
           <div className={styles.syncContainer}>
             <div className={styles.syncHeader}>
-              <h2 className={styles.sectionTitle}>Job Sync Pipeline</h2>
-              <button 
-                className={styles.syncButton} 
+              <h2 className={styles.sectionTitle}>Job Ingestion Sync</h2>
+              <button
+                className={styles.syncButton}
                 onClick={handleSyncJobs}
                 disabled={isSyncing}
               >
-                {isSyncing ? 'Syncing...' : 'Trigger Sync'}
+                {isSyncing ? 'Syncing...' : 'Trigger Ingestion'}
               </button>
             </div>
+            {syncError && (
+              <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', borderRadius: '8px', background: '#fee2e2', color: '#991b1b', fontSize: '0.88rem' }}>
+                {syncError}
+              </div>
+            )}
             <div className={styles.syncLogs}>
               {syncResult && (
                 <div style={{ marginBottom: '1.5rem', padding: '1rem', background: '#f0fdf4', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
-                  <h3 style={{ color: '#166534', marginBottom: '0.75rem' }}>✅ Sync Complete!</h3>
+                  <h3 style={{ color: '#166534', marginBottom: '0.75rem' }}>Sync Complete</h3>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem', marginBottom: '1rem' }}>
                     <div style={{ textAlign: 'center', padding: '0.5rem', background: 'white', borderRadius: '6px' }}>
                       <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#2563eb' }}>{syncResult.fetched}</div>
@@ -235,8 +296,8 @@ function DashboardContent() {
                   </div>
                   {syncResult.sources?.map((s: any) => (
                     <div key={s.name} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderTop: '1px solid #dcfce7', fontSize: '0.85rem' }}>
-                      <span style={{ fontWeight: 600 }}>{s.name}</span>
-                      <span style={{ color: '#166534' }}>{s.fetched} fetched · {s.created} new · {s.updated} updated</span>
+                      <span style={{ fontWeight: 600 }}>{s.name} ({s.status})</span>
+                      <span style={{ color: '#166534' }}>{s.fetched} fetched · {s.created} new · {s.updated} updated · {s.expired} expired</span>
                     </div>
                   ))}
                 </div>
@@ -281,6 +342,10 @@ function DashboardContent() {
               )}
             </div>
           </div>
+        )}
+
+        {activeTab === 'admin' && isAdmin && (
+          <AdminRunnerTools />
         )}
       </div>
     </>

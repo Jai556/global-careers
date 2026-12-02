@@ -1,8 +1,14 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
+import { requireAdminSession } from '../../../../lib/authGuard';
 
-export async function GET(request: NextRequest) {
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
   try {
+    const { errorResponse } = await requireAdminSession();
+    if (errorResponse) return errorResponse;
+
     const logs = await prisma.syncRun.findMany({
       orderBy: { startedAt: 'desc' },
       take: 20

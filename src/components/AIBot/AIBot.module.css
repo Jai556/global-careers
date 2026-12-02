@@ -242,11 +242,28 @@
 }
 
 @media (max-width: 480px) {
+  .inlineLauncher {
+    flex-wrap: wrap;
+  }
+
+  .launcherContent {
+    flex: 1;
+    min-width: 180px;
+  }
+
+  .launcherBtn {
+    width: 100%;
+    margin-left: 0;
+    justify-content: center;
+  }
+
   .chatWindow {
     bottom: 0;
     right: 0;
+    left: 0;
     width: 100%;
-    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
     border-radius: 0;
     z-index: 10000;
   }

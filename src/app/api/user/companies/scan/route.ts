@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { validateSafeUrl, detectAtsFromUrl } from '@/lib/security/urlValidator';
-import { requireSessionUser } from '@/lib/auth/getAuthenticatedUser';
+import { validateSafeUrl, detectAtsFromUrl, isLoginGatedPortalUrl } from '@/lib/security/urlValidator';
+import { requireUserSession } from '@/lib/authGuard';
+import {
+  discoverEmbeddedAtsUrlFromHtml,
+  fetchAtsBoardJobs,
+  ScannedJobItem
+} from '@/lib/companyScanner';
 
 export const dynamic = 'force-dynamic';
 
-export interface ScannedVacancy {
-  title: string;
-  url: string;
-  location: string;
-  atsType: string;
+export interface ScannedVacancy extends ScannedJobItem {
   matchesRole: boolean;
 }
 
@@ -23,7 +24,7 @@ const TECH_HINT_REGEX = /\b(engineer|developer|software|sde|backend|frontend|ful
 function isDirectSingleJobUrl(url: string, atsType: string): boolean {
   const lower = url.toLowerCase();
   if (atsType === 'greenhouse') {
-    return /\/jobs\/\d+/i.test(lower) || /gh_jid=\d+/i.test(lower);
+    return /\/jobs\/\d+/i.test(lower) || /gh_jid=\d+/i.test(lower) || /token=\d+/i.test(lower);
   }
   if (atsType === 'lever') {
     return /jobs\.lever\.co\/[^\/]+\/[a-f0-9\-]{20,}/i.test(lower);
@@ -32,29 +33,6 @@ function isDirectSingleJobUrl(url: string, atsType: string): boolean {
     return /jobs\.ashbyhq\.com\/[^\/]+\/[a-f0-9\-]{20,}/i.test(lower);
   }
   return false;
-}
-
-function extractGreenhouseToken(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    const forParam = parsed.searchParams.get('for') || parsed.searchParams.get('token');
-    if (forParam) return forParam.toLowerCase();
-    const parts = parsed.pathname.split('/').filter(Boolean);
-    if (parts.length > 0 && parts[0] !== 'embed') {
-      return parts[0].toLowerCase();
-    }
-  } catch {}
-  return null;
-}
-
-function extractSlugFromPath(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    const parts = parsed.pathname.split('/').filter(Boolean);
-    return parts.length > 0 ? parts[0].toLowerCase() : null;
-  } catch {
-    return null;
-  }
 }
 
 function stripTags(raw: string): string {
@@ -74,7 +52,7 @@ function scoreRoleMatch(title: string, targetRoles: string[]): boolean {
  */
 export async function POST(req: NextRequest) {
   try {
-    const { user: sessionUser, errorResponse } = await requireSessionUser();
+    const { user: sessionUser, errorResponse } = await requireUserSession();
     if (errorResponse || !sessionUser) return errorResponse!;
 
     const body = await req.json();
@@ -87,14 +65,16 @@ export async function POST(req: NextRequest) {
     const cleanUrl = careerUrl.trim();
     const isSafe = await validateSafeUrl(cleanUrl);
     if (!isSafe) {
-      return NextResponse.json({ error: 'Restricted or unreachable career URL.' }, { status: 400 });
+      return NextResponse.json({ error: 'Please enter a valid, reachable company career page URL.' }, { status: 400 });
     }
 
-    const atsType = detectAtsFromUrl(cleanUrl);
+    let atsType: string = detectAtsFromUrl(cleanUrl);
+    const loginRequired = isLoginGatedPortalUrl(cleanUrl);
 
     if (isDirectSingleJobUrl(cleanUrl, atsType)) {
       return NextResponse.json({
         atsType,
+        loginRequired,
         directLink: true,
         totalFound: 1,
         jobs: [{
@@ -107,140 +87,99 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    let rawJobs: Array<{ title: string; url: string; location: string; atsType: string }> = [];
+    let rawJobs = await fetchAtsBoardJobs(cleanUrl, atsType);
 
-    if (atsType === 'greenhouse') {
-      const token = extractGreenhouseToken(cleanUrl);
-      if (token) {
-        const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(token)}/jobs`, {
-          headers: { Accept: 'application/json' },
-          signal: AbortSignal.timeout(10000)
-        });
-        if (res.ok) {
-          const data = await res.json();
-          rawJobs = (data.jobs || []).map((j: any) => ({
-            title: j.title || 'Open Role',
-            url: j.absolute_url || cleanUrl,
-            location: j.location?.name || 'Remote / Global',
-            atsType: 'greenhouse'
-          }));
-        }
-      }
-    } else if (atsType === 'lever') {
-      const slug = extractSlugFromPath(cleanUrl);
-      if (slug) {
-        const res = await fetch(`https://api.lever.co/v0/postings/${encodeURIComponent(slug)}?mode=json`, {
-          headers: { Accept: 'application/json' },
-          signal: AbortSignal.timeout(10000)
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data)) {
-            rawJobs = data.map((j: any) => ({
-              title: j.text || 'Open Role',
-              url: j.hostedUrl || j.applyUrl || cleanUrl,
-              location: j.categories?.location || 'Remote / Global',
-              atsType: 'lever'
-            }));
-          }
-        }
-      }
-    } else if (atsType === 'ashby') {
-      const slug = extractSlugFromPath(cleanUrl);
-      if (slug) {
-        const res = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}`, {
-          headers: { Accept: 'application/json' },
-          signal: AbortSignal.timeout(10000)
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.jobs)) {
-            rawJobs = data.jobs.map((j: any) => ({
-              title: j.title || 'Open Role',
-              url: j.jobUrl || j.applyUrl || cleanUrl,
-              location: j.location || (j.isRemote ? 'Remote' : 'Global'),
-              atsType: 'ashby'
-            }));
-          }
-        }
-      }
-    }
-
-    // Fallback or Custom Career Website HTML/JSON-LD scanner
+    // Fallback or Custom Career Website HTML / Embedded ATS / JSON-LD scanner
     if (rawJobs.length === 0) {
       const pageRes = await fetch(cleanUrl, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
           Accept: 'text/html,application/xhtml+xml'
         },
-        signal: AbortSignal.timeout(10000)
+        signal: AbortSignal.timeout(15000)
       });
 
       if (pageRes.ok) {
-        // Re-verify final URL after redirects against SSRF
         if (pageRes.url && !(await validateSafeUrl(pageRes.url))) {
-          return NextResponse.json({ error: 'Redirect target is not permitted.' }, { status: 400 });
+          return NextResponse.json({ error: 'This career page redirected to an invalid or unsupported destination.' }, { status: 400 });
         }
 
         const html = await pageRes.text();
-        const baseObj = new URL(pageRes.url || cleanUrl);
-        const seenUrls = new Set<string>();
+        const pageUrl = pageRes.url || cleanUrl;
 
-        // 1. Parse JSON-LD JobPosting if present
-        const ldMatches = html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
-        for (const match of ldMatches) {
-          try {
-            const parsed = JSON.parse(match[1]);
-            const items = Array.isArray(parsed) ? parsed : [parsed];
-            for (const item of items) {
-              if (item?.['@type'] === 'JobPosting' && item.title) {
-                const jobUrl = item.url ? new URL(item.url, baseObj).toString() : cleanUrl;
-                if (!seenUrls.has(jobUrl)) {
-                  seenUrls.add(jobUrl);
-                  rawJobs.push({
-                    title: String(item.title),
-                    url: jobUrl,
-                    location: item.jobLocation?.address?.addressLocality || 'Company Portal',
-                    atsType: detectAtsFromUrl(jobUrl)
-                  });
-                }
-              }
-            }
-          } catch {}
+        // 1. Discover embedded Greenhouse/Lever/Ashby board URL (e.g. paytm.com/careers -> jobs.lever.co/paytm)
+        const embeddedAtsUrl = discoverEmbeddedAtsUrlFromHtml(html, pageUrl);
+        if (embeddedAtsUrl) {
+          const detectedEmbedded = detectAtsFromUrl(embeddedAtsUrl);
+          const embeddedJobs = await fetchAtsBoardJobs(embeddedAtsUrl, detectedEmbedded);
+          if (embeddedJobs.length > 0) {
+            rawJobs = embeddedJobs;
+            atsType = detectedEmbedded;
+          }
         }
 
-        // 2. Parse <a href="..."> job links across custom career pages
-        const anchorRegex = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-        for (const m of html.matchAll(anchorRegex)) {
-          const rawHref = m[1]?.trim();
-          const linkText = stripTags(m[2] || '');
-          if (!rawHref || linkText.length < 3 || linkText.length > 140) continue;
+        const baseObj = new URL(pageUrl);
+        const seenUrls = new Set<string>();
 
-          let resolvedUrl: string;
-          try {
-            resolvedUrl = new URL(rawHref, baseObj).toString();
-          } catch {
-            continue;
+        // 2. Parse JSON-LD JobPosting if present
+        if (rawJobs.length === 0) {
+          const ldMatches = html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
+          for (const match of ldMatches) {
+            try {
+              const parsed = JSON.parse(match[1]);
+              const items = Array.isArray(parsed) ? parsed : [parsed];
+              for (const item of items) {
+                if (item?.['@type'] === 'JobPosting' && item.title) {
+                  const jobUrl = item.url ? new URL(item.url, baseObj).toString() : cleanUrl;
+                  if (!seenUrls.has(jobUrl)) {
+                    seenUrls.add(jobUrl);
+                    rawJobs.push({
+                      title: String(item.title),
+                      url: jobUrl,
+                      location: item.jobLocation?.address?.addressLocality || 'Company Portal',
+                      atsType: detectAtsFromUrl(jobUrl)
+                    });
+                  }
+                }
+              }
+            } catch {}
           }
+        }
 
-          const lowerUrl = resolvedUrl.toLowerCase();
-          if (BLACKLIST_URL_PARTS.some(bad => lowerUrl.includes(bad))) continue;
-          if (seenUrls.has(resolvedUrl)) continue;
+        // 3. Parse <a href="..."> job links across custom career pages
+        if (rawJobs.length === 0) {
+          const anchorRegex = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+          for (const m of html.matchAll(anchorRegex)) {
+            const rawHref = m[1]?.trim();
+            const linkText = stripTags(m[2] || '');
+            if (!rawHref || linkText.length < 3 || linkText.length > 140) continue;
 
-          const looksLikeJobPath =
-            /\/(jobs?|careers?|openings?|positions?|roles?|apply)\/[a-z0-9_\-%]+/i.test(resolvedUrl) ||
-            /gh_jid=|ashby_jid=|lever\.co|greenhouse\.io|ashbyhq\.com|workdayjobs/i.test(lowerUrl);
+            let resolvedUrl: string;
+            try {
+              resolvedUrl = new URL(rawHref, baseObj).toString();
+            } catch {
+              continue;
+            }
 
-          const looksLikeTechTitle = TECH_HINT_REGEX.test(linkText) && resolvedUrl !== cleanUrl;
+            const lowerUrl = resolvedUrl.toLowerCase();
+            if (BLACKLIST_URL_PARTS.some(bad => lowerUrl.includes(bad))) continue;
+            if (seenUrls.has(resolvedUrl)) continue;
 
-          if (looksLikeJobPath || looksLikeTechTitle) {
-            seenUrls.add(resolvedUrl);
-            rawJobs.push({
-              title: linkText,
-              url: resolvedUrl,
-              location: baseObj.hostname,
-              atsType: detectAtsFromUrl(resolvedUrl)
-            });
+            const looksLikeJobPath =
+              /\/(jobs?|careers?|openings?|positions?|roles?|apply)\/[a-z0-9_\-%]+/i.test(resolvedUrl) ||
+              /gh_jid=|ashby_jid=|lever\.co|greenhouse\.io|ashbyhq\.com|workdayjobs/i.test(lowerUrl);
+
+            const looksLikeTechTitle = TECH_HINT_REGEX.test(linkText) && resolvedUrl !== cleanUrl;
+
+            if (looksLikeJobPath || looksLikeTechTitle) {
+              seenUrls.add(resolvedUrl);
+              rawJobs.push({
+                title: linkText,
+                url: resolvedUrl,
+                location: baseObj.hostname,
+                atsType: detectAtsFromUrl(resolvedUrl)
+              });
+            }
           }
         }
       }
@@ -257,6 +196,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       atsType,
+      loginRequired,
       directLink: false,
       totalFound: rawJobs.length,
       jobs: formatted

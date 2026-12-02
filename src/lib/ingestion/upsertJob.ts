@@ -1,8 +1,11 @@
 import { prisma } from '../prisma';
 import { NormalizedJob } from '../sources/types';
-import { convertToINR } from './forex';
+import { convertToINR, ForexRatesSnapshot } from './forex';
 
-export async function upsertJob(jobData: NormalizedJob) {
+export async function upsertJob(
+  jobData: NormalizedJob,
+  preloadedRates?: ForexRatesSnapshot
+) {
   if (!jobData.sourceId || !jobData.sourceJobId) {
     throw new Error('Cannot upsert job without sourceId and sourceJobId');
   }
@@ -10,8 +13,8 @@ export async function upsertJob(jobData: NormalizedJob) {
   // Calculate normalized INR compensation
   const currency = jobData.salaryCurrency || 'USD';
   const [inrMinRes, inrMaxRes] = await Promise.all([
-    convertToINR(jobData.salaryMin, currency),
-    convertToINR(jobData.salaryMax, currency)
+    convertToINR(jobData.salaryMin, currency, preloadedRates),
+    convertToINR(jobData.salaryMax, currency, preloadedRates)
   ]);
 
   const salaryInrMin = inrMinRes.inrAmount;
