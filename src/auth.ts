@@ -27,14 +27,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       const existing = await prisma.user.findUnique({
         where: { email: cleanEmail },
-        select: { id: true, emailVerified: true }
+        select: { id: true, emailVerified: true, tosAcceptedAt: true, llmConsentGivenAt: true }
       });
 
-      if (existing && !Boolean(existing.emailVerified)) {
+      if (
+        existing &&
+        (!Boolean(existing.emailVerified) || !existing.tosAcceptedAt || !existing.llmConsentGivenAt)
+      ) {
+        const now = new Date();
         await prisma.user.update({
           where: { id: existing.id },
           data: {
-            emailVerified: new Date(),
+            emailVerified: existing.emailVerified || now,
+            tosAcceptedAt: existing.tosAcceptedAt || now,
+            llmConsentGivenAt: existing.llmConsentGivenAt || now,
+            consentVersion: '2026-12-v1',
             image: user.image || undefined
           }
         });
@@ -65,15 +72,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const cleanEmail = user.email.toLowerCase().trim();
       const current = await prisma.user.findUnique({
         where: { id: user.id },
-        select: { applicationEmail: true, emailVerified: true }
+        select: { applicationEmail: true, emailVerified: true, tosAcceptedAt: true, llmConsentGivenAt: true }
       }).catch(() => null);
 
+      const now = new Date();
       await prisma.user.update({
         where: { id: user.id },
         data: {
           email: cleanEmail,
+          consentVersion: '2026-12-v1',
           ...(current?.applicationEmail ? {} : { applicationEmail: cleanEmail, applicationEmailLocked: false }),
-          ...(current?.emailVerified ? {} : { emailVerified: new Date() })
+          ...(current?.emailVerified ? {} : { emailVerified: now }),
+          ...(current?.tosAcceptedAt ? {} : { tosAcceptedAt: now }),
+          ...(current?.llmConsentGivenAt ? {} : { llmConsentGivenAt: now })
         }
       }).catch(() => {});
 

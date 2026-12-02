@@ -108,11 +108,11 @@ export default function AutoApplierManager({
   const [parsedSummary, setParsedSummary] = useState<any | null>(null);
   const [resumeParsedText, setResumeParsedText] = useState('');
   const [hasUploadedPdf, setHasUploadedPdf] = useState(false);
+  const [analyzingAi, setAnalyzingAi] = useState(false);
+  const [aiRecommendation, setAiRecommendation] = useState<any | null>(null);
+  const [recommendedJobs, setRecommendedJobs] = useState<any[]>([]);
 
-  // Consumer Privacy & Account Controls
-  const [acceptTos, setAcceptTos] = useState(false);
-  const [llmConsent, setLlmConsent] = useState(false);
-  const [savingConsent, setSavingConsent] = useState(false);
+  // Account Controls
   const [exportingData, setExportingData] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
@@ -138,8 +138,6 @@ export default function AutoApplierManager({
     setApplicationEmailLocked(Boolean(u.applicationEmailLocked));
     setResumeParsedText(u.resumeParsedText || '');
     setHasUploadedPdf(Boolean(u.resumeUrl));
-    setAcceptTos(Boolean(u.tosAcceptedAt));
-    setLlmConsent(Boolean(u.llmConsentGivenAt));
 
     const conflict = Boolean(
       u.resumeEmail &&
@@ -161,6 +159,38 @@ export default function AutoApplierManager({
     }
   }, []);
 
+  const loadRecommendations = useCallback(async (opts?: { textOverride?: string; applyPreferences?: boolean }) => {
+    setAnalyzingAi(true);
+    try {
+      const res = await fetch('/api/user/resume/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          resumeText: opts?.textOverride,
+          applyPreferences: opts?.applyPreferences
+        })
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.recommendation) {
+        setAiRecommendation(data.recommendation);
+        if (opts?.applyPreferences) {
+          setTargetRoles((data.recommendation.targetRoles || []).join(', '));
+          setPreferredCities((data.recommendation.preferredCities || []).join(', '));
+          setWorkModes(data.recommendation.workModes || ['remote', 'onsite', 'hybrid']);
+          setExperienceLevel(data.recommendation.experienceLevel || 'entry');
+        }
+      }
+      if (Array.isArray(data.matchedJobs)) {
+        setRecommendedJobs(data.matchedJobs);
+      }
+    } catch {
+      // keep silent on initial passive recommendation load
+    } finally {
+      setAnalyzingAi(false);
+    }
+  }, []);
+
   const loadUserData = useCallback(async () => {
     setLoading(true);
     try {
@@ -169,13 +199,16 @@ export default function AutoApplierManager({
         const data = await res.json();
         applyUserPayload(data.user);
         loadApplications();
+        if (data.user?.resumeParsedText) {
+          void loadRecommendations({ textOverride: data.user.resumeParsedText });
+        }
       }
     } catch {
       // ignore initial transient error
     } finally {
       setLoading(false);
     }
-  }, [applyUserPayload, loadApplications]);
+  }, [applyUserPayload, loadApplications, loadRecommendations]);
 
   useEffect(() => {
     if (sessionStatus === 'authenticated') {
@@ -187,8 +220,9 @@ export default function AutoApplierManager({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      setMessage({ text: 'Please select a PDF file smaller than 5 MB.', type: 'error' });
+    if (file.size > 4.4 * 1024 * 1024) {
+      setMessage({ text: 'Please select a PDF file smaller than 4.4 MB.', type: 'error' });
+      e.target.value = '';
       return;
     }
 
@@ -205,16 +239,35 @@ export default function AutoApplierManager({
         body: formData
       });
 
-      const json = await res.json();
-      if (res.ok && json.data) {
+      const rawText = await res.text();
+      let json: any = null;
+      try {
+        json = JSON.parse(rawText);
+      } catch {
+        json = null;
+      }
+
+      if (res.ok && json?.data) {
         const d = json.data;
-        if (d.name && !name) setName(d.name);
-        if (d.phone && !phone) setPhone(d.phone);
-        if (d.linkedin && !linkedin) setLinkedin(d.linkedin);
+        if (d.name) setName(d.name);
+        if (d.phone) setPhone(d.phone);
+        if (d.linkedin) setLinkedin(d.linkedin);
         if (json.resumeParsedText !== undefined) {
           setResumeParsedText(json.resumeParsedText || '');
         }
-        setHasUploadedPdf(Boolean(json.resumeUrl));
+        if (json.preferences) {
+          setTargetRoles((json.preferences.targetRoles || []).join(', '));
+          setPreferredCities((json.preferences.preferredCities || []).join(', '));
+          setWorkModes(json.preferences.workModes || ['remote', 'onsite', 'hybrid']);
+          setExperienceLevel(json.preferences.experienceLevel || 'entry');
+        }
+        if (json.recommendation) {
+          setAiRecommendation(json.recommendation);
+        }
+        if (Array.isArray(json.matchedJobs)) {
+          setRecommendedJobs(json.matchedJobs);
+        }
+        setHasUploadedPdf(true);
         setParsedSummary(d);
 
         const decision = json.emailDecision;
@@ -227,23 +280,29 @@ export default function AutoApplierManager({
 
           if (decision.status === 'selection_required') {
             setMessage({
-              text: `Your resume lists ${decision.resumeEmail}, which differs from your Google email (${decision.loginEmail}). Choose which email you prefer below.`,
+              text: `Resume uploaded & profile auto-filled! Your resume lists ${decision.resumeEmail}, which differs from your Google email (${decision.loginEmail}). Confirm your preferred email below.`,
               type: 'error'
             });
           } else {
             setMessage({
-              text: 'Resume uploaded and details extracted! Review your profile below and click Save.',
+              text: json.warning || 'Resume uploaded! Your profile, job preferences, and suitable job matches have been updated automatically.',
               type: 'success'
             });
           }
         }
       } else {
-        setMessage({ text: json.error || 'Could not read this PDF. Please try another PDF file.', type: 'error' });
+        const serverErr =
+          json?.error ||
+          (res.status === 413
+            ? 'PDF is too large for upload (limit 4.4 MB). Please compress the PDF and try again.'
+            : `Upload failed (HTTP ${res.status}). Please try another PDF.`);
+        setMessage({ text: serverErr, type: 'error' });
       }
-    } catch {
-      setMessage({ text: 'Could not upload your resume right now. Please try again.', type: 'error' });
+    } catch (err: any) {
+      setMessage({ text: err?.message || 'Could not upload your resume right now. Please try again.', type: 'error' });
     } finally {
       setParsingResume(false);
+      e.target.value = '';
     }
   };
 
@@ -518,30 +577,6 @@ export default function AutoApplierManager({
     }
   };
 
-  const handleUpdateConsent = async (patch: { acceptTos?: boolean; llmConsent?: boolean }) => {
-    setSavingConsent(true);
-    setMessage(null);
-    try {
-      const res = await fetch('/api/user/consent', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(patch)
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setAcceptTos(Boolean(data.tosAcceptedAt));
-        setLlmConsent(Boolean(data.llmConsentGivenAt));
-        setMessage({ text: 'Privacy preferences updated.', type: 'success' });
-      } else {
-        setMessage({ text: data.error || 'Could not update consent preferences.', type: 'error' });
-      }
-    } catch {
-      setMessage({ text: 'Unable to update preferences right now.', type: 'error' });
-    } finally {
-      setSavingConsent(false);
-    }
-  };
-
   const handleExportData = async () => {
     setExportingData(true);
     setMessage(null);
@@ -629,10 +664,11 @@ export default function AutoApplierManager({
           <LogIn size={18} /> Continue with Google
         </button>
 
-        <div style={{ marginTop: '1rem', fontSize: '0.8rem', color: '#64748b' }}>
-          By signing in, you agree to our{' '}
-          <Link href="/privacy" style={{ color: '#0284c7', fontWeight: 600 }}>Privacy Policy</Link> and{' '}
-          <Link href="/terms" style={{ color: '#0284c7', fontWeight: 600 }}>Terms of Service</Link>.
+        <div style={{ marginTop: '1rem', fontSize: '0.82rem', color: '#64748b', lineHeight: 1.5 }}>
+          By registering or signing in with Google, you automatically agree to our{' '}
+          <Link href="/terms" style={{ color: '#0284c7', fontWeight: 600 }}>Terms of Service</Link>,{' '}
+          <Link href="/privacy" style={{ color: '#0284c7', fontWeight: 600 }}>Privacy Policy</Link>, and allow our{' '}
+          <strong>AI Career Assistant</strong> to analyze your resume and recommend suitable job roles.
         </div>
       </div>
     );
@@ -707,7 +743,7 @@ export default function AutoApplierManager({
             textAlign: 'center'
           }}>
             <FileText size={28} style={{ color: '#0284c7', margin: '0 auto 0.5rem' }} />
-            <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>Upload PDF Resume (Max 5 MB)</div>
+            <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>Upload PDF Resume (Max 4.4 MB)</div>
             <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.25rem 0 0.75rem' }}>
               We extract your contact info, skills, and links automatically so your profile stays up to date.
             </p>
@@ -891,11 +927,126 @@ export default function AutoApplierManager({
             </div>
           </div>
 
-          <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+            {resumeParsedText.trim() ? (
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                disabled={analyzingAi}
+                onClick={() => void loadRecommendations({ textOverride: resumeParsedText, applyPreferences: true })}
+              >
+                <Sparkles size={15} style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} />
+                {analyzingAi ? 'Analyzing Resume...' : 'Auto-Fill Preferences & Find Suitable Jobs'}
+              </button>
+            ) : <span />}
             <button className={styles.primaryBtn} onClick={saveProfileAndPreferences} disabled={loading}>
               <ShieldCheck size={16} /> Save Profile &amp; Preferences
             </button>
           </div>
+
+          {/* AI Resume Suitability & Active Job Matches Ready to Apply */}
+          {(aiRecommendation || recommendedJobs.length > 0) && (
+            <div
+              style={{
+                marginTop: '1.75rem',
+                padding: '1.15rem',
+                borderRadius: '12px',
+                background: '#f8fafc',
+                border: '1px solid #cbd5e1'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+                <div>
+                  <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <Sparkles size={17} color="#0284c7" />
+                    AI Resume Suitability &amp; Recommended Jobs
+                  </h4>
+                  {aiRecommendation && (
+                    <p style={{ margin: '0.35rem 0 0', fontSize: '0.84rem', color: '#334155', lineHeight: 1.45 }}>
+                      {aiRecommendation.summary} <strong>Recommendation:</strong> {aiRecommendation.suitabilityAdvice}
+                    </p>
+                  )}
+                </div>
+
+                {resumeParsedText.trim() && (
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    style={{ padding: '0.42rem 0.85rem', fontSize: '0.8rem' }}
+                    disabled={analyzingAi}
+                    onClick={() => void loadRecommendations({ textOverride: resumeParsedText, applyPreferences: true })}
+                  >
+                    <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: '0.25rem' }} />
+                    {analyzingAi ? 'Analyzing Resume...' : 'Re-Analyze & Auto-Fill'}
+                  </button>
+                )}
+              </div>
+
+              {aiRecommendation && (
+                <div style={{ marginTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', fontSize: '0.78rem' }}>
+                  <span style={{ color: '#475569', fontWeight: 600 }}>Best Roles:</span>
+                  {(aiRecommendation.targetRoles || []).map((role: string) => (
+                    <span key={role} style={{ background: '#e0f2fe', color: '#0369a1', padding: '0.18rem 0.55rem', borderRadius: '14px', fontWeight: 600 }}>
+                      {role}
+                    </span>
+                  ))}
+                  <span style={{ background: '#dcfce7', color: '#15803d', padding: '0.18rem 0.55rem', borderRadius: '14px', fontWeight: 600 }}>
+                    Level: {aiRecommendation.experienceLevel}
+                  </span>
+                </div>
+              )}
+
+              {recommendedJobs.length > 0 && (
+                <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
+                    Top Active Openings Matching Your Resume ({recommendedJobs.length})
+                  </div>
+                  {recommendedJobs.slice(0, 6).map((job: any) => (
+                    <div key={job.job_id} className={styles.scannedJobRow}>
+                      <div style={{ flex: 1, minWidth: '180px' }}>
+                        <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#0f172a' }}>
+                          <Link href={`/jobs/${job.job_id}`} style={{ color: 'inherit', textDecoration: 'underline' }}>
+                            {job.job_title}
+                          </Link>{' '}
+                          <span style={{ fontSize: '0.72rem', background: '#dcfce7', color: '#15803d', padding: '0.12rem 0.45rem', borderRadius: '12px', fontWeight: 700 }}>
+                            {job.matchScore}% Fit
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.15rem' }}>
+                          <strong>{job.company_name}</strong> • {job.location} ({job.remote_status})
+                        </div>
+                        {job.fitReason && (
+                          <div style={{ fontSize: '0.74rem', color: '#0284c7', marginTop: '0.1rem' }}>
+                            {job.fitReason}
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <a
+                          href={job.application_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => void handleTrackScannedApply(job.company_name, job.job_title, job.application_url)}
+                          className={styles.primaryBtn}
+                          style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', textDecoration: 'none' }}
+                        >
+                          Apply Now <ExternalLink size={12} />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveDiscoveredJob(job.company_name, job.job_title, job.application_url)}
+                          className={styles.secondaryBtn}
+                          style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+                        >
+                          <Bookmark size={12} /> Save Job
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -1281,45 +1432,17 @@ export default function AutoApplierManager({
         </div>
       )}
 
-      {/* TAB: PRIVACY & ACCOUNT */}
+      {/* TAB: ACCOUNT & DATA */}
       {activeSection === 'privacy' && (
         <div className={styles.card}>
-          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Privacy &amp; Account</h3>
-          <p style={{ margin: '0.25rem 0 1.25rem', fontSize: '0.85rem', color: '#64748b' }}>
-            Manage your permissions, download a copy of your data, or permanently delete your account. See our{' '}
-            <Link href="/privacy" style={{ color: '#0284c7' }}>Privacy Policy</Link> and{' '}
-            <Link href="/terms" style={{ color: '#0284c7' }}>Terms of Service</Link>.
+          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Account &amp; Data</h3>
+          <p style={{ margin: '0.25rem 0 1rem', fontSize: '0.85rem', color: '#64748b', lineHeight: 1.5 }}>
+            By signing in with Google, you agreed to our{' '}
+            <Link href="/terms" style={{ color: '#0284c7', fontWeight: 600 }}>Terms of Service</Link>,{' '}
+            <Link href="/privacy" style={{ color: '#0284c7', fontWeight: 600 }}>Privacy Policy</Link>, and automatic AI resume job role matching.
           </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.88rem', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={acceptTos}
-                disabled={savingConsent}
-                onChange={e => handleUpdateConsent({ acceptTos: e.target.checked })}
-                style={{ marginTop: '0.2rem' }}
-              />
-              <span>
-                <strong>Terms of Service:</strong> I accept the <Link href="/terms" style={{ color: '#0284c7' }}>Terms of Service</Link> and confirm that my resume and profile information are accurate.
-              </span>
-            </label>
-
-            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.88rem', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={llmConsent}
-                disabled={savingConsent}
-                onChange={e => handleUpdateConsent({ llmConsent: e.target.checked })}
-                style={{ marginTop: '0.2rem' }}
-              />
-              <span>
-                <strong>AI Career Assistant:</strong> Allow the AI Career Assistant to help summarize job listings and answer my career questions.
-              </span>
-            </label>
-          </div>
-
-          <div style={{ marginTop: '1.75rem', padding: '1.15rem', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+          <div style={{ marginTop: '1rem', padding: '1.15rem', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
             <h4 style={{ margin: '0 0 0.4rem', fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
               Data Export &amp; Account Deletion
             </h4>

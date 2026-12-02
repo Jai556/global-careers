@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { parseResumeBuffer } from '@/lib/resume/parseResume';
+import { analyzeResumeAndPreferences, scoreJobForResume } from '@/lib/resume/analyzeResume';
 import { requireUserSession } from '@/lib/authGuard';
 import { checkRateLimit, createRateLimitHeaders } from '@/lib/rateLimit';
 import { uploadResumePdfToR2, isR2Configured } from '@/lib/r2';
+import { computeFingerprint } from '@/lib/security';
 import type { S3Client } from '@aws-sdk/client-s3';
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -97,11 +99,22 @@ export async function handleUserResumeUpload(
     }
 
     let r2ResumeKey: string | null = sessionUser.resumeUrl || null;
-    if (deps?.r2Client || isR2Configured()) {
-      r2ResumeKey = await uploadResumePdfToR2(userId, buffer, deps?.r2Client);
+    let r2Warning: string | null = null;
+    if (deps?.r2Client) {
+      r2ResumeKey = await uploadResumePdfToR2(userId, buffer, deps.r2Client);
+    } else if (isR2Configured()) {
+      try {
+        r2ResumeKey = await uploadResumePdfToR2(userId, buffer);
+      } catch (r2Err: any) {
+        console.error('[Resume R2 Storage Warning]:', r2Err?.message || r2Err);
+        r2Warning = 'Your resume was parsed and saved, though cloud PDF backup is temporarily unavailable.';
+      }
     }
 
     const parsedData = await parseResumeBuffer(buffer);
+    const recommendation = await analyzeResumeAndPreferences(parsedData.rawText, parsedData, {
+      allowLlm: true
+    });
 
     const loginEmail = sessionUser.email.toLowerCase().trim();
     const resumeEmail = parsedData.email ? parsedData.email.toLowerCase().trim() : null;
@@ -114,7 +127,34 @@ export async function handleUserResumeUpload(
       locked: boolean;
     };
 
+    const nextName = parsedData.name || sessionUser.name || null;
+    const nextPhone = parsedData.phone || sessionUser.phone || null;
+    const nextLinkedin = parsedData.linkedin || sessionUser.linkedin || null;
+
+    let safeFingerprint: string | null | undefined = undefined;
+    try {
+      const candidateFingerprint = computeFingerprint(nextPhone, nextLinkedin);
+      if (candidateFingerprint) {
+        const conflict = await prisma.user.findFirst({
+          where: { fingerprintHash: candidateFingerprint, id: { not: userId } },
+          select: { id: true }
+        });
+        if (!conflict) {
+          safeFingerprint = candidateFingerprint;
+        }
+      }
+    } catch {
+      // Do not fail upload if FINGERPRINT_PEPPER is absent in preview environments
+    }
+
+    const now = new Date();
     const updateData: Record<string, any> = {
+      name: nextName,
+      phone: nextPhone,
+      linkedin: nextLinkedin,
+      ...(safeFingerprint !== undefined ? { fingerprintHash: safeFingerprint } : {}),
+      ...(sessionUser.tosAcceptedAt ? {} : { tosAcceptedAt: now }),
+      ...(sessionUser.llmConsentGivenAt ? {} : { llmConsentGivenAt: now }),
       resumeEmail,
       resumeUrl: r2ResumeKey,
       resumeParsedText: parsedData.rawText
@@ -156,13 +196,76 @@ export async function handleUserResumeUpload(
       data: updateData
     });
 
+    // Auto-fill and persist job preferences from resume extraction / AI recommendation
+    const savedPrefs = await prisma.userPreference.upsert({
+      where: { userId },
+      update: {
+        targetRoles: recommendation.targetRoles,
+        preferredCities: recommendation.preferredCities,
+        workModes: recommendation.workModes,
+        experienceLevel: recommendation.experienceLevel
+      },
+      create: {
+        userId,
+        targetRoles: recommendation.targetRoles,
+        preferredCities: recommendation.preferredCities,
+        workModes: recommendation.workModes,
+        experienceLevel: recommendation.experienceLevel
+      }
+    });
+
+    // Fetch top active matching jobs to display immediately
+    let matchedJobs: any[] = [];
+    if (parsedData.rawText.trim()) {
+      const candidateJobs = await prisma.job.findMany({
+        where: { is_expired: false },
+        orderBy: { posted_date: 'desc' },
+        take: 100,
+        select: {
+          job_id: true,
+          job_title: true,
+          company_name: true,
+          company_website: true,
+          company_logo_url: true,
+          location: true,
+          country: true,
+          remote_status: true,
+          application_url: true,
+          skills: true,
+          job_description: true,
+          experience_required: true
+        }
+      });
+
+      matchedJobs = candidateJobs
+        .map(j =>
+          scoreJobForResume(
+            j,
+            parsedData.rawText,
+            recommendation.targetRoles,
+            recommendation.preferredCities
+          )
+        )
+        .sort((a, b) => b.matchScore - a.matchScore)
+        .slice(0, 8);
+    }
+
     return NextResponse.json(
       {
         success: true,
         resumeUrl: r2ResumeKey,
         resumeParsedText: updateData.resumeParsedText || '',
-        data: parsedData,
-        emailDecision
+        data: {
+          ...parsedData,
+          name: nextName,
+          phone: nextPhone,
+          linkedin: nextLinkedin
+        },
+        preferences: savedPrefs,
+        recommendation,
+        matchedJobs,
+        emailDecision,
+        warning: r2Warning
       },
       { headers: createRateLimitHeaders(rateResult) }
     );

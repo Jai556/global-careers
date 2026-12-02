@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { handleUserResumeUpload } from '@/lib/resume/processResumeUpload';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 /**
  * POST /api/user/resume

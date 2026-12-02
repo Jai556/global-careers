@@ -279,7 +279,7 @@ function DashboardContent() {
           Insights
         </button>
         <button className={`${styles.tab} ${activeTab === 'privacy' ? styles.activeTab : ''}`} onClick={() => setActiveTab('privacy')}>
-          Privacy &amp; Account
+          Account &amp; Data
         </button>
         {isAdmin && (
           <>

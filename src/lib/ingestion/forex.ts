@@ -124,6 +124,11 @@ async function readDbCachedRates(): Promise<ForexRatesSnapshot | null> {
     const rows = await prisma.exchangeRate.findMany();
     if (!rows || rows.length === 0) return null;
 
+    const currenciesPresent = new Set(rows.map(r => r.currency.toUpperCase()));
+    if (!currenciesPresent.has('USD') || !currenciesPresent.has('EUR')) {
+      return null;
+    }
+
     const rates: Record<string, number> = { ...FALLBACK_RATES_TO_INR };
     let latestUpdatedMs = 0;
     let fixingDate = rows[0].fixingDate;

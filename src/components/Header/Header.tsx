@@ -141,7 +141,7 @@ export default function Header() {
                   <BarChart2 size={16} /> Insights
                 </Link>
                 <Link href="/dashboard?tab=privacy" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
-                  <ShieldCheck size={16} /> Privacy &amp; Account
+                  <ShieldCheck size={16} /> Account &amp; Data
                 </Link>
                 {isAdmin && (
                   <>
@@ -167,16 +167,21 @@ export default function Header() {
                     <LogOut size={16} /> Sign out
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    className={styles.dropdownItem}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      signIn('google');
-                    }}
-                  >
-                    <LogIn size={16} /> Sign in with Google
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className={styles.dropdownItem}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        signIn('google');
+                      }}
+                    >
+                      <LogIn size={16} /> Sign in with Google
+                    </button>
+                    <div style={{ padding: '0.25rem 1rem 0.65rem', fontSize: '0.72rem', color: '#64748b', lineHeight: 1.35 }}>
+                      Registering accepts our Terms of Service, Privacy Policy &amp; AI Career Assistant.
+                    </div>
+                  </>
                 )}
               </div>
             )}

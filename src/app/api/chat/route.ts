@@ -3,6 +3,7 @@ import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { generateJobChatReply, JobChatContext } from '@/lib/llmClient';
 import { checkRateLimit, createRateLimitHeaders, extractClientIp } from '@/lib/rateLimit';
+import { scoreJobForResume } from '@/lib/resume/analyzeResume';
 
 const MAX_MESSAGES = 10;
 const MAX_USER_MESSAGE_CHARS = 1500;
@@ -112,12 +113,74 @@ export async function POST(req: NextRequest) {
       resolvedJobContext = sanitizeClientJobContext(jobContext);
     }
 
+    let resumeMatchMeta: {
+      hasResume: boolean;
+      llmConsentGranted: boolean;
+      matchScore?: number;
+      matchedSkills?: string[];
+      fitReason?: string;
+    } = {
+      hasResume: false,
+      llmConsentGranted: false
+    };
+
+    if (sessionUserId) {
+      const candidate = await prisma.user.findUnique({
+        where: { id: sessionUserId },
+        select: {
+          resumeParsedText: true,
+          llmConsentGivenAt: true,
+          preferences: true
+        }
+      });
+
+      if (candidate?.resumeParsedText?.trim()) {
+        const localFit = scoreJobForResume(
+          {
+            job_id: requestedJobId || 'chat_job',
+            job_title: resolvedJobContext.job_title || 'Role',
+            company_name: resolvedJobContext.company_name || 'Company',
+            company_website: null,
+            company_logo_url: null,
+            location: resolvedJobContext.location || '',
+            country: resolvedJobContext.country || '',
+            remote_status: 'remote',
+            application_url: '',
+            skills: resolvedJobContext.skills || [],
+            job_description: resolvedJobContext.job_description || ''
+          },
+          candidate.resumeParsedText,
+          candidate.preferences?.targetRoles || [],
+          candidate.preferences?.preferredCities || []
+        );
+
+        resumeMatchMeta = {
+          hasResume: true,
+          llmConsentGranted: true,
+          matchScore: localFit.matchScore,
+          matchedSkills: localFit.matchedSkills,
+          fitReason: localFit.fitReason
+        };
+
+        resolvedJobContext.candidateResume = {
+          resumeText: candidate.resumeParsedText,
+          targetRoles: candidate.preferences?.targetRoles || [],
+          preferredCities: candidate.preferences?.preferredCities || [],
+          workModes: candidate.preferences?.workModes || [],
+          experienceLevel: candidate.preferences?.experienceLevel || undefined,
+          matchScore: localFit.matchScore,
+          matchedSkills: localFit.matchedSkills
+        };
+      }
+    }
+
     const reply = await generateJobChatReply(normalizedMessages as any, resolvedJobContext);
     return NextResponse.json(
       {
         content: reply.content,
         provider: reply.provider,
-        model: reply.model
+        model: reply.model,
+        resumeMatch: resumeMatchMeta
       },
       { headers: createRateLimitHeaders(rate) }
     );

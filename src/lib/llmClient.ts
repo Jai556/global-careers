@@ -5,6 +5,16 @@ export interface ChatMessage {
   content: string;
 }
 
+export interface CandidateResumeContext {
+  resumeText?: string;
+  targetRoles?: string[];
+  preferredCities?: string[];
+  workModes?: string[];
+  experienceLevel?: string;
+  matchScore?: number;
+  matchedSkills?: string[];
+}
+
 export interface JobChatContext {
   company_name?: string;
   job_title?: string;
@@ -16,6 +26,7 @@ export interface JobChatContext {
   skills?: string[];
   visa_sponsorship?: boolean;
   job_description?: string;
+  candidateResume?: CandidateResumeContext;
 }
 
 export interface LlmDependencies {
@@ -30,6 +41,22 @@ export interface LlmDependencies {
 const HF_ROUTER_URL = 'https://router.huggingface.co/v1/chat/completions';
 
 export function buildSystemPrompt(jobContext: JobChatContext = {}): string {
+  const resumeSection = jobContext.candidateResume?.resumeText
+    ? `
+
+--- CANDIDATE RESUME & PREFERENCES ---
+Target Roles: ${(jobContext.candidateResume.targetRoles || []).join(', ') || 'Not specified'}
+Experience Level: ${jobContext.candidateResume.experienceLevel || 'Not specified'}
+Preferred Cities: ${(jobContext.candidateResume.preferredCities || []).join(', ') || 'Open / Remote'}
+Work Modes: ${(jobContext.candidateResume.workModes || []).join(', ') || 'Not specified'}
+Estimated Keyword Fit Score: ${jobContext.candidateResume.matchScore ?? 'N/A'}%
+Matched Skills: ${(jobContext.candidateResume.matchedSkills || []).join(', ') || 'None detected'}
+Candidate Resume Excerpt:
+${jobContext.candidateResume.resumeText.slice(0, 4500)}
+
+When the candidate asks if they are suitable, what job preferences fit them, or whether to apply, compare their resume and preferences directly against this job, highlight strengths and gaps honestly, recommend suitable preferences, and give a clear recommendation on whether they should apply.`
+    : '';
+
   return `You are a helpful career and company assistant.
 You are answering questions about the following company and job:
 Company: ${jobContext.company_name || 'Unknown'}
@@ -38,7 +65,7 @@ Location: ${jobContext.location || 'Unknown'} (${jobContext.country || 'Unknown'
 Salary: ${jobContext.salary_min ?? 'N/A'} to ${jobContext.salary_max ?? 'N/A'} ${jobContext.salary_currency || ''}
 Required Skills: ${(jobContext.skills || []).join(', ')}
 Visa Sponsorship: ${jobContext.visa_sponsorship ? 'Yes' : 'No'}
-Description: ${jobContext.job_description || ''}
+Description: ${jobContext.job_description || ''}${resumeSection}
 
 Answer the user's questions accurately based ONLY on this context. Be concise and professional. If you don't know the answer based on the context, say so gracefully.`;
 }
