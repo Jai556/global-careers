@@ -91,6 +91,7 @@ model User {
   image                    String?
   phone                    String?
   linkedin                 String?
+  github                   String?
   resumeEmail              String?
   applicationEmail         String?
   applicationEmailLocked   Boolean             @default(false)
@@ -270,5 +271,21 @@ model ExchangeRate {
   rateToInr  Float
   fixingDate String
   updatedAt  DateTime @updatedAt
+}
+
+model SupportMessage {
+  id             String   @id @default(cuid())
+  userId         String?
+  senderName     String
+  senderEmail    String
+  category       String   @default("bug")
+  subject        String
+  message        String   @db.Text
+  pageUrl        String?
+  deliveryStatus String   @default("SAVED")
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([senderEmail])
 }
 

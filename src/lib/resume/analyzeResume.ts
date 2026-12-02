@@ -5,7 +5,7 @@ export interface ResumePreferenceRecommendation {
   targetRoles: string[];
   preferredCities: string[];
   workModes: Array<'remote' | 'onsite' | 'hybrid'>;
-  experienceLevel: 'intern' | 'entry' | 'mid' | 'senior';
+  experienceLevel: 'intern' | 'graduate' | 'entry' | 'mid' | 'senior';
   detectedSkills: string[];
   summary: string;
   suitabilityAdvice: string;
@@ -88,11 +88,16 @@ export function scoreJobForResume(
     score += 25;
   }
 
-  // 3. Location / Remote preference bonus
+  // 3. Location / Country / Remote preference bonus
   if ((job.remote_status || '').toLowerCase() === 'remote') {
     score += 10;
   } else if (
-    preferredCities.some(c => c && (job.location || '').toLowerCase().includes(c.toLowerCase()))
+    preferredCities.some(
+      c =>
+        c &&
+        ((job.location || '').toLowerCase().includes(c.toLowerCase()) ||
+          (job.country || '').toLowerCase().includes(c.toLowerCase()))
+    )
   ) {
     score += 10;
   }
@@ -171,7 +176,7 @@ export async function analyzeResumeAndPreferences(
   const prompt = `Analyze this candidate resume and return ONLY a valid JSON object (no markdown fences) with these exact keys:
 {
   "targetRoles": ["3 to 5 specific job titles matching the candidate's actual background and domain"],
-  "experienceLevel": "one of: intern, entry, mid, senior",
+  "experienceLevel": "one of: intern, graduate, entry, mid, senior",
   "preferredCities": ["up to 4 cities mentioned or suitable (exclude Remote here)"],
   "workModes": ["subset of remote, hybrid, onsite"],
   "summary": "2 concise sentences summarizing candidate strengths",
@@ -186,7 +191,7 @@ ${resumeText.slice(0, 6000)}`;
     const jsonSlice = cleaned.match(/\{[\s\S]*\}/)?.[0] || cleaned;
     const parsedJson = JSON.parse(jsonSlice);
 
-    const validLevels = new Set(['intern', 'entry', 'mid', 'senior']);
+    const validLevels = new Set(['intern', 'graduate', 'entry', 'mid', 'senior']);
     const validModes = new Set(['remote', 'onsite', 'hybrid']);
 
     const aiRoles = Array.isArray(parsedJson.targetRoles)

@@ -27,7 +27,7 @@ vi.mock('@/lib/llmClient', async (importOriginal) => {
 });
 
 import { prisma } from '@/lib/prisma';
-import { extractTextFromPDF } from '@/lib/resume/parseResume';
+import { extractTextFromPDF, inferExperienceLevelFromText } from '@/lib/resume/parseResume';
 import { handleUserResumeUpload } from '@/lib/resume/processResumeUpload';
 import { analyzeResumeAndPreferences } from '@/lib/resume/analyzeResume';
 import { POST as postRecommend } from '@/app/api/user/resume/recommend/route';
@@ -98,6 +98,7 @@ describe('Resume Upload Auto-Fill, Preferences Recommendation & AI Resume Chat',
         '+91 98765 43210',
         'Bengaluru, India',
         'linkedin.com/in/rohan-verma',
+        'github.com/rohan-verma',
         '3 years experience as Full Stack Developer',
         'Skills: React TypeScript Next.js Node.js PostgreSQL Docker'
       ].join('\n'),
@@ -119,6 +120,7 @@ describe('Resume Upload Auto-Fill, Preferences Recommendation & AI Resume Chat',
     expect(json.data.name).toBe('Rohan Verma');
     expect(json.data.phone).toContain('98765');
     expect(json.data.linkedin).toContain('https://linkedin.com/in/rohan-verma');
+    expect(json.data.github).toContain('https://github.com/rohan-verma');
     expect(json.preferences.experienceLevel).toBe('mid');
     expect(json.preferences.preferredCities).toContain('Bengaluru');
     expect(json.preferences.targetRoles).toContain('Full Stack Developer');
@@ -130,6 +132,7 @@ describe('Resume Upload Auto-Fill, Preferences Recommendation & AI Resume Chat',
       include: { preferences: true }
     });
     expect(dbUser?.name).toBe('Rohan Verma');
+    expect(dbUser?.github).toContain('https://github.com/rohan-verma');
     expect(dbUser?.tosAcceptedAt).not.toBeNull();
     expect(dbUser?.llmConsentGivenAt).not.toBeNull();
     expect(dbUser?.preferences?.experienceLevel).toBe('mid');
@@ -191,6 +194,13 @@ describe('Resume Upload Auto-Fill, Preferences Recommendation & AI Resume Chat',
     expect(chatJson.resumeMatch.llmConsentGranted).toBe(true);
     expect(chatJson.resumeMatch.matchScore).toBeGreaterThan(40);
     expect(chatJson.content).toContain('Based on your resume');
+  });
+
+  it('classifies graduate, intern, mid, and senior experience levels cleanly from resume text', () => {
+    expect(inferExperienceLevelFromText('B.Tech Graduate Software Engineer, 2025 Fresher, skills in Java and SQL')).toBe('graduate');
+    expect(inferExperienceLevelFromText('Undergraduate student pursuing B.Tech 2027 batch seeking Summer Internship')).toBe('intern');
+    expect(inferExperienceLevelFromText('3 years experience building scalable React and Node.js services')).toBe('mid');
+    expect(inferExperienceLevelFromText('7 years experience as Senior Staff Engineer')).toBe('senior');
   });
 
   it('installs DOMMatrix/ImageData/Path2D polyfills and extracts PDF text even without browser or canvas globals', async () => {

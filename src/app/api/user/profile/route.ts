@@ -51,6 +51,7 @@ export async function POST(req: NextRequest) {
       name,
       phone,
       linkedin,
+      github,
       resumeUrl,
       resumeParsedText,
       applicationEmailAction,
@@ -103,12 +104,22 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const normalizedGithub =
+      typeof github === 'string'
+        ? github.trim()
+          ? /^https?:\/\//i.test(github.trim())
+            ? github.trim()
+            : `https://${github.trim().replace(/^\/+/, '')}`
+          : null
+        : undefined;
+
     const user = await prisma.user.update({
       where: { id: sessionUser.id },
       data: {
         name: name !== undefined ? name : undefined,
         phone: phone !== undefined ? phone : undefined,
         linkedin: linkedin !== undefined ? linkedin : undefined,
+        github: normalizedGithub,
         fingerprintHash: fingerprint,
         resumeUrl: resumeUrl !== undefined ? resumeUrl : undefined,
         resumeParsedText: resumeParsedText !== undefined ? resumeParsedText : undefined

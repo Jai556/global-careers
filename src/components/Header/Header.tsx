@@ -16,7 +16,8 @@ import {
   LogOut,
   ShieldCheck,
   Wrench,
-  RefreshCw
+  RefreshCw,
+  Mail
 } from 'lucide-react';
 
 export default function Header() {
@@ -142,6 +143,9 @@ export default function Header() {
                 </Link>
                 <Link href="/dashboard?tab=privacy" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
                   <ShieldCheck size={16} /> Account &amp; Data
+                </Link>
+                <Link href="/contact" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
+                  <Mail size={16} /> Contact / Report Bug
                 </Link>
                 {isAdmin && (
                   <>

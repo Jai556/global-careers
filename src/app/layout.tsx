@@ -44,6 +44,8 @@ export default function RootLayout({
               flexWrap: 'wrap'
             }}>
               <span>Global Careers</span>
+              <Link href="/contact" style={{ color: '#0284c7', textDecoration: 'none', fontWeight: 500 }}>Contact &amp; Report Bug</Link>
+              <a href="mailto:praveen13112004@gmail.com" style={{ color: '#0284c7', textDecoration: 'none', fontWeight: 500 }}>praveen13112004@gmail.com</a>
               <Link href="/privacy" style={{ color: '#0284c7', textDecoration: 'none', fontWeight: 500 }}>Privacy Policy</Link>
               <Link href="/terms" style={{ color: '#0284c7', textDecoration: 'none', fontWeight: 500 }}>Terms of Service</Link>
             </footer>

@@ -183,7 +183,7 @@ export interface ParsedResumeResult {
   suggestedRoles: string[];
   suggestedCities: string[];
   suggestedWorkModes: Array<'remote' | 'onsite' | 'hybrid'>;
-  experienceLevel: 'intern' | 'entry' | 'mid' | 'senior';
+  experienceLevel: 'intern' | 'graduate' | 'entry' | 'mid' | 'senior';
   rawText: string;
 }
 
@@ -227,7 +227,7 @@ function normalizeUrlMatch(raw?: string | null): string | null {
   return `https://${trimmed.replace(/^\/+/, '')}`;
 }
 
-export function inferExperienceLevelFromText(rawText: string): 'intern' | 'entry' | 'mid' | 'senior' {
+export function inferExperienceLevelFromText(rawText: string): 'intern' | 'graduate' | 'entry' | 'mid' | 'senior' {
   const lower = rawText.toLowerCase();
 
   let maxYears = 0;
@@ -247,10 +247,16 @@ export function inferExperienceLevelFromText(rawText: string): 'intern' | 'entry
   }
   if (
     maxYears === 0 &&
-    /\b(intern|internship|undergraduate|b\.tech|b\.e\.|student|pursuing|graduating\s+202[6-9]|202[6-9]\s+batch)\b/i.test(lower) &&
+    /\b(intern|internship|undergraduate|student|pursuing|graduating\s+202[6-9]|202[6-9]\s+batch)\b/i.test(lower) &&
     !/\bfull[- ]?time\s+(software|backend|frontend|full[- ]?stack)/i.test(lower)
   ) {
     return 'intern';
+  }
+  if (
+    maxYears <= 1 &&
+    /\b(new grad|recent graduate|graduate engineer|graduate developer|fresher|campus hire|b\.tech|b\.e\.|bachelor|master|mca|m\.tech)\b/i.test(lower)
+  ) {
+    return 'graduate';
   }
   return 'entry';
 }

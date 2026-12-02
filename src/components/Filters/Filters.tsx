@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useCallback } from 'react';
 import { COUNTRIES } from '../../data/countries';
+import { JOB_FILTER_EXPERIENCE_OPTIONS } from '../../data/preferencesCatalog';
 import styles from './Filters.module.css';
 
 export default function Filters() {
@@ -87,9 +88,9 @@ export default function Filters() {
           value={currentExp}
           onChange={(e) => router.push(pathname + '?' + createQueryString('experience', e.target.value))}
         >
-          <option value="">All Levels</option>
-          <option value="fresher">0 years (Fresher)</option>
-          <option value="experienced">Experienced</option>
+          {JOB_FILTER_EXPERIENCE_OPTIONS.map(opt => (
+            <option key={opt.value || 'all'} value={opt.value}>{opt.label}</option>
+          ))}
         </select>
       </div>
 

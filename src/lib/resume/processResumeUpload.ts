@@ -130,6 +130,7 @@ export async function handleUserResumeUpload(
     const nextName = parsedData.name || sessionUser.name || null;
     const nextPhone = parsedData.phone || sessionUser.phone || null;
     const nextLinkedin = parsedData.linkedin || sessionUser.linkedin || null;
+    const nextGithub = parsedData.github || sessionUser.github || null;
 
     let safeFingerprint: string | null | undefined = undefined;
     try {
@@ -152,6 +153,7 @@ export async function handleUserResumeUpload(
       name: nextName,
       phone: nextPhone,
       linkedin: nextLinkedin,
+      github: nextGithub,
       ...(safeFingerprint !== undefined ? { fingerprintHash: safeFingerprint } : {}),
       ...(sessionUser.tosAcceptedAt ? {} : { tosAcceptedAt: now }),
       ...(sessionUser.llmConsentGivenAt ? {} : { llmConsentGivenAt: now }),
@@ -259,7 +261,8 @@ export async function handleUserResumeUpload(
           ...parsedData,
           name: nextName,
           phone: nextPhone,
-          linkedin: nextLinkedin
+          linkedin: nextLinkedin,
+          github: nextGithub
         },
         preferences: savedPrefs,
         recommendation,

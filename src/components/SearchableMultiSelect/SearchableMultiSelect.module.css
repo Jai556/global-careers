@@ -1,0 +1,163 @@
+.wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.controlBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.42rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #ffffff;
+  cursor: text;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.controlBoxOpen,
+.controlBox:focus-within {
+  border-color: #0284c7;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  padding: 0.22rem 0.55rem;
+  border-radius: 16px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  max-width: 100%;
+  line-height: 1.25;
+}
+
+.chipRemoveBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: #0369a1;
+  padding: 0.1rem;
+  cursor: pointer;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+.chipRemoveBtn:hover {
+  background: rgba(3, 105, 161, 0.14);
+}
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  flex: 1 1 140px;
+  min-width: 120px;
+  gap: 0.25rem;
+}
+
+.input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 0.9rem;
+  color: #0f172a;
+  padding: 0.2rem 0;
+  min-width: 0;
+}
+
+.input::placeholder {
+  color: #94a3b8;
+}
+
+.toggleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.toggleBtn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 250px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 14px 28px -8px rgba(15, 23, 42, 0.18);
+  z-index: 60;
+  padding: 0.3rem;
+}
+
+.optionItem {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border: none;
+  background: transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 0.87rem;
+  color: #0f172a;
+  transition: background-color 0.15s;
+}
+
+.optionItem:hover,
+.optionItemActive {
+  background-color: #f0f9ff;
+}
+
+.optionItemSelected {
+  background-color: #ecfeff;
+  color: #0369a1;
+  font-weight: 600;
+}
+
+.optionMeta {
+  font-size: 0.74rem;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 0.12rem 0.45rem;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.emptyNotice {
+  padding: 0.65rem 0.75rem;
+  font-size: 0.83rem;
+  color: #64748b;
+}
+
+.customAddItem {
+  border-top: 1px solid #e2e8f0;
+  margin-top: 0.25rem;
+  padding-top: 0.55rem;
+  color: #0284c7;
+  font-weight: 600;
+}

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSession, signIn } from 'next-auth/react';
 import styles from './AutoApplierManager.module.css';
 import {
+  Check,
   CheckCircle,
   ExternalLink,
   Plus,
@@ -21,11 +22,19 @@ import {
   Unlock,
   LogIn,
   Download,
-  Sparkles
+  Sparkles,
+  Mail
 } from 'lucide-react';
 import { queueJobForUser } from '../../lib/autoApplyClient';
 import { formatDaysAgo } from '../../lib/dateUtils';
 import { useUserActivity, type ActivityRecord } from '../../context/UserActivityContext';
+import SearchableMultiSelect from '../SearchableMultiSelect/SearchableMultiSelect';
+import {
+  EXPERIENCE_LEVEL_OPTIONS,
+  LOCATION_SUGGESTIONS,
+  TARGET_ROLE_OPTIONS,
+  WORK_MODE_OPTIONS
+} from '../../data/preferencesCatalog';
 
 export type WorkspaceSection = 'profile' | 'companies' | 'applied' | 'privacy';
 
@@ -68,6 +77,7 @@ export default function AutoApplierManager({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [linkedin, setLinkedin] = useState('');
+  const [github, setGithub] = useState('');
 
   // Login vs Resume Application Email Lock State
   const [resumeEmail, setResumeEmail] = useState<string | null>(null);
@@ -77,8 +87,8 @@ export default function AutoApplierManager({
   const [needsEmailChoice, setNeedsEmailChoice] = useState(false);
 
   // Preferences State
-  const [targetRoles, setTargetRoles] = useState('Software Engineer, SDE, Backend Developer');
-  const [preferredCities, setPreferredCities] = useState('');
+  const [targetRoles, setTargetRoles] = useState<string[]>(['Software Engineer', 'SDE', 'Backend Developer']);
+  const [preferredCities, setPreferredCities] = useState<string[]>([]);
   const [workModes, setWorkModes] = useState<string[]>(['remote', 'onsite', 'hybrid']);
   const [experienceLevel, setExperienceLevel] = useState('entry');
 
@@ -133,6 +143,7 @@ export default function AutoApplierManager({
     setName(u.name || '');
     setPhone(u.phone || '');
     setLinkedin(u.linkedin || '');
+    setGithub(u.github || '');
     setResumeEmail(u.resumeEmail || null);
     setApplicationEmail(u.applicationEmail || u.email || '');
     setApplicationEmailLocked(Boolean(u.applicationEmailLocked));
@@ -149,9 +160,13 @@ export default function AutoApplierManager({
     setEmailChoice(u.applicationEmail || u.email || '');
 
     if (u.preferences) {
-      setTargetRoles((u.preferences.targetRoles || []).join(', '));
-      setPreferredCities((u.preferences.preferredCities || []).join(', '));
-      setWorkModes(u.preferences.workModes || ['remote', 'onsite', 'hybrid']);
+      setTargetRoles(Array.isArray(u.preferences.targetRoles) ? u.preferences.targetRoles : []);
+      setPreferredCities(Array.isArray(u.preferences.preferredCities) ? u.preferences.preferredCities : []);
+      setWorkModes(
+        Array.isArray(u.preferences.workModes) && u.preferences.workModes.length > 0
+          ? u.preferences.workModes
+          : ['remote', 'onsite', 'hybrid']
+      );
       setExperienceLevel(u.preferences.experienceLevel || 'entry');
     }
     if (u.targetCompanies) {
@@ -175,9 +190,13 @@ export default function AutoApplierManager({
       if (data.recommendation) {
         setAiRecommendation(data.recommendation);
         if (opts?.applyPreferences) {
-          setTargetRoles((data.recommendation.targetRoles || []).join(', '));
-          setPreferredCities((data.recommendation.preferredCities || []).join(', '));
-          setWorkModes(data.recommendation.workModes || ['remote', 'onsite', 'hybrid']);
+          setTargetRoles(Array.isArray(data.recommendation.targetRoles) ? data.recommendation.targetRoles : []);
+          setPreferredCities(Array.isArray(data.recommendation.preferredCities) ? data.recommendation.preferredCities : []);
+          setWorkModes(
+            Array.isArray(data.recommendation.workModes) && data.recommendation.workModes.length > 0
+              ? data.recommendation.workModes
+              : ['remote', 'onsite', 'hybrid']
+          );
           setExperienceLevel(data.recommendation.experienceLevel || 'entry');
         }
       }
@@ -252,13 +271,18 @@ export default function AutoApplierManager({
         if (d.name) setName(d.name);
         if (d.phone) setPhone(d.phone);
         if (d.linkedin) setLinkedin(d.linkedin);
+        if (d.github) setGithub(d.github);
         if (json.resumeParsedText !== undefined) {
           setResumeParsedText(json.resumeParsedText || '');
         }
         if (json.preferences) {
-          setTargetRoles((json.preferences.targetRoles || []).join(', '));
-          setPreferredCities((json.preferences.preferredCities || []).join(', '));
-          setWorkModes(json.preferences.workModes || ['remote', 'onsite', 'hybrid']);
+          setTargetRoles(Array.isArray(json.preferences.targetRoles) ? json.preferences.targetRoles : []);
+          setPreferredCities(Array.isArray(json.preferences.preferredCities) ? json.preferences.preferredCities : []);
+          setWorkModes(
+            Array.isArray(json.preferences.workModes) && json.preferences.workModes.length > 0
+              ? json.preferences.workModes
+              : ['remote', 'onsite', 'hybrid']
+          );
           setExperienceLevel(json.preferences.experienceLevel || 'entry');
         }
         if (json.recommendation) {
@@ -361,14 +385,14 @@ export default function AutoApplierManager({
         fetch('/api/user/profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, phone, linkedin, resumeParsedText })
+          body: JSON.stringify({ name, phone, linkedin, github, resumeParsedText })
         }),
         fetch('/api/user/preferences', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            targetRoles: targetRoles.split(',').map(s => s.trim()).filter(Boolean),
-            preferredCities: preferredCities.split(',').map(s => s.trim()).filter(Boolean),
+            targetRoles,
+            preferredCities,
             workModes,
             experienceLevel
           })
@@ -450,7 +474,7 @@ export default function AutoApplierManager({
         body: JSON.stringify({
           careerUrl: company.careerUrl,
           companyName: company.companyName,
-          targetRoles: targetRoles.split(',').map(s => s.trim()).filter(Boolean)
+          targetRoles
         })
       });
       const data = await res.json();
@@ -863,41 +887,79 @@ export default function AutoApplierManager({
               <input className={styles.input} type="text" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 ..." />
             </div>
             <div className={styles.formGroup}>
-              <label className={styles.label}>LinkedIn Profile URL</label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                <label className={styles.label}>LinkedIn Profile URL</label>
+                {linkedin && (
+                  <a
+                    href={/^https?:\/\//i.test(linkedin) ? linkedin : `https://${linkedin}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ fontSize: '0.76rem', color: '#0284c7', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.2rem', textDecoration: 'none' }}
+                  >
+                    Open <ExternalLink size={11} />
+                  </a>
+                )}
+              </div>
               <input className={styles.input} type="text" value={linkedin} onChange={e => setLinkedin(e.target.value)} placeholder="https://linkedin.com/in/..." />
+            </div>
+            <div className={styles.formGroup}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                <label className={styles.label}>GitHub Profile URL</label>
+                {github && (
+                  <a
+                    href={/^https?:\/\//i.test(github) ? github : `https://${github}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ fontSize: '0.76rem', color: '#0284c7', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.2rem', textDecoration: 'none' }}
+                  >
+                    Open <ExternalLink size={11} />
+                  </a>
+                )}
+              </div>
+              <input className={styles.input} type="url" value={github} onChange={e => setGithub(e.target.value)} placeholder="https://github.com/username" />
             </div>
           </div>
 
           <div style={{ marginTop: '1.75rem', paddingTop: '1.5rem', borderTop: '1px solid #e2e8f0' }}>
             <h4 style={{ margin: '0 0 0.35rem', fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>Job Preferences</h4>
             <p style={{ margin: '0 0 1rem', fontSize: '0.83rem', color: '#64748b' }}>
-              Used to highlight relevant openings when browsing your saved target companies.
+              Used to recommend relevant jobs and highlight openings across your saved companies.
             </p>
             <div className={styles.formGrid} style={{ marginTop: 0 }}>
               <div className={styles.formGroupWide}>
-                <label className={styles.label}>Target Job Roles (comma separated)</label>
-                <input
-                  className={styles.input}
-                  type="text"
-                  value={targetRoles}
-                  onChange={e => setTargetRoles(e.target.value)}
-                  placeholder="Software Engineer, SDE, Backend, Full Stack"
+                <label className={styles.label}>Target Job Preferences / Roles</label>
+                <SearchableMultiSelect
+                  options={TARGET_ROLE_OPTIONS}
+                  selected={targetRoles}
+                  onChange={setTargetRoles}
+                  placeholder="Select or type target roles (e.g. Software Engineer, AI / ML, Graduate)..."
+                  ariaLabel="Target Job Roles"
                 />
               </div>
 
               <div className={styles.formGroup}>
-                <label className={styles.label}>Work Mode</label>
-                <div className={styles.checkboxGroup}>
-                  {['remote', 'onsite', 'hybrid'].map(mode => (
-                    <div
-                      key={mode}
-                      className={`${styles.checkboxChip} ${workModes.includes(mode) ? styles.checkboxChipActive : ''}`}
-                      onClick={() => toggleWorkMode(mode)}
-                    >
-                      {mode.charAt(0).toUpperCase() + mode.slice(1)}
-                    </div>
-                  ))}
+                <label className={styles.label}>Work Mode Selection</label>
+                <div className={styles.checkboxGroup} role="group" aria-label="Work Mode Selection">
+                  {WORK_MODE_OPTIONS.map(mode => {
+                    const active = workModes.includes(mode.value);
+                    return (
+                      <button
+                        key={mode.value}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={active}
+                        className={`${styles.checkboxChip} ${active ? styles.checkboxChipActive : ''}`}
+                        onClick={() => toggleWorkMode(mode.value)}
+                      >
+                        {active && <Check size={14} strokeWidth={2.5} />}
+                        <span>{mode.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+                <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>
+                  Tap to choose Remote, Hybrid, or On-site (keep at least 1 selected).
+                </span>
               </div>
 
               <div className={styles.formGroup}>
@@ -907,21 +969,20 @@ export default function AutoApplierManager({
                   value={experienceLevel}
                   onChange={e => setExperienceLevel(e.target.value)}
                 >
-                  <option value="intern">Intern / Co-Op</option>
-                  <option value="entry">Entry-Level (0 - 2 years)</option>
-                  <option value="mid">Mid-Level (2 - 5 years)</option>
-                  <option value="senior">Senior (5+ years)</option>
+                  {EXPERIENCE_LEVEL_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
                 </select>
               </div>
 
               <div className={styles.formGroupWide}>
-                <label className={styles.label}>Preferred Cities</label>
-                <input
-                  className={styles.input}
-                  type="text"
-                  value={preferredCities}
-                  onChange={e => setPreferredCities(e.target.value)}
-                  placeholder="Hyderabad, Bengaluru, San Francisco"
+                <label className={styles.label}>Preferred Cities &amp; Countries</label>
+                <SearchableMultiSelect
+                  options={LOCATION_SUGGESTIONS}
+                  selected={preferredCities}
+                  onChange={setPreferredCities}
+                  placeholder="Type a country or city (e.g. India, Japan, Bengaluru, London)..."
+                  ariaLabel="Preferred Cities and Countries"
                 />
               </div>
             </div>
@@ -991,7 +1052,7 @@ export default function AutoApplierManager({
                     </span>
                   ))}
                   <span style={{ background: '#dcfce7', color: '#15803d', padding: '0.18rem 0.55rem', borderRadius: '14px', fontWeight: 600 }}>
-                    Level: {aiRecommendation.experienceLevel}
+                    Level: {EXPERIENCE_LEVEL_OPTIONS.find(o => o.value === aiRecommendation.experienceLevel)?.label || aiRecommendation.experienceLevel}
                   </span>
                 </div>
               )}
@@ -1047,6 +1108,36 @@ export default function AutoApplierManager({
               )}
             </div>
           )}
+
+          <div
+            style={{
+              marginTop: '1.5rem',
+              paddingTop: '1rem',
+              borderTop: '1px solid #e2e8f0',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.65rem',
+              fontSize: '0.84rem',
+              color: '#64748b'
+            }}
+          >
+            <span>Facing a problem, bug, or have a suggestion?</span>
+            <Link
+              href="/contact"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                color: '#0284c7',
+                fontWeight: 600,
+                textDecoration: 'none'
+              }}
+            >
+              <Mail size={15} /> Contact Support (praveen13112004@gmail.com)
+            </Link>
+          </div>
         </div>
       )}
 

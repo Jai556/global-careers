@@ -10,6 +10,7 @@ import styles from './dashboard.module.css';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import AutoApplierManager, { WorkspaceSection } from '../../components/AutoApplier/AutoApplierManager';
 import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
+import ContactSupportForm from '../../components/Contact/ContactSupportForm';
 
 const AdminRunnerTools = dynamic(
   () => import('../../components/Admin/AdminRunnerTools'),
@@ -23,6 +24,7 @@ type DashboardTab =
   | 'viewed'
   | 'insights'
   | 'privacy'
+  | 'contact'
   | 'sync'
   | 'admin';
 
@@ -81,7 +83,7 @@ function DashboardContent() {
     const tab = searchParams.get('tab');
     if (tab === 'profile' || tab === 'auto-applier') {
       setActiveTab('profile');
-    } else if (tab === 'companies' || tab === 'applied' || tab === 'viewed' || tab === 'insights' || tab === 'privacy') {
+    } else if (tab === 'companies' || tab === 'applied' || tab === 'viewed' || tab === 'insights' || tab === 'privacy' || tab === 'contact') {
       setActiveTab(tab);
     } else if ((tab === 'sync' || tab === 'admin') && isAdmin) {
       setActiveTab(tab);
@@ -281,6 +283,9 @@ function DashboardContent() {
         <button className={`${styles.tab} ${activeTab === 'privacy' ? styles.activeTab : ''}`} onClick={() => setActiveTab('privacy')}>
           Account &amp; Data
         </button>
+        <button className={`${styles.tab} ${activeTab === 'contact' ? styles.activeTab : ''}`} onClick={() => setActiveTab('contact')}>
+          Contact / Report Bug
+        </button>
         {isAdmin && (
           <>
             <button className={`${styles.tab} ${activeTab === 'sync' ? styles.activeTab : ''}`} onClick={() => setActiveTab('sync')}>
@@ -387,6 +392,10 @@ function DashboardContent() {
               )}
             </div>
           </div>
+        )}
+
+        {activeTab === 'contact' && (
+          <ContactSupportForm />
         )}
 
         {activeTab === 'sync' && isAdmin && (

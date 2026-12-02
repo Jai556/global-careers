@@ -23,23 +23,67 @@ export default async function JobsPage({
 
   // Build Prisma where clause — exclude expired listings automatically
   const where: any = { is_expired: false };
+  const andConditions: any[] = [];
   
   if (country) where.country = country;
-  if (remote) where.remote_status = remote;
+  if (remote) {
+    if (remote === 'on-site' || remote === 'onsite') {
+      where.remote_status = { in: ['on-site', 'onsite'] };
+    } else {
+      where.remote_status = remote;
+    }
+  }
   if (minSalary > 0) where.salary_inr_max = { gte: minSalary };
   if (startup) where.is_startup = true;
-  if (experience === 'fresher') {
-    where.experience_required = { contains: '0 years' };
+
+  if (experience === 'intern') {
+    andConditions.push({
+      OR: [
+        { job_type: 'internship' },
+        { experience_required: { contains: 'intern', mode: 'insensitive' } },
+        { job_title: { contains: 'intern', mode: 'insensitive' } }
+      ]
+    });
+  } else if (experience === 'graduate' || experience === 'fresher') {
+    andConditions.push({
+      OR: [
+        { experience_required: { contains: '0 years', mode: 'insensitive' } },
+        { experience_required: { contains: '0-1', mode: 'insensitive' } },
+        { experience_required: { contains: 'graduate', mode: 'insensitive' } },
+        { experience_required: { contains: 'fresher', mode: 'insensitive' } },
+        { experience_required: { contains: 'new grad', mode: 'insensitive' } },
+        { job_title: { contains: 'graduate', mode: 'insensitive' } },
+        { job_title: { contains: 'new grad', mode: 'insensitive' } },
+        { job_title: { contains: 'fresher', mode: 'insensitive' } }
+      ]
+    });
+  } else if (experience === 'entry') {
+    andConditions.push({
+      OR: [
+        { experience_required: { contains: '0', mode: 'insensitive' } },
+        { experience_required: { contains: '1 year', mode: 'insensitive' } },
+        { experience_required: { contains: '0-2', mode: 'insensitive' } },
+        { experience_required: { contains: 'entry', mode: 'insensitive' } },
+        { experience_required: { contains: 'junior', mode: 'insensitive' } },
+        { experience_required: { contains: 'graduate', mode: 'insensitive' } }
+      ]
+    });
   } else if (experience === 'experienced') {
     where.experience_required = { not: { contains: '0 years' } };
   }
   
   if (skill) {
-    where.OR = [
-      { job_title: { contains: skill, mode: 'insensitive' } },
-      { company_name: { contains: skill, mode: 'insensitive' } },
-      { skills: { has: skill } } // PostgreSQL specific array filter
-    ];
+    andConditions.push({
+      OR: [
+        { job_title: { contains: skill, mode: 'insensitive' } },
+        { company_name: { contains: skill, mode: 'insensitive' } },
+        { skills: { has: skill } } // PostgreSQL specific array filter
+      ]
+    });
+  }
+
+  if (andConditions.length > 0) {
+    where.AND = andConditions;
   }
 
   // Fetch jobs from PostgreSQL
@@ -69,7 +113,11 @@ export default async function JobsPage({
           {skill && <span className={styles.searchPill}>Keyword: {skill}</span>}
           {country && <span className={styles.searchPill}>Country: {country}</span>}
           {startup && <span className={styles.searchPill}>Startups Only</span>}
+          {experience === 'intern' && <span className={styles.searchPill}>Intern / Co-Op</span>}
+          {experience === 'graduate' && <span className={styles.searchPill}>Graduate / Fresher</span>}
           {experience === 'fresher' && <span className={styles.searchPill}>Freshers (0 Yrs)</span>}
+          {experience === 'entry' && <span className={styles.searchPill}>Entry-Level</span>}
+          {experience === 'experienced' && <span className={styles.searchPill}>Experienced</span>}
         </div>
         
         {filteredJobs.length === 0 ? (

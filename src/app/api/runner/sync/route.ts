@@ -69,6 +69,7 @@ export async function POST(req: NextRequest) {
         name: user.name,
         phone: user.phone,
         linkedin: user.linkedin,
+        github: user.github,
         telegramChatId: user.telegramChatId
       },
       quota: {
