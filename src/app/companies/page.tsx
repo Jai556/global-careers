@@ -6,6 +6,7 @@ import styles from './companies.module.css';
 import Filters from '../../components/Filters/Filters';
 import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
 import TrackCompanyButton from '../../components/Companies/TrackCompanyButton';
+import { inferCompanyWebsiteFromNameOrUrl } from '../../lib/companyLogo';
 
 function inferCareerBoardUrl(companyWebsite?: string | null, applyUrl?: string | null): string {
   if (applyUrl) {
@@ -125,7 +126,8 @@ export default async function CompaniesPage({
                 <div className={styles.cardHeader}>
                   <CompanyLogo
                     companyName={company.name}
-                    companyWebsite={company.domain}
+                    companyWebsite={company.domain || inferCompanyWebsiteFromNameOrUrl(company.name, company.careerBoardUrl)}
+                    applyUrl={company.careerBoardUrl}
                     size={50}
                     className={styles.companyLogo}
                   />

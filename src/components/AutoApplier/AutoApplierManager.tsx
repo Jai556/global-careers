@@ -27,7 +27,9 @@ import {
 } from 'lucide-react';
 import { queueJobForUser } from '../../lib/autoApplyClient';
 import { formatDaysAgo } from '../../lib/dateUtils';
+import { inferCompanyWebsiteFromNameOrUrl } from '../../lib/companyLogo';
 import { useUserActivity, type ActivityRecord } from '../../context/UserActivityContext';
+import CompanyLogo from '../CompanyLogo/CompanyLogo';
 import SearchableMultiSelect from '../SearchableMultiSelect/SearchableMultiSelect';
 import TelegramConnectCard from '../Telegram/TelegramConnectCard';
 import ResumeReadinessCard from '../Readiness/ResumeReadinessCard';
@@ -1288,11 +1290,19 @@ export default function AutoApplierManager({
                 return (
                   <div key={c.id} className={styles.companyItem} style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.6rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-                      <div style={{ minWidth: 0, flex: '1 1 200px' }}>
-                        <div style={{ fontWeight: 600 }}>{c.companyName}</div>
-                        <a href={c.careerUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', color: '#0284c7', wordBreak: 'break-all' }}>
-                          {c.careerUrl}
-                        </a>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: '1 1 220px' }}>
+                        <CompanyLogo
+                          companyName={c.companyName}
+                          companyWebsite={inferCompanyWebsiteFromNameOrUrl(c.companyName, c.careerUrl)}
+                          applyUrl={c.careerUrl}
+                          size={38}
+                        />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600 }}>{c.companyName}</div>
+                          <a href={c.careerUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', color: '#0284c7', wordBreak: 'break-all' }}>
+                            {c.careerUrl}
+                          </a>
+                        </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                         <a

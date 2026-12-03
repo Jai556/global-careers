@@ -1,6 +1,7 @@
 /**
  * Shared company logo resolution helpers (Logo.dev + deterministic monogram fallback).
  */
+import { STARTUP_BOARDS_SEED } from '../data/startupBoardsSeed';
 
 const KNOWN_ATS_HOSTS = new Set([
   'boards.greenhouse.io',
@@ -61,13 +62,74 @@ export function buildCompanyLogoUrl(
   applyUrl?: string | null,
   size = 64
 ): string | null {
-  const token = process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN;
+  const token = process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN?.trim();
   if (!token) return null;
 
   const domain = extractCompanyDomain(companyWebsite, applyUrl);
   if (!domain) return null;
 
   return `https://img.logo.dev/${encodeURIComponent(domain)}?token=${encodeURIComponent(token)}&size=${size}`;
+}
+
+const KNOWN_WEBSITE_BY_NAME: Record<string, string> = (() => {
+  const map: Record<string, string> = {
+    datadog: 'datadoghq.com',
+    google: 'google.com',
+    meta: 'meta.com',
+    microsoft: 'microsoft.com',
+    amazon: 'amazon.com',
+    apple: 'apple.com',
+    netflix: 'netflix.com',
+    uber: 'uber.com',
+    atlassian: 'atlassian.com',
+    swiggy: 'swiggy.com',
+    zomato: 'zomato.com',
+    flipkart: 'flipkart.com',
+    zerodha: 'zerodha.com',
+    phonepe: 'phonepe.com',
+    paytm: 'paytm.com',
+    linkedin: 'linkedin.com'
+  };
+  for (const seed of STARTUP_BOARDS_SEED) {
+    if (seed.companyName && seed.website) {
+      map[seed.companyName.toLowerCase().trim()] = seed.website.toLowerCase().trim();
+    }
+    if (seed.boardToken && seed.website) {
+      map[seed.boardToken.toLowerCase().trim()] = seed.website.toLowerCase().trim();
+    }
+  }
+  return map;
+})();
+
+/**
+ * Infers a company's root domain from its saved name or career board URL
+ * (for Target Companies / tracked cards where a separate companyWebsite isn't stored).
+ */
+export function inferCompanyWebsiteFromNameOrUrl(
+  companyName?: string | null,
+  careerUrl?: string | null
+): string | null {
+  const direct = extractCompanyDomain(null, careerUrl);
+  if (direct) return direct;
+
+  const cleanName = (companyName || '').toLowerCase().trim();
+  if (cleanName && KNOWN_WEBSITE_BY_NAME[cleanName]) {
+    return KNOWN_WEBSITE_BY_NAME[cleanName];
+  }
+
+  if (careerUrl) {
+    try {
+      const parsed = new URL(/^https?:\/\//i.test(careerUrl) ? careerUrl : `https://${careerUrl}`);
+      const firstSeg = parsed.pathname.split('/').filter(Boolean)[0]?.toLowerCase().trim();
+      if (firstSeg && KNOWN_WEBSITE_BY_NAME[firstSeg]) {
+        return KNOWN_WEBSITE_BY_NAME[firstSeg];
+      }
+    } catch {
+      // Ignore malformed career URL
+    }
+  }
+
+  return null;
 }
 
 /**

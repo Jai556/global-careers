@@ -11,6 +11,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pi
 import AutoApplierManager, { WorkspaceSection } from '../../components/AutoApplier/AutoApplierManager';
 import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
 import ContactSupportForm from '../../components/Contact/ContactSupportForm';
+import { inferCompanyWebsiteFromNameOrUrl } from '../../lib/companyLogo';
 
 const AdminRunnerTools = dynamic(
   () => import('../../components/Admin/AdminRunnerTools'),
@@ -228,7 +229,8 @@ function DashboardContent() {
                   <div className={styles.recordInfo}>
                     <CompanyLogo
                       companyName={record.companyName}
-                      companyWebsite={record.companyDomain}
+                      companyWebsite={record.companyDomain || inferCompanyWebsiteFromNameOrUrl(record.companyName, record.applyUrl)}
+                      applyUrl={record.applyUrl}
                       size={40}
                       className={styles.recordLogo}
                     />

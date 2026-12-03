@@ -2,7 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import {
   extractCompanyDomain,
   buildCompanyLogoUrl,
-  getCompanyMonogram
+  getCompanyMonogram,
+  inferCompanyWebsiteFromNameOrUrl
 } from '@/lib/companyLogo';
 
 describe('FIX 1: CompanyLogo helpers (Logo.dev + Monogram Fallback)', () => {
@@ -27,11 +28,18 @@ describe('FIX 1: CompanyLogo helpers (Logo.dev + Monogram Fallback)', () => {
     delete process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN;
     expect(buildCompanyLogoUrl('https://stripe.com', null)).toBeNull();
 
-    process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN = 'pk_test_demo';
+    process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN = 'pk_test_demo\n';
     expect(buildCompanyLogoUrl('https://www.figma.com', null, 64)).toBe(
       'https://img.logo.dev/figma.com?token=pk_test_demo&size=64'
     );
     expect(buildCompanyLogoUrl(null, 'https://boards.greenhouse.io/figma/jobs/1', 64)).toBeNull();
+  });
+
+  it('infers target company domains from saved company names or ATS URLs', () => {
+    expect(inferCompanyWebsiteFromNameOrUrl('Stripe', 'https://boards.greenhouse.io/stripe')).toBe('stripe.com');
+    expect(inferCompanyWebsiteFromNameOrUrl('Scale AI', 'https://job-boards.greenhouse.io/scaleai')).toBe('scale.com');
+    expect(inferCompanyWebsiteFromNameOrUrl('Custom Corp', 'https://careers.customcorp.io/jobs')).toBe('careers.customcorp.io');
+    expect(inferCompanyWebsiteFromNameOrUrl('Unknown XYZ', 'https://boards.greenhouse.io/unknownxyz')).toBeNull();
   });
 
   it('generates deterministic monogram initials and color', () => {

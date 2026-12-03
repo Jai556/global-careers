@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { buildCompanyLogoUrl, getCompanyMonogram } from '../../lib/companyLogo';
 import styles from './CompanyLogo.module.css';
 
@@ -22,6 +22,7 @@ export default function CompanyLogo({
   className = ''
 }: CompanyLogoProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   // Ignore legacy dead CDN URLs stored before migration
   const safeStored =
@@ -30,6 +31,19 @@ export default function CompanyLogo({
       : null;
 
   const resolvedUrl = buildCompanyLogoUrl(companyWebsite, applyUrl, size) || safeStored;
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedUrl]);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    // Catch images that already failed loading (e.g. 401/404) before React hydration attached onError
+    if (img && img.complete && img.naturalWidth === 0) {
+      setImgFailed(true);
+    }
+  }, [resolvedUrl]);
+
   const shouldRenderImg = Boolean(resolvedUrl) && !imgFailed;
   const { initials, backgroundColor } = getCompanyMonogram(companyName);
   const borderRadius = Math.max(6, Math.round(size * 0.2));
@@ -38,6 +52,7 @@ export default function CompanyLogo({
     return (
       /* eslint-disable-next-line @next/next/no-img-element */
       <img
+        ref={imgRef}
         src={resolvedUrl}
         alt={companyName}
         width={size}
