@@ -92,6 +92,11 @@ model User {
   phone                    String?
   linkedin                 String?
   github                   String?
+  collegeName              String?
+  degreeBranch             String?
+  graduationYear           Int?
+  readinessScore           Int?
+  readinessReportJson      String?             @db.Text
   resumeEmail              String?
   applicationEmail         String?
   applicationEmailLocked   Boolean             @default(false)
@@ -169,6 +174,8 @@ model UserPreference {
   experienceLevel String    @default("entry")
   minSalary       Int?
   openToRelocate  Boolean   @default(true)
+  alertsEnabled   Boolean   @default(true)
+  visaOnly        Boolean   @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 }
@@ -197,6 +204,8 @@ model ApplicationRecord {
   url                  String
   status               String   @default("QUEUED")
   source               String   @default("AUTO") // "AUTO" | "MANUAL"
+  driveType            String   @default("OFF_CAMPUS") // "ON_CAMPUS" | "OFF_CAMPUS" | "GLOBAL"
+  notes                String?  @db.Text
   failureReason        String?  @db.Text
   preSubmitScreenshot  String?
   codeFilledScreenshot String?
@@ -287,5 +296,37 @@ model SupportMessage {
 
   @@index([createdAt])
   @@index([senderEmail])
+}
+
+model WatchedBoard {
+  id                  String    @id @default(cuid())
+  companyName         String
+  website             String?
+  atsType             String    // "greenhouse" | "lever" | "ashby"
+  boardToken          String
+  boardUrl            String    @unique
+  countryHint         String?
+  tier                Int       @default(1) // 1 = high-frequency startup, 2 = standard
+  isStartup           Boolean   @default(true)
+  enabled             Boolean   @default(true)
+  lastPolledAt        DateTime?
+  lastContentHash     String?
+  consecutiveFailures Int       @default(0)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([enabled, lastPolledAt])
+  @@index([atsType, enabled])
+}
+
+model JobAlertDelivery {
+  id      String   @id @default(cuid())
+  userId  String
+  jobId   String
+  channel String   @default("telegram")
+  sentAt  DateTime @default(now())
+
+  @@unique([userId, jobId, channel])
+  @@index([userId, sentAt])
 }
 

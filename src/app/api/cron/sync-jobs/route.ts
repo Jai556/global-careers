@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const sourceParam = new URL(request.url).searchParams.get('source');
   if (sourceParam && !filterAdaptersBySource(sourceParam).valid) {
     return NextResponse.json(
-      { error: `Invalid source parameter "${sourceParam}". Valid options: greenhouse, lever, adzuna, arbeitnow, remotive.` },
+      { error: `Invalid source parameter "${sourceParam}". Valid options: greenhouse, lever, ashby, adzuna, arbeitnow, remotive.` },
       { status: 400 }
     );
   }

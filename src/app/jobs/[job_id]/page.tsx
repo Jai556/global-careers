@@ -7,6 +7,7 @@ import ViewTracker from '../../../components/ViewTracker/ViewTracker';
 import AIBot from '../../../components/AIBot/AIBot';
 import JobDetailActions from '../../../components/JobDetailActions/JobDetailActions';
 import CompanyLogo from '../../../components/CompanyLogo/CompanyLogo';
+import JobSkillGapBanner from '../../../components/Readiness/JobSkillGapBanner';
 
 export default async function JobDetailPage({
   params
@@ -124,6 +125,7 @@ export default async function JobDetailPage({
                 <span key={skill} className={styles.skillTag}>{skill}</span>
               ))}
             </div>
+            <JobSkillGapBanner jobSkills={job.skills} jobDescription={job.job_description} />
           </div>
         </div>
 

@@ -1,19 +1,19 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
 import { createCombinedSignal } from '../ingestion/shared';
+import { inferRemoteStatus } from './locationMapper';
+import { enrichNormalizedJob } from '../ingestion/enrichJob';
 
-// Adzuna covers India, US, UK, Germany, Australia, Canada, France, etc.
-// Sign up FREE at: https://developer.adzuna.com/
-// Set env vars: ADZUNA_APP_ID and ADZUNA_APP_KEY
-
+// Adzuna covers India, US, UK, Germany, Netherlands, Australia, Canada, France, Singapore
 const ADZUNA_COUNTRIES = [
-  { code: 'in', country: 'India', countryCode: 'IN' },
-  { code: 'us', country: 'United States', countryCode: 'US' },
-  { code: 'gb', country: 'United Kingdom', countryCode: 'GB' },
-  { code: 'de', country: 'Germany', countryCode: 'DE' },
-  { code: 'au', country: 'Australia', countryCode: 'AU' },
-  { code: 'ca', country: 'Canada', countryCode: 'CA' },
-  { code: 'fr', country: 'France', countryCode: 'FR' },
-  { code: 'sg', country: 'Singapore', countryCode: 'SG' },
+  { code: 'in', country: 'India', countryCode: 'IN', currency: 'INR' },
+  { code: 'us', country: 'United States', countryCode: 'US', currency: 'USD' },
+  { code: 'gb', country: 'United Kingdom', countryCode: 'GB', currency: 'GBP' },
+  { code: 'de', country: 'Germany', countryCode: 'DE', currency: 'EUR' },
+  { code: 'nl', country: 'Netherlands', countryCode: 'NL', currency: 'EUR' },
+  { code: 'au', country: 'Australia', countryCode: 'AU', currency: 'AUD' },
+  { code: 'ca', country: 'Canada', countryCode: 'CA', currency: 'CAD' },
+  { code: 'fr', country: 'France', countryCode: 'FR', currency: 'EUR' },
+  { code: 'sg', country: 'Singapore', countryCode: 'SG', currency: 'SGD' },
 ];
 
 export const AdzunaAdapter: JobSourceAdapter = {
@@ -55,7 +55,8 @@ export const AdzunaAdapter: JobSourceAdapter = {
             const salaryMax = rawJob.salary_max ? Math.round(rawJob.salary_max) : null;
             const salaryDisclosed = !!(salaryMin || salaryMax);
 
-            const normalized: NormalizedJob = {
+            const locName = rawJob.location?.display_name || region.country;
+            const normalized: NormalizedJob = enrichNormalizedJob({
               sourceId: context.sourceId,
               sourceName: this.name,
               sourceJobId: String(rawJob.id),
@@ -67,17 +68,17 @@ export const AdzunaAdapter: JobSourceAdapter = {
 
               country: region.country,
               countryCode: region.countryCode,
-              city: rawJob.location?.display_name || region.country,
-              location: rawJob.location?.display_name || region.country,
+              city: locName,
+              location: locName,
               locationOriginal: rawJob.location?.display_name || null,
 
-              remoteStatus: 'on-site', // Adzuna doesn't always flag remote clearly
+              remoteStatus: inferRemoteStatus(`${rawJob.title || ''} ${locName} ${rawJob.description || ''}`),
               
               salaryDisclosed,
-              salaryTextOriginal: salaryDisclosed ? `${salaryMin} - ${salaryMax}` : null,
+              salaryTextOriginal: salaryDisclosed ? `${salaryMin} - ${salaryMax} ${region.currency}` : null,
               salaryMin,
               salaryMax,
-              salaryCurrency: region.code === 'in' ? 'INR' : region.code === 'gb' ? 'GBP' : region.code === 'au' ? 'AUD' : 'USD',
+              salaryCurrency: region.currency,
               salaryPeriod: 'annual',
 
               experienceRequired: 'Experience Required',
@@ -97,7 +98,7 @@ export const AdzunaAdapter: JobSourceAdapter = {
               visaSponsorship: false,
               isStartup: false,
               isExpired: false,
-            };
+            });
 
             jobs.push(normalized);
           } catch (e: any) {

@@ -2,13 +2,10 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import styles from '../AutoApplier/AutoApplierManager.module.css';
+import TelegramConnectCard from '../Telegram/TelegramConnectCard';
 import {
-  Send,
   KeyRound,
   Download,
-  RefreshCw,
-  CheckCircle,
-  AlertCircle,
   ShieldCheck
 } from 'lucide-react';
 
@@ -23,16 +20,9 @@ export default function AdminRunnerTools() {
   const [automationConsent, setAutomationConsent] = useState(false);
   const [savingConsent, setSavingConsent] = useState(false);
 
-  const [telegramStatus, setTelegramStatus] = useState<any>(null);
-  const [deepLink, setDeepLink] = useState('');
-  const [pollingTelegram, setPollingTelegram] = useState(false);
-
-  const loadAdminProfileAndTelegram = useCallback(async () => {
+  const loadAdminProfile = useCallback(async () => {
     try {
-      const [profRes, tgRes] = await Promise.all([
-        fetch('/api/user/profile'),
-        fetch('/api/telegram/link')
-      ]);
+      const profRes = await fetch('/api/user/profile');
       if (profRes.ok) {
         const profData = await profRes.json();
         const u = profData?.user;
@@ -42,17 +32,12 @@ export default function AdminRunnerTools() {
           setAutomationConsent(Boolean(u.automationConsentGivenAt));
         }
       }
-      if (tgRes.ok) {
-        const tgData = await tgRes.json();
-        setTelegramStatus(tgData);
-        if (tgData?.deepLink) setDeepLink(tgData.deepLink);
-      }
     } catch {}
   }, []);
 
   useEffect(() => {
-    loadAdminProfileAndTelegram();
-  }, [loadAdminProfileAndTelegram]);
+    loadAdminProfile();
+  }, [loadAdminProfile]);
 
   const handleUpdateAutomationConsent = async (enabled: boolean) => {
     setSavingConsent(true);
@@ -126,36 +111,6 @@ export default function AdminRunnerTools() {
     a.remove();
     URL.revokeObjectURL(url);
     setMessage({ text: 'Downloaded .env configuration file for auto-applier-ai/.env.', type: 'success' });
-  };
-
-  const handleCheckTelegram = async () => {
-    setPollingTelegram(true);
-    setMessage(null);
-    try {
-      const pollRes = await fetch('/api/telegram/poll', { method: 'POST' });
-      const pollData = await pollRes.json();
-      await loadAdminProfileAndTelegram();
-      if (pollRes.ok && pollData.isLinked) {
-        setMessage({ text: `Telegram connected (Chat ID: ${pollData.chatId}).`, type: 'success' });
-      } else {
-        setMessage({ text: pollData.message || 'Not connected yet. Tap Start in Telegram first.', type: 'error' });
-      }
-    } catch (err: any) {
-      setMessage({ text: err.message, type: 'error' });
-    } finally {
-      setPollingTelegram(false);
-    }
-  };
-
-  const handleDisconnectTelegram = async () => {
-    try {
-      const res = await fetch('/api/telegram/link', { method: 'DELETE' });
-      if (res.ok) {
-        setTelegramStatus(null);
-        await loadAdminProfileAndTelegram();
-        setMessage({ text: 'Telegram disconnected.', type: 'success' });
-      }
-    } catch {}
   };
 
   return (
@@ -285,46 +240,11 @@ export default function AdminRunnerTools() {
         )}
       </div>
 
-      <div className={styles.card}>
-        <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>Admin Telegram 2FA Relay (@{telegramStatus?.botUsername || 'autojobbbot'})</h3>
-        <p style={{ color: '#64748b', fontSize: '0.84rem', marginTop: '0.25rem' }}>
-          Used by the desktop runner for 2FA PIN prompts and unknown ATS question replies.
-        </p>
-
-        <div style={{ marginTop: '1rem' }}>
-          {telegramStatus?.isLinked ? (
-            <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', padding: '1rem', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <CheckCircle size={22} color="#059669" />
-                <div>
-                  <strong>Telegram Connected</strong>
-                  <div style={{ fontSize: '0.84rem' }}>Chat ID: {telegramStatus.chatId}</div>
-                </div>
-              </div>
-              <button type="button" onClick={handleDisconnectTelegram} className={styles.dangerBtn}>
-                Disconnect Telegram
-              </button>
-            </div>
-          ) : (
-            <div style={{ background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', padding: '1rem', borderRadius: '10px', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <AlertCircle size={18} />
-                <strong>Connect Telegram Account</strong>
-              </div>
-              <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
-                {deepLink && (
-                  <a href={deepLink} target="_blank" rel="noreferrer" className={styles.primaryBtn} style={{ width: 'fit-content', textDecoration: 'none' }}>
-                    <Send size={15} /> Open Telegram
-                  </a>
-                )}
-                <button type="button" onClick={handleCheckTelegram} disabled={pollingTelegram} className={styles.secondaryBtn}>
-                  <RefreshCw size={14} /> {pollingTelegram ? 'Checking...' : 'Check Connection'}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      <TelegramConnectCard
+        title="Admin Telegram 2FA Relay & Job Alerts"
+        subtitle="Used by the desktop runner for 2FA PIN prompts and ATS question replies, plus instant job alerts."
+        showAlertSettings={false}
+      />
     </div>
   );
 }

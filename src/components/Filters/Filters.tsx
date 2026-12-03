@@ -29,6 +29,8 @@ export default function Filters() {
   const currentMinSalary = searchParams.get('minSalary') || '';
   const currentSkill = searchParams.get('skill') || '';
   const currentStartup = searchParams.get('startup') === 'true';
+  const currentVisa = searchParams.get('visa') === 'true';
+  const currentSalaryDisclosed = searchParams.get('salaryDisclosed') === 'true';
   const currentExp = searchParams.get('experience') || '';
 
   return (
@@ -100,14 +102,36 @@ export default function Filters() {
             type="checkbox" 
             checked={currentStartup}
             onChange={(e) => {
-              if (e.target.checked) {
-                router.push(pathname + '?' + createQueryString('startup', 'true'));
-              } else {
-                router.push(pathname + '?' + createQueryString('startup', ''));
-              }
+              router.push(pathname + '?' + createQueryString('startup', e.target.checked ? 'true' : ''));
             }}
           />
           Startups Only
+        </label>
+      </div>
+
+      <div className={styles.filterGroup}>
+        <label className={styles.checkboxLabel}>
+          <input 
+            type="checkbox" 
+            checked={currentVisa}
+            onChange={(e) => {
+              router.push(pathname + '?' + createQueryString('visa', e.target.checked ? 'true' : ''));
+            }}
+          />
+          Visa Sponsorship / Relocation
+        </label>
+      </div>
+
+      <div className={styles.filterGroup}>
+        <label className={styles.checkboxLabel}>
+          <input 
+            type="checkbox" 
+            checked={currentSalaryDisclosed}
+            onChange={(e) => {
+              router.push(pathname + '?' + createQueryString('salaryDisclosed', e.target.checked ? 'true' : ''));
+            }}
+          />
+          Disclosed Salary (INR Eq)
         </label>
       </div>
 

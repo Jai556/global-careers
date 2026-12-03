@@ -67,9 +67,11 @@ export default async function Home() {
           
           <div className={styles.popularTags}>
             <span>Popular:</span>
-            <Link href="/jobs?skill=React">React</Link>
-            <Link href="/jobs?skill=Python">Python</Link>
+            <Link href="/jobs?experience=graduate">Graduate / Fresher</Link>
+            <Link href="/jobs?visa=true">Visa Sponsored</Link>
+            <Link href="/jobs?startup=true">Startups</Link>
             <Link href="/jobs?remote=remote">Remote</Link>
+            <Link href="/jobs?country=Germany">Germany</Link>
             <Link href="/jobs?country=Japan">Japan</Link>
           </div>
         </div>

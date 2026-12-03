@@ -168,6 +168,25 @@ function DashboardContent() {
     { stage: 'Review', count: summaryCounts.needsReview }
   ];
 
+  const getDriveTypeBreakdown = () => {
+    const labels: Record<string, string> = {
+      ON_CAMPUS: 'On-Campus',
+      OFF_CAMPUS: 'Off-Campus',
+      GLOBAL: 'Global / Remote'
+    };
+    const counts: Record<string, number> = {
+      ON_CAMPUS: 0,
+      OFF_CAMPUS: 0,
+      GLOBAL: 0
+    };
+    appliedJobs.forEach(r => {
+      const dt = (r.driveType || 'OFF_CAMPUS').toUpperCase();
+      counts[dt] = (counts[dt] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .map(([key, count]) => ({ drive: labels[key] || key, count }));
+  };
+
   const getDailyActivityTimeline = () => {
     const daysMap: Record<string, { day: string; applied: number; viewed: number; ts: number }> = {};
     const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
@@ -387,6 +406,22 @@ function DashboardContent() {
                       <Tooltip />
                       <Legend wrapperStyle={{ fontSize: '12px' }} />
                     </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+
+            <div className={styles.chartCard}>
+              <h3>Campus vs Off-Campus vs Global</h3>
+              {appliedJobs.length === 0 ? <p className={styles.emptyState}>No application data yet.</p> : (
+                <div className={styles.chartWrapper}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={getDriveTypeBreakdown()} margin={{ top: 15, right: 15, left: 0, bottom: 5 }}>
+                      <XAxis dataKey="drive" tick={{ fontSize: 12 }} />
+                      <YAxis allowDecimals={false} width={32} />
+                      <Tooltip />
+                      <Bar dataKey="count" fill="#7c3aed" radius={[4, 4, 0, 0]} />
+                    </BarChart>
                   </ResponsiveContainer>
                 </div>
               )}

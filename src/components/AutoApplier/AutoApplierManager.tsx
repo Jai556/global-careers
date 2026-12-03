@@ -29,6 +29,9 @@ import { queueJobForUser } from '../../lib/autoApplyClient';
 import { formatDaysAgo } from '../../lib/dateUtils';
 import { useUserActivity, type ActivityRecord } from '../../context/UserActivityContext';
 import SearchableMultiSelect from '../SearchableMultiSelect/SearchableMultiSelect';
+import TelegramConnectCard from '../Telegram/TelegramConnectCard';
+import ResumeReadinessCard from '../Readiness/ResumeReadinessCard';
+import type { ResumeReadinessReport } from '../../lib/resume/readinessAudit';
 import {
   EXPERIENCE_LEVEL_OPTIONS,
   LOCATION_SUGGESTIONS,
@@ -78,6 +81,9 @@ export default function AutoApplierManager({
   const [phone, setPhone] = useState('');
   const [linkedin, setLinkedin] = useState('');
   const [github, setGithub] = useState('');
+  const [collegeName, setCollegeName] = useState('');
+  const [degreeBranch, setDegreeBranch] = useState('');
+  const [graduationYear, setGraduationYear] = useState('');
 
   // Login vs Resume Application Email Lock State
   const [resumeEmail, setResumeEmail] = useState<string | null>(null);
@@ -91,6 +97,8 @@ export default function AutoApplierManager({
   const [preferredCities, setPreferredCities] = useState<string[]>([]);
   const [workModes, setWorkModes] = useState<string[]>(['remote', 'onsite', 'hybrid']);
   const [experienceLevel, setExperienceLevel] = useState('entry');
+  const [alertsEnabled, setAlertsEnabled] = useState(true);
+  const [visaOnly, setVisaOnly] = useState(false);
 
   // Saved & Target Companies State
   const [companies, setCompanies] = useState<any[]>([]);
@@ -120,6 +128,7 @@ export default function AutoApplierManager({
   const [hasUploadedPdf, setHasUploadedPdf] = useState(false);
   const [analyzingAi, setAnalyzingAi] = useState(false);
   const [aiRecommendation, setAiRecommendation] = useState<any | null>(null);
+  const [readinessReport, setReadinessReport] = useState<ResumeReadinessReport | null>(null);
   const [recommendedJobs, setRecommendedJobs] = useState<any[]>([]);
 
   // Account Controls
@@ -144,6 +153,9 @@ export default function AutoApplierManager({
     setPhone(u.phone || '');
     setLinkedin(u.linkedin || '');
     setGithub(u.github || '');
+    setCollegeName(u.collegeName || '');
+    setDegreeBranch(u.degreeBranch || '');
+    setGraduationYear(u.graduationYear ? String(u.graduationYear) : '');
     setResumeEmail(u.resumeEmail || null);
     setApplicationEmail(u.applicationEmail || u.email || '');
     setApplicationEmailLocked(Boolean(u.applicationEmailLocked));
@@ -168,6 +180,8 @@ export default function AutoApplierManager({
           : ['remote', 'onsite', 'hybrid']
       );
       setExperienceLevel(u.preferences.experienceLevel || 'entry');
+      setAlertsEnabled(u.preferences.alertsEnabled !== false);
+      setVisaOnly(Boolean(u.preferences.visaOnly));
     }
     if (u.targetCompanies) {
       setCompanies(u.targetCompanies);
@@ -217,6 +231,9 @@ export default function AutoApplierManager({
       if (res.ok) {
         const data = await res.json();
         applyUserPayload(data.user);
+        if (data.readinessReport) {
+          setReadinessReport(data.readinessReport);
+        }
         loadApplications();
         if (data.user?.resumeParsedText) {
           void loadRecommendations({ textOverride: data.user.resumeParsedText });
@@ -287,6 +304,9 @@ export default function AutoApplierManager({
         }
         if (json.recommendation) {
           setAiRecommendation(json.recommendation);
+        }
+        if (json.readinessReport) {
+          setReadinessReport(json.readinessReport);
         }
         if (Array.isArray(json.matchedJobs)) {
           setRecommendedJobs(json.matchedJobs);
@@ -385,7 +405,16 @@ export default function AutoApplierManager({
         fetch('/api/user/profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, phone, linkedin, github, resumeParsedText })
+          body: JSON.stringify({
+            name,
+            phone,
+            linkedin,
+            github,
+            collegeName,
+            degreeBranch,
+            graduationYear: graduationYear ? Number(graduationYear) : null,
+            resumeParsedText
+          })
         }),
         fetch('/api/user/preferences', {
           method: 'PUT',
@@ -394,19 +423,24 @@ export default function AutoApplierManager({
             targetRoles,
             preferredCities,
             workModes,
-            experienceLevel
+            experienceLevel,
+            alertsEnabled,
+            visaOnly
           })
         })
       ]);
 
       const profData = await profRes.json();
+      const prefData = await prefRes.json().catch(() => ({}));
       if (profRes.ok && prefRes.ok) {
         if (profData.user) applyUserPayload(profData.user);
+        if (prefData.readinessReport || profData.readinessReport) {
+          setReadinessReport(prefData.readinessReport || profData.readinessReport);
+        }
         setMessage({ text: 'Your profile and job preferences have been saved!', type: 'success' });
       } else {
-        const prefErr = !prefRes.ok ? await prefRes.json().catch(() => ({})) : {};
         setMessage({
-          text: profData.error || prefErr.error || 'Could not save your profile. Please check your details.',
+          text: profData.error || prefData.error || 'Could not save your profile. Please check your details.',
           type: 'error'
         });
       }
@@ -553,6 +587,35 @@ export default function AutoApplierManager({
     } else {
       setMessage({ text: 'Could not update application stage right now.', type: 'error' });
     }
+  };
+
+  const handleDriveTypeChange = async (app: any, nextDriveType: string) => {
+    const ok = await updateApplicationStatus(app.id, '', nextDriveType);
+    if (ok) {
+      setApplications(prev =>
+        prev.map(item => (item.id === app.id ? { ...item, driveType: nextDriveType } : item))
+      );
+      setMessage({
+        text: `Marked ${app.company} as ${nextDriveType.replace('_', ' ')}.`,
+        type: 'success'
+      });
+    } else {
+      setMessage({ text: 'Could not update application drive type right now.', type: 'error' });
+    }
+  };
+
+  const handleQuickAlertPreferenceSave = async (patch: { alertsEnabled?: boolean; visaOnly?: boolean }) => {
+    const nextAlerts = patch.alertsEnabled !== undefined ? patch.alertsEnabled : alertsEnabled;
+    const nextVisa = patch.visaOnly !== undefined ? patch.visaOnly : visaOnly;
+    setAlertsEnabled(nextAlerts);
+    setVisaOnly(nextVisa);
+    try {
+      await fetch('/api/user/preferences', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ alertsEnabled: nextAlerts, visaOnly: nextVisa })
+      });
+    } catch {}
   };
 
   const handleSaveDirectUrl = async () => {
@@ -918,6 +981,18 @@ export default function AutoApplierManager({
               </div>
               <input className={styles.input} type="url" value={github} onChange={e => setGithub(e.target.value)} placeholder="https://github.com/username" />
             </div>
+            <div className={styles.formGroup}>
+              <label className={styles.label}>College / University (Optional)</label>
+              <input className={styles.input} type="text" value={collegeName} onChange={e => setCollegeName(e.target.value)} placeholder="e.g. NIT / VIT / VTU..." />
+            </div>
+            <div className={styles.formGroup}>
+              <label className={styles.label}>Degree &amp; Branch</label>
+              <input className={styles.input} type="text" value={degreeBranch} onChange={e => setDegreeBranch(e.target.value)} placeholder="e.g. B.Tech CSE / MCA" />
+            </div>
+            <div className={styles.formGroup}>
+              <label className={styles.label}>Graduation Batch Year</label>
+              <input className={styles.input} type="number" min={1995} max={2035} value={graduationYear} onChange={e => setGraduationYear(e.target.value)} placeholder="e.g. 2026" />
+            </div>
           </div>
 
           <div style={{ marginTop: '1.75rem', paddingTop: '1.5rem', borderTop: '1px solid #e2e8f0' }}>
@@ -1108,6 +1183,15 @@ export default function AutoApplierManager({
               )}
             </div>
           )}
+
+          <TelegramConnectCard
+            alertsEnabled={alertsEnabled}
+            onToggleAlertsEnabled={next => void handleQuickAlertPreferenceSave({ alertsEnabled: next })}
+            visaOnly={visaOnly}
+            onToggleVisaOnly={next => void handleQuickAlertPreferenceSave({ visaOnly: next })}
+          />
+
+          <ResumeReadinessCard report={readinessReport} />
 
           <div
             style={{
@@ -1432,18 +1516,30 @@ export default function AutoApplierManager({
                             {displayStatus}
                           </span>
                           {!app.isLocalOnly && ['QUEUED', 'SUBMITTED', 'COMPLETED', 'INTERVIEW', 'SELECTED', 'REJECTED'].includes(rawUpper) && (
-                            <select
-                              aria-label={`Update stage for ${app.company}`}
-                              className={styles.stageSelect}
-                              value={selectValue}
-                              onChange={(e) => handleStageChange(app, e.target.value)}
-                            >
-                              <option value="QUEUED">Saved</option>
-                              <option value="SUBMITTED">Applied</option>
-                              <option value="INTERVIEW">Interviewing</option>
-                              <option value="SELECTED">Got Selected</option>
-                              <option value="REJECTED">Rejected</option>
-                            </select>
+                            <>
+                              <select
+                                aria-label={`Update stage for ${app.company}`}
+                                className={styles.stageSelect}
+                                value={selectValue}
+                                onChange={(e) => handleStageChange(app, e.target.value)}
+                              >
+                                <option value="QUEUED">Saved</option>
+                                <option value="SUBMITTED">Applied</option>
+                                <option value="INTERVIEW">Interviewing</option>
+                                <option value="SELECTED">Got Selected</option>
+                                <option value="REJECTED">Rejected</option>
+                              </select>
+                              <select
+                                aria-label={`Drive type for ${app.company}`}
+                                className={styles.stageSelect}
+                                value={app.driveType || 'OFF_CAMPUS'}
+                                onChange={(e) => handleDriveTypeChange(app, e.target.value)}
+                              >
+                                <option value="OFF_CAMPUS">Off-Campus</option>
+                                <option value="ON_CAMPUS">On-Campus</option>
+                                <option value="GLOBAL">Global / Remote</option>
+                              </select>
+                            </>
                           )}
                         </div>
                         {app.failureReason && (

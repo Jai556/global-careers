@@ -1,5 +1,7 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
 import { generateDeterministicId } from '../ingestion/shared';
+import { inferMappedLocation } from './locationMapper';
+import { enrichNormalizedJob, stripHtml } from '../ingestion/enrichJob';
 
 export const ArbeitnowAdapter: JobSourceAdapter = {
   name: 'Arbeitnow',
@@ -43,21 +45,10 @@ export const ArbeitnowAdapter: JobSourceAdapter = {
           
           const isRemote = rawJob.remote === true;
           const locationOriginal = rawJob.location || 'Not specified';
-          
-          let countryCode = 'UN';
-          let country = locationOriginal;
-          let city = locationOriginal;
-          
-          // Rough guess for Arbeitnow as it heavily focuses on EU / Germany
-          if (locationOriginal.toLowerCase().includes('germany') || locationOriginal.toLowerCase() === 'berlin' || locationOriginal.toLowerCase() === 'munich') {
-            countryCode = 'DE';
-            country = 'Germany';
-          } else if (locationOriginal.toLowerCase().includes('uk') || locationOriginal.toLowerCase() === 'london') {
-            countryCode = 'UK';
-            country = 'United Kingdom';
-          }
+          const { country, countryCode, city } = inferMappedLocation(locationOriginal, 'Germany');
+          const cleanDescription = stripHtml(rawJob.description || '').slice(0, 6000);
 
-          const normalized: NormalizedJob = {
+          const normalized: NormalizedJob = enrichNormalizedJob({
             sourceId: context.sourceId,
             sourceName: this.name,
             sourceJobId: String(sourceJobId),
@@ -82,11 +73,11 @@ export const ArbeitnowAdapter: JobSourceAdapter = {
             salaryCurrency: null,
             salaryPeriod: 'not_disclosed',
             
-            experienceRequired: 'Experience Required', // Missing in API
+            experienceRequired: 'Experience Required',
             educationRequired: 'Degree Preferred',
             skills: Array.isArray(rawJob.tags) ? rawJob.tags : [],
             jobType: Array.isArray(rawJob.job_types) ? rawJob.job_types.join(', ') : 'full-time',
-            jobDescription: rawJob.description || '',
+            jobDescription: cleanDescription,
             
             sourceUrl: applicationUrl, // Attribution required
             applicationUrl: applicationUrl, 
@@ -97,10 +88,10 @@ export const ArbeitnowAdapter: JobSourceAdapter = {
             lastSeenAt: context.fetchedAt,
             
             language: 'English',
-            visaSponsorship: false,
+            visaSponsorship: rawJob.visa_sponsorship === true,
             isStartup: false,
             isExpired: false
-          };
+          });
 
           jobs.push(normalized);
         } catch (jobErr: any) {

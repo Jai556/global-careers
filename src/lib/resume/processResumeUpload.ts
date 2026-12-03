@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { parseResumeBuffer } from '@/lib/resume/parseResume';
 import { analyzeResumeAndPreferences, scoreJobForResume } from '@/lib/resume/analyzeResume';
+import { refreshAndPersistUserReadiness } from '@/lib/resume/saveReadinessSnapshot';
 import { requireUserSession } from '@/lib/authGuard';
 import { checkRateLimit, createRateLimitHeaders } from '@/lib/rateLimit';
 import { uploadResumePdfToR2, isR2Configured } from '@/lib/r2';
@@ -216,6 +217,8 @@ export async function handleUserResumeUpload(
       }
     });
 
+    const readinessReport = await refreshAndPersistUserReadiness(userId).catch(() => null);
+
     // Fetch top active matching jobs to display immediately
     let matchedJobs: any[] = [];
     if (parsedData.rawText.trim()) {
@@ -266,6 +269,7 @@ export async function handleUserResumeUpload(
         },
         preferences: savedPrefs,
         recommendation,
+        readinessReport,
         matchedJobs,
         emailDecision,
         warning: r2Warning

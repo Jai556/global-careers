@@ -12,6 +12,8 @@ export interface ActivityRecord {
   applyUrl?: string;
   source?: string;
   status?: string;
+  driveType?: string;
+  notes?: string | null;
   timestamp: number;
 }
 
@@ -23,7 +25,7 @@ interface UserActivityContextType {
   currentUserEmail: string | null;
   addViewed: (record: Omit<ActivityRecord, 'id' | 'timestamp'>) => void;
   addApplied: (record: Omit<ActivityRecord, 'id' | 'timestamp'>) => Promise<void>;
-  updateApplicationStatus: (id: string, nextStatus: string) => Promise<boolean>;
+  updateApplicationStatus: (id: string, nextStatus: string, nextDriveType?: string) => Promise<boolean>;
   refreshActivity: () => Promise<void>;
 }
 
@@ -72,6 +74,8 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
           applyUrl: a.url,
           source: a.source,
           status: a.status,
+          driveType: a.driveType || 'OFF_CAMPUS',
+          notes: a.notes || null,
           timestamp: new Date(a.appliedAt).getTime()
         }));
         setAppliedJobs(mappedApps);
@@ -191,9 +195,21 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
     }
   }, [isAuthenticated, hydrateFromPostgres]);
 
-  const updateApplicationStatus = useCallback(async (id: string, nextStatus: string): Promise<boolean> => {
-    const cleanStatus = nextStatus.toUpperCase();
-    setAppliedJobs(prev => prev.map(item => (item.id === id ? { ...item, status: cleanStatus } : item)));
+  const updateApplicationStatus = useCallback(async (id: string, nextStatus: string, nextDriveType?: string): Promise<boolean> => {
+    const cleanStatus = nextStatus ? nextStatus.toUpperCase() : undefined;
+    const cleanDriveType = nextDriveType ? nextDriveType.toUpperCase() : undefined;
+
+    setAppliedJobs(prev =>
+      prev.map(item =>
+        item.id === id
+          ? {
+              ...item,
+              ...(cleanStatus ? { status: cleanStatus } : {}),
+              ...(cleanDriveType ? { driveType: cleanDriveType } : {})
+            }
+          : item
+      )
+    );
 
     if (!isAuthenticated) {
       return true;
@@ -203,7 +219,11 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
       const res = await fetch('/api/user/applications', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, status: cleanStatus })
+        body: JSON.stringify({
+          id,
+          ...(cleanStatus ? { status: cleanStatus } : {}),
+          ...(cleanDriveType ? { driveType: cleanDriveType } : {})
+        })
       });
       if (res.ok) {
         await hydrateFromPostgres();

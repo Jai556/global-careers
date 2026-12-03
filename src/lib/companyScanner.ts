@@ -1,10 +1,16 @@
 import { detectAtsFromUrl } from '@/lib/security/urlValidator';
 
 export interface ScannedJobItem {
+  id?: string;
   title: string;
   url: string;
   location: string;
   atsType: string;
+  description?: string;
+  workplaceType?: string;
+  employmentType?: string;
+  isRemote?: boolean;
+  publishedAt?: string;
 }
 
 export function extractGreenhouseToken(url: string): string | null {
@@ -85,22 +91,28 @@ export function discoverEmbeddedAtsUrlFromHtml(html: string, baseUrl: string): s
 export async function fetchAtsBoardJobs(
   boardUrl: string,
   atsType: string,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  options: { includeContent?: boolean } = {}
 ): Promise<ScannedJobItem[]> {
   if (atsType === 'greenhouse') {
     const token = extractGreenhouseToken(boardUrl);
     if (!token) return [];
-    const res = await fetchImpl(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(token)}/jobs`, {
+    const contentQuery = options.includeContent ? '?content=true' : '';
+    const res = await fetchImpl(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(token)}/jobs${contentQuery}`, {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(25000)
     });
     if (!res.ok) return [];
     const data = await res.json();
     return (data.jobs || []).map((j: any) => ({
+      id: j.id ? String(j.id) : undefined,
       title: j.title || 'Open Role',
       url: normalizeGreenhouseApplyUrl(token, j, boardUrl),
       location: j.location?.name || 'Remote / Global',
-      atsType: 'greenhouse'
+      atsType: 'greenhouse',
+      description: typeof j.content === 'string' ? j.content : '',
+      workplaceType: j.metadata?.find((m: any) => m.name === 'Workplace Type')?.value || '',
+      publishedAt: j.first_published || undefined
     }));
   }
 
@@ -115,10 +127,15 @@ export async function fetchAtsBoardJobs(
     const data = await res.json();
     if (!Array.isArray(data)) return [];
     return data.map((j: any) => ({
+      id: j.id ? String(j.id) : undefined,
       title: j.text || 'Open Role',
       url: normalizeLeverApplyUrl(j, boardUrl),
-      location: j.categories?.location || 'Remote / Global',
-      atsType: 'lever'
+      location: j.categories?.location || j.categories?.allLocations?.[0] || 'Remote / Global',
+      atsType: 'lever',
+      description: j.descriptionPlain || j.description || '',
+      workplaceType: j.categories?.commitment || '',
+      employmentType: j.categories?.commitment || '',
+      publishedAt: j.createdAt ? new Date(j.createdAt).toISOString() : undefined
     }));
   }
 
@@ -132,12 +149,20 @@ export async function fetchAtsBoardJobs(
     if (!res.ok) return [];
     const data = await res.json();
     if (!Array.isArray(data.jobs)) return [];
-    return data.jobs.map((j: any) => ({
-      title: j.title || 'Open Role',
-      url: normalizeAshbyApplyUrl(j, boardUrl),
-      location: j.location || (j.isRemote ? 'Remote' : 'Global'),
-      atsType: 'ashby'
-    }));
+    return data.jobs
+      .filter((j: any) => j?.isListed !== false)
+      .map((j: any) => ({
+        id: j.id ? String(j.id) : undefined,
+        title: j.title || 'Open Role',
+        url: normalizeAshbyApplyUrl(j, boardUrl),
+        location: j.location || (j.isRemote ? 'Remote' : 'Global'),
+        atsType: 'ashby',
+        description: j.descriptionPlain || j.descriptionHtml || '',
+        workplaceType: j.workplaceType || '',
+        employmentType: j.employmentType || '',
+        isRemote: Boolean(j.isRemote),
+        publishedAt: j.publishedAt || undefined
+      }));
   }
 
   return [];

@@ -3,6 +3,12 @@ import { prisma } from '@/lib/prisma';
 import { requireUserSession, requireUserOrRunner } from '@/lib/authGuard';
 
 const MAX_DAILY_APPLICATIONS = 15;
+const ALLOWED_DRIVE_TYPES = new Set(['ON_CAMPUS', 'OFF_CAMPUS', 'GLOBAL']);
+
+function normalizeDriveType(raw?: unknown): 'ON_CAMPUS' | 'OFF_CAMPUS' | 'GLOBAL' {
+  const clean = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  return ALLOWED_DRIVE_TYPES.has(clean) ? (clean as any) : 'OFF_CAMPUS';
+}
 
 function getTodayUtcString(): string {
   return new Date().toISOString().split('T')[0];
@@ -62,6 +68,8 @@ export async function POST(req: NextRequest) {
       url,
       status = 'SUBMITTED',
       source = isRunner ? 'AUTO' : status === 'QUEUED' ? 'AUTO' : 'MANUAL',
+      driveType,
+      notes,
       failureReason,
       preSubmitScreenshot,
       codeFilledScreenshot,
@@ -74,6 +82,8 @@ export async function POST(req: NextRequest) {
 
     const normalizedSource = String(source).toUpperCase() === 'MANUAL' ? 'MANUAL' : 'AUTO';
     const normalizedStatus = String(status).toUpperCase();
+    const normalizedDriveType = normalizeDriveType(driveType);
+    const cleanNotes = typeof notes === 'string' && notes.trim() ? notes.trim().slice(0, 1000) : null;
     const cleanFailureReason =
       normalizedStatus === 'SUBMITTED'
         ? null
@@ -167,6 +177,8 @@ export async function POST(req: NextRequest) {
               data: {
                 status: normalizedStatus,
                 source: normalizedSource,
+                driveType: driveType !== undefined ? normalizedDriveType : existingQueued.driveType,
+                notes: cleanNotes !== null ? cleanNotes : existingQueued.notes,
                 failureReason: cleanFailureReason,
                 preSubmitScreenshot: preSubmitScreenshot ?? existingQueued.preSubmitScreenshot,
                 codeFilledScreenshot: codeFilledScreenshot ?? existingQueued.codeFilledScreenshot,
@@ -183,6 +195,8 @@ export async function POST(req: NextRequest) {
                 url,
                 status: normalizedStatus,
                 source: normalizedSource,
+                driveType: normalizedDriveType,
+                notes: cleanNotes,
                 failureReason: cleanFailureReason,
                 preSubmitScreenshot: preSubmitScreenshot || null,
                 codeFilledScreenshot: codeFilledScreenshot || null,
@@ -236,11 +250,14 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const id = typeof body?.id === 'string' ? body.id.trim() : '';
     const rawStatus = typeof body?.status === 'string' ? body.status.trim().toUpperCase() : '';
+    const hasStatus = Boolean(rawStatus);
+    const hasDriveType = body?.driveType !== undefined;
+    const hasNotes = body?.notes !== undefined;
     const allowedStatuses = new Set(['QUEUED', 'SUBMITTED', 'INTERVIEW', 'SELECTED', 'REJECTED']);
 
-    if (!id || !allowedStatuses.has(rawStatus)) {
+    if (!id || (hasStatus && !allowedStatuses.has(rawStatus)) || (!hasStatus && !hasDriveType && !hasNotes)) {
       return NextResponse.json(
-        { error: 'Valid application id and status (QUEUED, SUBMITTED, INTERVIEW, SELECTED, REJECTED) are required.' },
+        { error: 'Valid application id and status (QUEUED, SUBMITTED, INTERVIEW, SELECTED, REJECTED), driveType, or notes are required.' },
         { status: 400 }
       );
     }
@@ -253,18 +270,22 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Application record not found' }, { status: 404 });
     }
 
+    const effectiveStatus = hasStatus ? rawStatus : existing.status;
+
     // Never allow a queued entry promoted via the web UI to pose as an autonomous runner submission
     const nextSource =
-      existing.source === 'AUTO' && existing.status === 'QUEUED' && rawStatus !== 'QUEUED'
+      existing.source === 'AUTO' && existing.status === 'QUEUED' && effectiveStatus !== 'QUEUED'
         ? 'MANUAL'
         : existing.source;
 
     const updated = await prisma.applicationRecord.update({
       where: { id: existing.id },
       data: {
-        status: rawStatus,
+        status: effectiveStatus,
         source: nextSource,
-        ...(existing.status === 'QUEUED' && rawStatus === 'SUBMITTED' ? { appliedAt: new Date() } : {})
+        ...(hasDriveType ? { driveType: normalizeDriveType(body.driveType) } : {}),
+        ...(hasNotes ? { notes: typeof body.notes === 'string' && body.notes.trim() ? body.notes.trim().slice(0, 1000) : null } : {}),
+        ...(existing.status === 'QUEUED' && effectiveStatus === 'SUBMITTED' ? { appliedAt: new Date() } : {})
       }
     });
 

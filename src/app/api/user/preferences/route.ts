@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireUserSession } from '@/lib/authGuard';
+import { refreshAndPersistUserReadiness } from '@/lib/resume/saveReadinessSnapshot';
 
 /**
  * PUT /api/user/preferences
@@ -12,7 +13,16 @@ export async function PUT(req: NextRequest) {
     if (errorResponse || !sessionUser) return errorResponse!;
 
     const body = await req.json();
-    const { targetRoles, preferredCities, workModes, experienceLevel, minSalary, openToRelocate } = body;
+    const {
+      targetRoles,
+      preferredCities,
+      workModes,
+      experienceLevel,
+      minSalary,
+      openToRelocate,
+      alertsEnabled,
+      visaOnly
+    } = body;
 
     const updated = await prisma.userPreference.upsert({
       where: { userId: sessionUser.id },
@@ -22,7 +32,9 @@ export async function PUT(req: NextRequest) {
         workModes: Array.isArray(workModes) ? workModes : undefined,
         experienceLevel: experienceLevel || undefined,
         minSalary: minSalary !== undefined && minSalary !== null ? Number(minSalary) : undefined,
-        openToRelocate: openToRelocate !== undefined ? Boolean(openToRelocate) : undefined
+        openToRelocate: openToRelocate !== undefined ? Boolean(openToRelocate) : undefined,
+        alertsEnabled: alertsEnabled !== undefined ? Boolean(alertsEnabled) : undefined,
+        visaOnly: visaOnly !== undefined ? Boolean(visaOnly) : undefined
       },
       create: {
         userId: sessionUser.id,
@@ -31,11 +43,15 @@ export async function PUT(req: NextRequest) {
         workModes: Array.isArray(workModes) ? workModes : ['remote', 'onsite', 'hybrid'],
         experienceLevel: experienceLevel || 'entry',
         minSalary: minSalary ? Number(minSalary) : null,
-        openToRelocate: openToRelocate !== undefined ? Boolean(openToRelocate) : true
+        openToRelocate: openToRelocate !== undefined ? Boolean(openToRelocate) : true,
+        alertsEnabled: alertsEnabled !== undefined ? Boolean(alertsEnabled) : true,
+        visaOnly: visaOnly !== undefined ? Boolean(visaOnly) : false
       }
     });
 
-    return NextResponse.json({ preferences: updated });
+    const readinessReport = await refreshAndPersistUserReadiness(sessionUser.id).catch(() => null);
+
+    return NextResponse.json({ preferences: updated, readinessReport });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

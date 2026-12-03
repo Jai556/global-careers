@@ -1,11 +1,14 @@
 import { prisma } from '../prisma';
 import { NormalizedJob } from '../sources/types';
 import { convertToINR, ForexRatesSnapshot } from './forex';
+import { enrichNormalizedJob } from './enrichJob';
 
 export async function upsertJob(
-  jobData: NormalizedJob,
+  rawJobData: NormalizedJob,
   preloadedRates?: ForexRatesSnapshot
 ) {
+  const jobData = enrichNormalizedJob(rawJobData);
+
   if (!jobData.sourceId || !jobData.sourceJobId) {
     throw new Error('Cannot upsert job without sourceId and sourceJobId');
   }
@@ -63,6 +66,9 @@ export async function upsertJob(
       
       source_name: jobData.sourceName,
       application_url: jobData.applicationUrl,
+      language: jobData.language,
+      visa_sponsorship: jobData.visaSponsorship,
+      is_startup: jobData.isStartup,
       
       last_checked: jobData.lastChecked,
       lastSeenAt: jobData.lastSeenAt,

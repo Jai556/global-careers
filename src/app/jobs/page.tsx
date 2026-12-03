@@ -19,6 +19,8 @@ export default async function JobsPage({
   const minSalary = minSalaryStr ? parseInt(minSalaryStr, 10) : 0;
   const skill = typeof params.skill === 'string' ? params.skill.toLowerCase() : '';
   const startup = params.startup === 'true';
+  const visa = params.visa === 'true';
+  const salaryDisclosed = params.salaryDisclosed === 'true';
   const experience = typeof params.experience === 'string' ? params.experience : '';
 
   // Build Prisma where clause — exclude expired listings automatically
@@ -35,6 +37,8 @@ export default async function JobsPage({
   }
   if (minSalary > 0) where.salary_inr_max = { gte: minSalary };
   if (startup) where.is_startup = true;
+  if (visa) where.visa_sponsorship = true;
+  if (salaryDisclosed) where.salary_disclosed = true;
 
   if (experience === 'intern') {
     andConditions.push({
@@ -113,6 +117,8 @@ export default async function JobsPage({
           {skill && <span className={styles.searchPill}>Keyword: {skill}</span>}
           {country && <span className={styles.searchPill}>Country: {country}</span>}
           {startup && <span className={styles.searchPill}>Startups Only</span>}
+          {visa && <span className={styles.searchPill}>Visa Sponsorship</span>}
+          {salaryDisclosed && <span className={styles.searchPill}>Disclosed Salary</span>}
           {experience === 'intern' && <span className={styles.searchPill}>Intern / Co-Op</span>}
           {experience === 'graduate' && <span className={styles.searchPill}>Graduate / Fresher</span>}
           {experience === 'fresher' && <span className={styles.searchPill}>Freshers (0 Yrs)</span>}

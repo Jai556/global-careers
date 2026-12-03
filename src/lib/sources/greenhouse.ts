@@ -1,6 +1,7 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
 import { createCombinedSignal } from '../ingestion/shared';
-import { generateDeterministicId } from '../ingestion/shared';
+import { inferMappedLocation, inferRemoteStatus } from './locationMapper';
+import { enrichNormalizedJob, stripHtml } from '../ingestion/enrichJob';
 
 // VERIFIED working Greenhouse board tokens (tested live 2026-08-14)
 const GREENHOUSE_COMPANIES = [
@@ -26,48 +27,6 @@ const GREENHOUSE_COMPANIES = [
   { name: 'Dropbox', boardToken: 'dropbox', website: 'dropbox.com' },
 ];
 
-function inferLocation(locationName: string): { country: string; countryCode: string; city: string } {
-  if (!locationName) return { country: 'Worldwide', countryCode: 'GLOBAL', city: 'Remote' };
-  
-  const l = locationName.toLowerCase();
-  
-  if (l.includes('india') || l.includes('bangalore') || l.includes('bengaluru') || l.includes('mumbai') || l.includes('delhi') || l.includes('hyderabad') || l.includes('pune') || l.includes('chennai')) {
-    return { country: 'India', countryCode: 'IN', city: locationName };
-  }
-  if (l.includes('united states') || l.includes('usa') || l.includes('new york') || l.includes('san francisco') || l.includes('los angeles') || l.includes('seattle') || l.includes('chicago') || l.includes('austin') || l.includes(', ca') || l.includes(', ny') || l.includes(', wa') || l.includes(', tx')) {
-    return { country: 'United States', countryCode: 'US', city: locationName };
-  }
-  if (l.includes('united kingdom') || l.includes('london') || l.includes('manchester') || l.includes('uk')) {
-    return { country: 'United Kingdom', countryCode: 'GB', city: locationName };
-  }
-  if (l.includes('germany') || l.includes('berlin') || l.includes('munich')) {
-    return { country: 'Germany', countryCode: 'DE', city: locationName };
-  }
-  if (l.includes('france') || l.includes('paris')) {
-    return { country: 'France', countryCode: 'FR', city: locationName };
-  }
-  if (l.includes('canada') || l.includes('toronto') || l.includes('vancouver')) {
-    return { country: 'Canada', countryCode: 'CA', city: locationName };
-  }
-  if (l.includes('australia') || l.includes('sydney') || l.includes('melbourne')) {
-    return { country: 'Australia', countryCode: 'AU', city: locationName };
-  }
-  if (l.includes('singapore')) {
-    return { country: 'Singapore', countryCode: 'SG', city: locationName };
-  }
-  if (l.includes('japan') || l.includes('tokyo')) {
-    return { country: 'Japan', countryCode: 'JP', city: locationName };
-  }
-  if (l.includes('netherlands') || l.includes('amsterdam')) {
-    return { country: 'Netherlands', countryCode: 'NL', city: locationName };
-  }
-  if (l.includes('remote')) {
-    return { country: 'Worldwide', countryCode: 'GLOBAL', city: 'Remote' };
-  }
-  
-  return { country: locationName, countryCode: 'UN', city: locationName };
-}
-
 export const GreenhouseAdapter: JobSourceAdapter = {
   name: 'Greenhouse',
   baseUrl: 'https://boards-api.greenhouse.io/v1/boards',
@@ -87,7 +46,7 @@ export const GreenhouseAdapter: JobSourceAdapter = {
           const { signal, cleanup } = createCombinedSignal(context.signal, 15000);
           try {
             const response = await fetch(
-              `${this.baseUrl}/${company.boardToken}/jobs`,
+              `${this.baseUrl}/${company.boardToken}/jobs?content=true`,
               { signal }
             );
             cleanup();
@@ -103,53 +62,51 @@ export const GreenhouseAdapter: JobSourceAdapter = {
             for (const rawJob of rawJobs) {
               try {
                 const locationName = rawJob.location?.name || 'Not specified';
-                const { country, countryCode, city } = inferLocation(locationName);
+                const { country, countryCode, city } = inferMappedLocation(locationName);
 
                 const workplaceType = rawJob.metadata?.find((m: any) => m.name === 'Workplace Type')?.value || '';
-                let remoteStatus: 'remote' | 'hybrid' | 'on-site' = 'on-site';
-                if (workplaceType.toLowerCase().includes('remote') || locationName.toLowerCase().includes('remote')) {
-                  remoteStatus = 'remote';
-                } else if (workplaceType.toLowerCase().includes('hybrid')) {
-                  remoteStatus = 'hybrid';
-                }
+                const remoteStatus = inferRemoteStatus(locationName, workplaceType);
 
                 const applicationUrl = rawJob.absolute_url;
+                const plainDescription = stripHtml(rawJob.content || '').slice(0, 6000);
 
-                localJobs.push({
-                  sourceId: context.sourceId,
-                  sourceName: this.name,
-                  sourceJobId: String(rawJob.id),
-                  jobTitle: rawJob.title || 'Unknown Role',
-                  companyName: company.name,
-                  companyLogoUrl: null,
-                  companyWebsite: company.website,
-                  country,
-                  countryCode,
-                  city,
-                  location: locationName,
-                  locationOriginal: locationName,
-                  remoteStatus,
-                  salaryDisclosed: false,
-                  salaryTextOriginal: null,
-                  salaryMin: null,
-                  salaryMax: null,
-                  salaryCurrency: null,
-                  salaryPeriod: 'not_disclosed',
-                  experienceRequired: 'Experience Required',
-                  educationRequired: 'Degree Preferred',
-                  skills: [],
-                  jobType: 'full-time',
-                  jobDescription: '',
-                  sourceUrl: applicationUrl,
-                  applicationUrl,
-                  postedDate: rawJob.first_published ? new Date(rawJob.first_published) : context.fetchedAt,
-                  lastChecked: context.fetchedAt,
-                  lastSeenAt: context.fetchedAt,
-                  language: rawJob.language || 'en',
-                  visaSponsorship: false,
-                  isStartup: false,
-                  isExpired: false,
-                });
+                localJobs.push(
+                  enrichNormalizedJob({
+                    sourceId: context.sourceId,
+                    sourceName: this.name,
+                    sourceJobId: String(rawJob.id),
+                    jobTitle: rawJob.title || 'Unknown Role',
+                    companyName: company.name,
+                    companyLogoUrl: null,
+                    companyWebsite: company.website,
+                    country,
+                    countryCode,
+                    city,
+                    location: locationName,
+                    locationOriginal: locationName,
+                    remoteStatus,
+                    salaryDisclosed: false,
+                    salaryTextOriginal: null,
+                    salaryMin: null,
+                    salaryMax: null,
+                    salaryCurrency: null,
+                    salaryPeriod: 'not_disclosed',
+                    experienceRequired: 'Experience Required',
+                    educationRequired: 'Degree Preferred',
+                    skills: [],
+                    jobType: 'full-time',
+                    jobDescription: plainDescription,
+                    sourceUrl: applicationUrl,
+                    applicationUrl,
+                    postedDate: rawJob.first_published ? new Date(rawJob.first_published) : context.fetchedAt,
+                    lastChecked: context.fetchedAt,
+                    lastSeenAt: context.fetchedAt,
+                    language: rawJob.language || 'en',
+                    visaSponsorship: false,
+                    isStartup: ['Figma', 'Databricks', 'Discord', 'Brex', 'Scale AI', 'Airtable', 'Linear'].includes(company.name),
+                    isExpired: false,
+                  })
+                );
               } catch (e: any) {
                 localWarnings.push(`Greenhouse: Error parsing job ${rawJob.id} for ${company.name}: ${e.message}`);
               }
