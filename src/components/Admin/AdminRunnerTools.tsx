@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import styles from '../AutoApplier/AutoApplierManager.module.css';
 import TelegramConnectCard from '../Telegram/TelegramConnectCard';
+import AdminOverviewPanel from './AdminOverviewPanel';
 import {
   KeyRound,
   Download,
@@ -115,6 +116,8 @@ export default function AdminRunnerTools() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+      <AdminOverviewPanel />
+
       {message && (
         <div
           style={{

@@ -1,0 +1,322 @@
+"use client";
+
+import React, { useState, useEffect, useCallback } from 'react';
+import { Users, RefreshCw, Search, Mail, FileText, Send, CheckCircle2 } from 'lucide-react';
+import { formatDaysAgo } from '../../lib/dateUtils';
+import styles from '../AutoApplier/AutoApplierManager.module.css';
+
+interface AdminUserRow {
+  id: string;
+  name: string | null;
+  email: string;
+  applicationEmail: string | null;
+  collegeName: string | null;
+  degreeBranch: string | null;
+  graduationYear: number | null;
+  readinessScore: number | null;
+  hasGithub: boolean;
+  hasLinkedin: boolean;
+  hasResume: boolean;
+  hasTelegram: boolean;
+  experienceLevel: string | null;
+  targetRoles: string[];
+  applicationsCount: number;
+  targetCompaniesCount: number;
+  createdAt: string;
+}
+
+interface AdminStats {
+  totalUsers: number;
+  newLast24h: number;
+  newLast7d: number;
+  withResumeCount: number;
+  withTelegramCount: number;
+}
+
+interface SupportRow {
+  id: string;
+  senderName: string;
+  senderEmail: string;
+  category: string;
+  subject: string;
+  message: string;
+  pageUrl: string | null;
+  deliveryStatus: string;
+  createdAt: string;
+}
+
+export default function AdminOverviewPanel() {
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [supportMessages, setSupportMessages] = useState<SupportRow[]>([]);
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadAdminOverview = useCallback(async (searchText = '') => {
+    setLoading(true);
+    setError(null);
+    try {
+      const qs = searchText.trim() ? `?q=${encodeURIComponent(searchText.trim())}` : '';
+      const [usersRes, contactRes] = await Promise.all([
+        fetch(`/api/admin/users${qs}`),
+        fetch('/api/contact')
+      ]);
+
+      if (usersRes.ok) {
+        const usersData = await usersRes.json();
+        setStats(usersData.stats || null);
+        setUsers(Array.isArray(usersData.users) ? usersData.users : []);
+      } else {
+        const errData = await usersRes.json().catch(() => ({}));
+        setError(errData.error || 'Could not load registered users.');
+      }
+
+      if (contactRes.ok) {
+        const contactData = await contactRes.json();
+        setSupportMessages(Array.isArray(contactData.messages) ? contactData.messages : []);
+      }
+    } catch {
+      setError('Unable to reach admin endpoints right now.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAdminOverview('');
+  }, [loadAdminOverview]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+      {/* Registered Users Card */}
+      <div className={styles.card}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Users size={19} color="#0284c7" />
+              Registered Users &amp; Signups
+            </h3>
+            <p style={{ margin: '0.25rem 0 0', color: '#64748b', fontSize: '0.84rem' }}>
+              Live user accounts registered in PostgreSQL, sorted newest first.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadAdminOverview(query)}
+            disabled={loading}
+            className={styles.secondaryBtn}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+          >
+            <RefreshCw size={14} /> {loading ? 'Refreshing...' : 'Refresh'}
+          </button>
+        </div>
+
+        {stats && (
+          <div
+            style={{
+              marginTop: '1rem',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
+              gap: '0.7rem'
+            }}
+          >
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0284c7' }}>{stats.totalUsers}</div>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>Total Registered</div>
+            </div>
+            <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#059669' }}>{stats.newLast24h}</div>
+              <div style={{ fontSize: '0.78rem', color: '#065f46', fontWeight: 600 }}>New (Last 24h)</div>
+            </div>
+            <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#1d4ed8' }}>{stats.newLast7d}</div>
+              <div style={{ fontSize: '0.78rem', color: '#1e40af', fontWeight: 600 }}>New (Last 7d)</div>
+            </div>
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a' }}>{stats.withResumeCount}</div>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>With PDF Resume</div>
+            </div>
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#7c3aed' }}>{stats.withTelegramCount}</div>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>Telegram Linked</div>
+            </div>
+          </div>
+        )}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void loadAdminOverview(query);
+          }}
+          className={styles.inlineInputRow}
+        >
+          <input
+            type="text"
+            className={`${styles.input} ${styles.inlineFieldUrl}`}
+            placeholder="Search users by name, email, or college..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <button type="submit" className={styles.primaryBtn} disabled={loading}>
+            <Search size={14} /> Filter
+          </button>
+        </form>
+
+        {error && (
+          <div style={{ marginTop: '0.85rem', padding: '0.75rem 1rem', borderRadius: '8px', background: '#fee2e2', color: '#991b1b', fontSize: '0.86rem' }}>
+            {error}
+          </div>
+        )}
+
+        <div className={styles.tableWrapper}>
+          <table className={styles.statusTable}>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Signed Up</th>
+                <th>Profile &amp; Setup</th>
+                <th>Campus / Level</th>
+                <th>Activity</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '1.5rem', color: '#64748b' }}>
+                    {loading ? 'Loading registered users...' : 'No matching users found.'}
+                  </td>
+                </tr>
+              ) : (
+                users.map((u) => (
+                  <tr key={u.id}>
+                    <td>
+                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{u.name || 'Unnamed User'}</div>
+                      <div style={{ fontSize: '0.8rem', color: '#0284c7', wordBreak: 'break-all' }}>{u.email}</div>
+                      {u.applicationEmail && u.applicationEmail.toLowerCase() !== u.email.toLowerCase() && (
+                        <div style={{ fontSize: '0.74rem', color: '#64748b' }}>App email: {u.applicationEmail}</div>
+                      )}
+                    </td>
+                    <td>
+                      <div style={{ fontSize: '0.83rem' }}>{new Date(u.createdAt).toLocaleDateString()}</div>
+                      <div className={styles.daysAgoText}>{formatDaysAgo(u.createdAt)}</div>
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+                        <span
+                          className={`${styles.statusBadge} ${u.hasResume ? styles.statusSubmitted : styles.statusRejected}`}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                        >
+                          <FileText size={11} /> {u.hasResume ? 'Resume' : 'No Resume'}
+                        </span>
+                        <span
+                          className={`${styles.statusBadge} ${u.hasTelegram ? styles.statusInterview : styles.statusRejected}`}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                        >
+                          <Send size={11} /> {u.hasTelegram ? 'Telegram' : 'No TG'}
+                        </span>
+                        {u.readinessScore !== null && (
+                          <span className={`${styles.statusBadge} ${styles.statusQueued}`}>
+                            Score {u.readinessScore}/100
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{ fontSize: '0.82rem', color: '#334155' }}>
+                        {u.experienceLevel ? u.experienceLevel.toUpperCase() : '—'}
+                        {u.graduationYear ? ` • ${u.graduationYear}` : ''}
+                      </div>
+                      {(u.collegeName || u.degreeBranch) && (
+                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                          {[u.collegeName, u.degreeBranch].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <div style={{ fontSize: '0.8rem', color: '#334155' }}>
+                        {u.applicationsCount} app(s) • {u.targetCompaniesCount} companies
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Latest Contact / Bug Submissions */}
+      <div className={styles.card}>
+        <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <Mail size={18} color="#0284c7" />
+          Latest Bug Reports &amp; Suggestions ({supportMessages.length})
+        </h3>
+        <p style={{ margin: '0.25rem 0 0', color: '#64748b', fontSize: '0.84rem' }}>
+          Messages submitted via Contact / Report Bug.
+        </p>
+
+        <div className={styles.tableWrapper}>
+          <table className={styles.statusTable}>
+            <thead>
+              <tr>
+                <th>From</th>
+                <th>Category</th>
+                <th>Subject &amp; Message</th>
+                <th>Status</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {supportMessages.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '1.25rem', color: '#64748b' }}>
+                    No bug reports or suggestions submitted yet.
+                  </td>
+                </tr>
+              ) : (
+                supportMessages.map((msg) => (
+                  <tr key={msg.id}>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{msg.senderName}</div>
+                      <a
+                        href={`mailto:${msg.senderEmail}?subject=${encodeURIComponent(`Re: ${msg.subject}`)}`}
+                        style={{ fontSize: '0.78rem', color: '#0284c7', wordBreak: 'break-all' }}
+                      >
+                        {msg.senderEmail}
+                      </a>
+                    </td>
+                    <td>
+                      <span className={`${styles.statusBadge} ${msg.category === 'bug' ? styles.statusFailed : styles.statusQueued}`}>
+                        {msg.category.toUpperCase()}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 600, fontSize: '0.85rem', color: '#0f172a' }}>{msg.subject}</div>
+                      <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.2rem', whiteSpace: 'pre-wrap' }}>
+                        {msg.message}
+                      </div>
+                    </td>
+                    <td>
+                      <span
+                        className={`${styles.statusBadge} ${msg.deliveryStatus === 'EMAILED' ? styles.statusSubmitted : styles.statusShelved}`}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                      >
+                        {msg.deliveryStatus === 'EMAILED' && <CheckCircle2 size={11} />}
+                        {msg.deliveryStatus}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ fontSize: '0.82rem' }}>{new Date(msg.createdAt).toLocaleDateString()}</div>
+                      <div className={styles.daysAgoText}>{formatDaysAgo(msg.createdAt)}</div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
