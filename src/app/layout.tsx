@@ -6,9 +6,35 @@ import { UserActivityProvider } from '../context/UserActivityContext';
 import WaterEffect from '../components/Effects/WaterEffect';
 import AuthSessionProvider from '../components/Auth/AuthSessionProvider';
 
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  process.env.BACKEND_API_URL ||
+  'https://search-smoky-xi.vercel.app'
+).replace(/\/$/, '');
+
 export const metadata: Metadata = {
-  title: 'Global Careers | Find High-Paying Jobs Worldwide',
-  description: 'A global job-search platform that collects permitted job listings from company career pages, ATS systems, and job boards.',
+  metadataBase: new URL(SITE_URL),
+  applicationName: 'Global Careers',
+  title: {
+    default: 'Global Careers | Find High-Paying Jobs Worldwide',
+    template: '%s | Global Careers',
+  },
+  description:
+    'Discover global & startup tech roles with INR salary conversion, visa sponsorship & graduate filters, Telegram alerts, and AI resume readiness.',
+  openGraph: {
+    type: 'website',
+    siteName: 'Global Careers',
+    title: 'Global Careers | Find High-Paying Jobs Worldwide',
+    description:
+      'Verified global & startup tech jobs with INR pay normalization, graduate & visa filters, Telegram alerts, and AI resume readiness.',
+    url: SITE_URL,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Global Careers | Find High-Paying Jobs Worldwide',
+    description:
+      'Verified global & startup tech jobs with INR pay normalization, graduate & visa filters, and AI resume readiness.',
+  },
 };
 
 export const viewport: Viewport = {
@@ -21,9 +47,31 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        name: 'Global Careers',
+        alternateName: 'GlobalCareers',
+        url: SITE_URL,
+      },
+      {
+        '@type': 'Organization',
+        name: 'Global Careers',
+        url: SITE_URL,
+        logo: `${SITE_URL}/logo-192.png`,
+      },
+    ],
+  };
+
   return (
     <html lang="en">
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        />
         <AuthSessionProvider>
           <UserActivityProvider>
             <WaterEffect />

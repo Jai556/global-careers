@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import styles from './Header.module.css';
+import BrandLogoMark from '../Brand/BrandLogoMark';
 import {
   Search,
   Building,
@@ -51,8 +52,9 @@ export default function Header() {
     <header className={styles.header}>
       <div className={styles.container}>
         <div className={styles.logo}>
-          <Link href="/">
-            Global<span className={styles.accent}>Careers</span>
+          <Link href="/" style={{ gap: '0.55rem' }}>
+            <BrandLogoMark size={30} />
+            <span>Global<span className={styles.accent}>Careers</span></span>
           </Link>
         </div>
 

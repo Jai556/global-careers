@@ -1,0 +1,41 @@
+import type { MetadataRoute } from 'next';
+import { prisma } from '@/lib/prisma';
+
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  process.env.BACKEND_API_URL ||
+  'https://search-smoky-xi.vercel.app'
+).replace(/\/$/, '');
+
+export const dynamic = 'force-dynamic';
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const staticRoutes: MetadataRoute.Sitemap = [
+    { url: `${SITE_URL}/`, lastModified: new Date(), changeFrequency: 'daily', priority: 1 },
+    { url: `${SITE_URL}/jobs`, lastModified: new Date(), changeFrequency: 'hourly', priority: 0.9 },
+    { url: `${SITE_URL}/companies`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.8 },
+    { url: `${SITE_URL}/contact`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.4 },
+    { url: `${SITE_URL}/privacy`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
+    { url: `${SITE_URL}/terms`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
+  ];
+
+  try {
+    const recentJobs = await prisma.job.findMany({
+      where: { is_expired: false },
+      orderBy: { posted_date: 'desc' },
+      take: 200,
+      select: { job_id: true, last_checked: true },
+    });
+
+    const jobRoutes: MetadataRoute.Sitemap = recentJobs.map(job => ({
+      url: `${SITE_URL}/jobs/${encodeURIComponent(job.job_id)}`,
+      lastModified: job.last_checked,
+      changeFrequency: 'daily',
+      priority: 0.7,
+    }));
+
+    return [...staticRoutes, ...jobRoutes];
+  } catch {
+    return staticRoutes;
+  }
+}
