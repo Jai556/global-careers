@@ -68,7 +68,7 @@ export async function dispatchTelegramAlertsForJobs(
 
   const fetchImpl = options.fetchImpl || fetch;
   const now = options.now || new Date();
-  const appBaseUrl = options.appBaseUrl || process.env.NEXTAUTH_URL || process.env.BACKEND_API_URL || 'https://search-smoky-xi.vercel.app';
+  const appBaseUrl = options.appBaseUrl || process.env.NEXTAUTH_URL || process.env.BACKEND_API_URL || 'https://www.globalcareers.page';
 
   const subscribers = await prisma.user.findMany({
     where: {

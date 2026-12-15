@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ||
   process.env.BACKEND_API_URL ||
-  'https://search-smoky-xi.vercel.app'
+  'https://www.globalcareers.page'
 ).replace(/\/$/, '');
 
 export const dynamic = 'force-dynamic';
