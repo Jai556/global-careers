@@ -37,6 +37,7 @@ yarn-error.log*
 # private user data & uploaded screenshots (never commit in open-source)
 /storage/
 /public/screenshots/
+/reels/
 
 # vercel
 .vercel
