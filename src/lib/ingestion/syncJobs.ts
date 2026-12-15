@@ -1,4 +1,5 @@
 import { prisma } from '../prisma';
+import { acquireDbLease, type DbLeaseHandle } from '../rateLimit';
 import { adapters as defaultAdapters } from '../sources';
 import type { JobSourceAdapter, NormalizedJob } from '../sources/types';
 import { upsertJob } from './upsertJob';
@@ -107,19 +108,21 @@ export async function runJobIngestion(
     throw new Error(`Unsupported source filter "${options.sourceFilter}".`);
   }
 
+  let lease: DbLeaseHandle | null = null;
+
   const acquireLock =
     options.acquireAdvisoryLock ||
     (async () => {
-      const rows = await prisma.$queryRaw<Array<{ locked: boolean }>>`
-        SELECT pg_try_advisory_lock(84729103) AS locked
-      `;
-      return Boolean(rows?.[0]?.locked);
+      lease = await acquireDbLease(`lock:cron:${CRON_SYNC_ADVISORY_LOCK_ID}`, 15 * 60 * 1000);
+      return lease.acquired;
     });
 
   const releaseLock =
     options.releaseAdvisoryLock ||
     (async () => {
-      await prisma.$queryRaw`SELECT pg_advisory_unlock(84729103)`.catch(() => {});
+      if (lease) {
+        await lease.release();
+      }
     });
 
   const acquired = await acquireLock();

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
@@ -74,4 +75,44 @@ export function createRateLimitHeaders(result: RateLimitResult): Record<string, 
     headers['Retry-After'] = String(result.retryAfterSeconds);
   }
   return headers;
+}
+
+export interface DbLeaseHandle {
+  acquired: boolean;
+  release: () => Promise<void>;
+}
+
+/**
+ * Acquires a transaction-pooler-safe distributed lease backed by RateLimitBucket.
+ * Session-level pg_advisory_lock pins locks onto backend pooler connections and can
+ * remain orphaned across Supavisor/PgBouncer transaction multiplexing.
+ */
+export async function acquireDbLease(
+  key: string,
+  ttlMs: number
+): Promise<DbLeaseHandle> {
+  const safeTtlMs = Math.max(5_000, Math.floor(ttlMs));
+  const ownerToken = crypto.randomInt(1, 2_000_000_000);
+
+  const rows = await prisma.$queryRaw<Array<{ key: string }>>`
+    INSERT INTO "RateLimitBucket" ("key", "count", "resetAt")
+    VALUES (${key}, ${ownerToken}, NOW() + (${safeTtlMs} * INTERVAL '1 millisecond'))
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = ${ownerToken},
+      "resetAt" = NOW() + (${safeTtlMs} * INTERVAL '1 millisecond')
+    WHERE "RateLimitBucket"."resetAt" <= NOW()
+    RETURNING "key";
+  `;
+
+  const acquired = rows.length > 0;
+  return {
+    acquired,
+    release: async () => {
+      if (!acquired) return;
+      await prisma.$executeRaw`
+        DELETE FROM "RateLimitBucket"
+        WHERE "key" = ${key} AND "count" = ${ownerToken}
+      `.catch(() => {});
+    }
+  };
 }

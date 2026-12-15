@@ -7,6 +7,7 @@ import { stripHtml } from '@/lib/ingestion/enrichJob';
 import { upsertJob } from '@/lib/ingestion/upsertJob';
 import { getExchangeRatesToInr } from '@/lib/ingestion/forex';
 import { dispatchTelegramAlertsForJobs } from '@/lib/alerts/dispatchTelegramAlerts';
+import { acquireDbLease, type DbLeaseHandle } from '@/lib/rateLimit';
 
 export const BOARD_POLLER_ADVISORY_LOCK_ID = 84729104;
 const MAX_CONSECUTIVE_FAILURES = 10;
@@ -96,19 +97,21 @@ export async function pollWatchedBoardsBatch(
   const fetchImpl = options.fetchImpl || fetch;
   const now = options.now || new Date();
 
+  let lease: DbLeaseHandle | null = null;
+
   const acquireLock =
     options.acquireAdvisoryLock ||
     (async () => {
-      const rows = await prisma.$queryRaw<Array<{ locked: boolean }>>`
-        SELECT pg_try_advisory_lock(84729104) AS locked
-      `;
-      return Boolean(rows?.[0]?.locked);
+      lease = await acquireDbLease(`lock:cron:${BOARD_POLLER_ADVISORY_LOCK_ID}`, 10 * 60 * 1000);
+      return lease.acquired;
     });
 
   const releaseLock =
     options.releaseAdvisoryLock ||
     (async () => {
-      await prisma.$queryRaw`SELECT pg_advisory_unlock(84729104)`.catch(() => {});
+      if (lease) {
+        await lease.release();
+      }
     });
 
   const acquired = await acquireLock();
