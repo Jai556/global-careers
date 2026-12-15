@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useSession, signIn } from 'next-auth/react';
+import { handleStaleUnauthorized } from '@/lib/auth/clearStaleSession';
 import styles from './AutoApplierManager.module.css';
 import {
   Check,
@@ -142,6 +143,7 @@ export default function AutoApplierManager({
   const loadApplications = useCallback(async () => {
     try {
       const res = await fetch('/api/user/applications');
+      if (handleStaleUnauthorized(res.status)) return;
       if (res.ok) {
         const data = await res.json();
         setApplications(data.applications || []);
@@ -230,6 +232,7 @@ export default function AutoApplierManager({
     setLoading(true);
     try {
       const res = await fetch('/api/user/profile');
+      if (handleStaleUnauthorized(res.status)) return;
       if (res.ok) {
         const data = await res.json();
         applyUserPayload(data.user);

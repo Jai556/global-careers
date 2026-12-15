@@ -44,7 +44,7 @@ export default function JobCard({ job }: JobCardProps) {
   
   const postedDate = new Date(job.posted_date);
   const now = new Date();
-  const diffDays = Math.floor((now.getTime() - postedDate.getTime()) / (1000 * 3600 * 24));
+  const diffDays = Math.max(0, Math.floor((now.getTime() - postedDate.getTime()) / (1000 * 3600 * 24)));
   const dateString = diffDays === 0 ? 'Today' : diffDays === 1 ? '1 day ago' : `${diffDays} days ago`;
 
   const handleApplyClick = () => {
@@ -126,7 +126,7 @@ export default function JobCard({ job }: JobCardProps) {
       <div className={styles.footer}>
         <div className={styles.metaData}>
           <Clock size={14} />
-          <span>Posted {dateString}</span>
+          <span suppressHydrationWarning>Posted {dateString}</span>
         </div>
         <div className={styles.sourceData}>
           <span className={styles.sourceLabel}>Source: {job.source_name}</span>
@@ -138,7 +138,7 @@ export default function JobCard({ job }: JobCardProps) {
           ) : (
             <span className={styles.verifiedLabel}>
               <CheckCircle2 size={12} className={styles.verifiedIcon} />
-              Verified {new Date(job.last_checked).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+              Verified {new Date(job.last_checked).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}
             </span>
           )}
         </div>

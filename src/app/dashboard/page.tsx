@@ -4,6 +4,8 @@ import React, { Suspense, useState, useEffect, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import { handleStaleUnauthorized } from '../../lib/auth/clearStaleSession';
 import { useUserActivity, ActivityRecord } from '../../context/UserActivityContext';
 import { formatDaysAgo } from '../../lib/dateUtils';
 import styles from './dashboard.module.css';
@@ -36,12 +38,14 @@ function isWorkspaceSection(tab: DashboardTab): tab is WorkspaceSection {
 function DashboardContent() {
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<DashboardTab>('profile');
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [hasAdminSession, setHasAdminSession] = useState(false);
   const [syncLogs, setSyncLogs] = useState<any[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState<any>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
 
+  const { status: sessionStatus } = useSession();
+  const isAdmin = sessionStatus === 'authenticated' && hasAdminSession;
   const { recentlyViewed, appliedJobs, savedCompaniesCount } = useUserActivity();
 
   const summaryCounts = useMemo(() => {
@@ -72,13 +76,19 @@ function DashboardContent() {
   }, [appliedJobs]);
 
   useEffect(() => {
+    if (sessionStatus !== 'authenticated') {
+      return;
+    }
     fetch('/api/user/session-meta')
-      .then(res => (res.ok ? res.json() : null))
+      .then(res => {
+        if (handleStaleUnauthorized(res.status)) return null;
+        return res.ok ? res.json() : null;
+      })
       .then(data => {
-        if (data?.isAdmin) setIsAdmin(true);
+        if (data?.isAdmin) setHasAdminSession(true);
       })
       .catch(() => {});
-  }, []);
+  }, [sessionStatus]);
 
   useEffect(() => {
     const tab = searchParams.get('tab');

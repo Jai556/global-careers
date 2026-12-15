@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { useSession } from 'next-auth/react';
+import { handleStaleUnauthorized } from '@/lib/auth/clearStaleSession';
 
 export interface ActivityRecord {
   id: string;
@@ -48,6 +49,11 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
         fetch('/api/user/applications'),
         fetch('/api/user/companies')
       ]);
+
+      if (viewsRes.status === 401 || appsRes.status === 401 || companiesRes.status === 401) {
+        handleStaleUnauthorized(401);
+        return;
+      }
 
       if (viewsRes.ok) {
         const viewsData = await viewsRes.json();

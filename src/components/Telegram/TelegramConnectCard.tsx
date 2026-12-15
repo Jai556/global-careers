@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSession } from 'next-auth/react';
 import { Send, RefreshCw, CheckCircle, AlertCircle, Bell } from 'lucide-react';
+import { handleStaleUnauthorized } from '@/lib/auth/clearStaleSession';
 import styles from '../AutoApplier/AutoApplierManager.module.css';
 
 interface TelegramConnectCardProps {
@@ -23,6 +25,7 @@ export default function TelegramConnectCard({
   visaOnly = false,
   onToggleVisaOnly
 }: TelegramConnectCardProps) {
+  const { status: sessionStatus } = useSession();
   const [telegramStatus, setTelegramStatus] = useState<any>(null);
   const [deepLink, setDeepLink] = useState('');
   const [pollingTelegram, setPollingTelegram] = useState(false);
@@ -31,6 +34,7 @@ export default function TelegramConnectCard({
   const loadTelegramStatus = useCallback(async () => {
     try {
       const res = await fetch('/api/telegram/link');
+      if (handleStaleUnauthorized(res.status)) return;
       if (res.ok) {
         const data = await res.json();
         setTelegramStatus(data);
@@ -42,8 +46,10 @@ export default function TelegramConnectCard({
   }, []);
 
   useEffect(() => {
-    loadTelegramStatus();
-  }, [loadTelegramStatus]);
+    if (sessionStatus === 'authenticated') {
+      loadTelegramStatus();
+    }
+  }, [sessionStatus, loadTelegramStatus]);
 
   const handleCheckTelegram = async () => {
     setPollingTelegram(true);

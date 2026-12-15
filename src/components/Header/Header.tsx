@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
+import { handleStaleUnauthorized } from '@/lib/auth/clearStaleSession';
 import styles from './Header.module.css';
 import BrandLogoMark from '../Brand/BrandLogoMark';
 import {
@@ -40,7 +41,10 @@ export default function Header() {
   useEffect(() => {
     if (status === 'authenticated') {
       fetch('/api/user/session-meta')
-        .then(res => (res.ok ? res.json() : null))
+        .then(res => {
+          if (handleStaleUnauthorized(res.status)) return null;
+          return res.ok ? res.json() : null;
+        })
         .then(data => setIsAdmin(Boolean(data?.isAdmin)))
         .catch(() => setIsAdmin(false));
     } else {
