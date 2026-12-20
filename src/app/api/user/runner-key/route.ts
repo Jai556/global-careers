@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireUserSession } from '@/lib/authGuard';
 import { generateRunnerApiKey } from '@/lib/runnerAuth';
 import { checkRateLimit, createRateLimitHeaders } from '@/lib/rateLimit';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 /**
  * POST /api/user/runner-key
@@ -51,7 +52,7 @@ export async function POST() {
       },
       { headers: createRateLimitHeaders(rate) }
     );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

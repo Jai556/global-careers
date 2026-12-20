@@ -3,6 +3,7 @@ import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { authenticateRunnerRequest } from '@/lib/runnerAuth';
 import { isAdminEmail } from '@/lib/security';
+import type { User } from '@prisma/client';
 
 export interface AuthGuardFailure {
   userId: '';
@@ -15,7 +16,7 @@ export interface AuthGuardFailure {
 export interface AuthGuardSuccess {
   userId: string;
   email: string;
-  user: any;
+  user: User;
   authType: 'session' | 'runner';
   errorResponse: null;
 }
@@ -38,7 +39,7 @@ function unauthorized(message = 'Authentication required. Please sign in with Go
  */
 export async function requireUserSession(): Promise<AuthGuardResult> {
   const session = await auth();
-  const sessionId = (session?.user as any)?.id as string | undefined;
+  const sessionId = session?.user?.id;
   const sessionEmail = session?.user?.email?.toLowerCase().trim();
 
   if (!sessionId && !sessionEmail) {

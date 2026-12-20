@@ -3,14 +3,11 @@ import { Search } from 'lucide-react';
 import CountryGrid from '../components/CountryGrid/CountryGrid';
 import JobCard from '../components/JobCard/JobCard';
 import { prisma } from '../lib/prisma';
-import { scheduleAutoSyncIfDue } from '../lib/ingestion/autoSync';
 import styles from './page.module.css';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Home() {
-  await scheduleAutoSyncIfDue();
-
   // Get 3 recent active jobs for the homepage
   const recentJobsRaw = await prisma.job.findMany({
     where: { is_expired: false },
@@ -27,8 +24,8 @@ export default async function Home() {
     
   // Get 3 high paying active jobs
   const highPayingJobsRaw = await prisma.job.findMany({
-    where: { is_expired: false },
-    orderBy: { salary_inr_max: 'desc' },
+    where: { is_expired: false, salary_disclosed: true, salary_inr_max: { not: null }, salary_period: { in: ['annual', 'year', 'yearly'] } },
+    orderBy: [{ salary_inr_max: 'desc' }, { job_id: 'asc' }],
     take: 3
   });
 
@@ -46,7 +43,7 @@ export default async function Home() {
         <div className={styles.heroContent}>
           <h1 className={styles.heroTitle}>Find Your Next Global Career</h1>
           <p className={styles.heroSubtitle}>
-            Discover top-tier roles from the world's most innovative companies. 
+            Discover top-tier roles from the world&apos;s most innovative companies.
             Relocate or work remotely.
           </p>
           

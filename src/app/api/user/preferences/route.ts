@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { parsePayThreshold } from '@/lib/compensation';
 import { requireUserSession } from '@/lib/authGuard';
 import { refreshAndPersistUserReadiness } from '@/lib/resume/saveReadinessSnapshot';
 
@@ -19,10 +20,19 @@ export async function PUT(req: NextRequest) {
       workModes,
       experienceLevel,
       minSalary,
+      minStipend,
       openToRelocate,
       alertsEnabled,
       visaOnly
     } = body;
+
+    const salary = parsePayThreshold(minSalary);
+    const stipend = parsePayThreshold(minStipend);
+    for (const [raw, parsed] of [[minSalary, salary], [minStipend, stipend]]) {
+      if (raw !== undefined && raw !== null && parsed === null) {
+        return NextResponse.json({ error: 'Pay thresholds must be positive whole rupee amounts.' }, { status: 400 });
+      }
+    }
 
     const updated = await prisma.userPreference.upsert({
       where: { userId: sessionUser.id },
@@ -31,7 +41,8 @@ export async function PUT(req: NextRequest) {
         preferredCities: Array.isArray(preferredCities) ? preferredCities : undefined,
         workModes: Array.isArray(workModes) ? workModes : undefined,
         experienceLevel: experienceLevel || undefined,
-        minSalary: minSalary !== undefined && minSalary !== null ? Number(minSalary) : undefined,
+        minSalary: minSalary === undefined ? undefined : salary,
+        minStipend: minStipend === undefined ? undefined : stipend,
         openToRelocate: openToRelocate !== undefined ? Boolean(openToRelocate) : undefined,
         alertsEnabled: alertsEnabled !== undefined ? Boolean(alertsEnabled) : undefined,
         visaOnly: visaOnly !== undefined ? Boolean(visaOnly) : undefined
@@ -42,7 +53,8 @@ export async function PUT(req: NextRequest) {
         preferredCities: Array.isArray(preferredCities) ? preferredCities : [],
         workModes: Array.isArray(workModes) ? workModes : ['remote', 'onsite', 'hybrid'],
         experienceLevel: experienceLevel || 'entry',
-        minSalary: minSalary ? Number(minSalary) : null,
+        minSalary: salary,
+        minStipend: stipend,
         openToRelocate: openToRelocate !== undefined ? Boolean(openToRelocate) : true,
         alertsEnabled: alertsEnabled !== undefined ? Boolean(alertsEnabled) : true,
         visaOnly: visaOnly !== undefined ? Boolean(visaOnly) : false
@@ -52,7 +64,8 @@ export async function PUT(req: NextRequest) {
     const readinessReport = await refreshAndPersistUserReadiness(sessionUser.id).catch(() => null);
 
     return NextResponse.json({ preferences: updated, readinessReport });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    console.error('[Preferences] Update failed', error);
+    return NextResponse.json({ error: 'Could not save preferences.' }, { status: 500 });
   }
 }

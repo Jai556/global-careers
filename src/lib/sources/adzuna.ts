@@ -2,6 +2,7 @@ import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from '.
 import { createCombinedSignal } from '../ingestion/shared';
 import { inferRemoteStatus } from './locationMapper';
 import { enrichNormalizedJob } from '../ingestion/enrichJob';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 // Adzuna covers India, US, UK, Germany, Netherlands, Australia, Canada, France, Singapore
 const ADZUNA_COUNTRIES = [
@@ -101,17 +102,17 @@ export const AdzunaAdapter: JobSourceAdapter = {
             });
 
             jobs.push(normalized);
-          } catch (e: any) {
-            warnings.push(`Adzuna: Error parsing job ${rawJob.id}: ${e.message}`);
+          } catch (e) {
+            warnings.push(`Adzuna: Error parsing job ${rawJob.id}: ${getErrorMessage(e)}`);
           }
         }
 
         await new Promise(r => setTimeout(r, 300));
 
-      } catch (e: any) {
+      } catch (e) {
         cleanup();
         if (context.signal?.aborted) throw e;
-        warnings.push(`Adzuna: Failed to fetch ${region.country}: ${e.message}`);
+        warnings.push(`Adzuna: Failed to fetch ${region.country}: ${getErrorMessage(e)}`);
       }
     }
 

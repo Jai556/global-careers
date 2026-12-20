@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import styles from '../AutoApplier/AutoApplierManager.module.css';
 import TelegramConnectCard from '../Telegram/TelegramConnectCard';
 import AdminOverviewPanel from './AdminOverviewPanel';
@@ -9,9 +9,18 @@ import {
   Download,
   ShieldCheck
 } from 'lucide-react';
+import { getErrorMessage } from '@/lib/errorMessage';
+
+type RunnerProfile = {
+  tosAcceptedAt: string | null;
+  automationConsentGivenAt: string | null;
+  hasRunnerToken: boolean;
+  lastRunnerSyncAt: string | null;
+  lastRunnerVersion: string | null;
+};
 
 export default function AdminRunnerTools() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<RunnerProfile | null>(null);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [generatedRunnerToken, setGeneratedRunnerToken] = useState<string | null>(null);
   const [generatingToken, setGeneratingToken] = useState(false);
@@ -21,24 +30,20 @@ export default function AdminRunnerTools() {
   const [automationConsent, setAutomationConsent] = useState(false);
   const [savingConsent, setSavingConsent] = useState(false);
 
-  const loadAdminProfile = useCallback(async () => {
-    try {
-      const profRes = await fetch('/api/user/profile');
-      if (profRes.ok) {
-        const profData = await profRes.json();
-        const u = profData?.user;
-        if (u) {
-          setUser(u);
-          setAcceptTos(Boolean(u.tosAcceptedAt));
-          setAutomationConsent(Boolean(u.automationConsentGivenAt));
-        }
-      }
-    } catch {}
-  }, []);
-
   useEffect(() => {
-    loadAdminProfile();
-  }, [loadAdminProfile]);
+    const request = new AbortController();
+    fetch('/api/user/profile', { signal: request.signal })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        const user: RunnerProfile | undefined = data?.user;
+        if (!user || request.signal.aborted) return;
+        setUser(user);
+        setAcceptTos(Boolean(user.tosAcceptedAt));
+        setAutomationConsent(Boolean(user.automationConsentGivenAt));
+      })
+      .catch(() => {});
+    return () => request.abort();
+  }, []);
 
   const handleUpdateAutomationConsent = async (enabled: boolean) => {
     setSavingConsent(true);
@@ -56,7 +61,7 @@ export default function AdminRunnerTools() {
       if (res.ok) {
         setAcceptTos(Boolean(data.tosAcceptedAt));
         setAutomationConsent(Boolean(data.automationConsentGivenAt));
-        setUser((prev: any) => (prev ? { ...prev, ...data } : prev));
+        setUser(prev => prev ? { ...prev, ...data } : prev);
         if (!enabled) {
           setGeneratedRunnerToken(null);
         }
@@ -67,8 +72,8 @@ export default function AdminRunnerTools() {
       } else {
         setMessage({ text: data.error || 'Could not update consent.', type: 'error' });
       }
-    } catch (err: any) {
-      setMessage({ text: err.message, type: 'error' });
+    } catch (err) {
+      setMessage({ text: getErrorMessage(err) || 'Request failed. Please try again.', type: 'error' });
     } finally {
       setSavingConsent(false);
     }
@@ -82,12 +87,12 @@ export default function AdminRunnerTools() {
       const data = await res.json();
       if (res.ok && data.key) {
         setGeneratedRunnerToken(data.key);
-        setUser((prev: any) => (prev ? { ...prev, hasRunnerToken: true } : prev));
+        setUser(prev => prev ? { ...prev, hasRunnerToken: true } : prev);
       } else {
         setMessage({ text: data.error || 'Could not generate runner key.', type: 'error' });
       }
-    } catch (err: any) {
-      setMessage({ text: err.message, type: 'error' });
+    } catch (err) {
+      setMessage({ text: getErrorMessage(err) || 'Request failed. Please try again.', type: 'error' });
     } finally {
       setGeneratingToken(false);
     }

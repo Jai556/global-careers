@@ -80,7 +80,7 @@ describe('Admin Users & Signups Endpoint (/api/admin/users)', () => {
     expect(json.stats.totalUsers).toBeGreaterThanOrEqual(2);
     expect(json.stats.newLast24h).toBeGreaterThanOrEqual(2);
 
-    const candidateRow = json.users.find((u: any) => u.email === regularEmail);
+    const candidateRow = json.users.find((u: { email: string }) => u.email === regularEmail);
     expect(candidateRow).toBeDefined();
     expect(candidateRow.hasResume).toBe(true);
     expect(candidateRow.hasTelegram).toBe(false);

@@ -16,6 +16,8 @@ interface TelegramConnectCardProps {
   onToggleVisaOnly?: (next: boolean) => void;
 }
 
+type TelegramStatus = { isLinked: boolean; botUsername?: string | null; deepLink?: string | null; chatId?: string | null };
+
 export default function TelegramConnectCard({
   title = 'Real-Time Startup Job Alerts via Telegram',
   subtitle = 'Get instant Telegram pings the moment matching Graduate, Backend, or Visa-Sponsored roles open on Greenhouse, Lever & Ashby startups.',
@@ -26,30 +28,35 @@ export default function TelegramConnectCard({
   onToggleVisaOnly
 }: TelegramConnectCardProps) {
   const { status: sessionStatus } = useSession();
-  const [telegramStatus, setTelegramStatus] = useState<any>(null);
+  const [telegramStatus, setTelegramStatus] = useState<TelegramStatus | null>(null);
   const [deepLink, setDeepLink] = useState('');
   const [pollingTelegram, setPollingTelegram] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  const loadTelegramStatus = useCallback(async () => {
+  const applyStatus = useCallback(async (res: Response, signal?: AbortSignal) => {
+    if (signal?.aborted || handleStaleUnauthorized(res.status) || !res.ok) return;
+    const status: TelegramStatus = await res.json();
+    if (signal?.aborted) return;
+    setTelegramStatus(status);
+    setDeepLink(status.deepLink || '');
+  }, []);
+
+  const loadTelegramStatus = async () => {
     try {
-      const res = await fetch('/api/telegram/link');
-      if (handleStaleUnauthorized(res.status)) return;
-      if (res.ok) {
-        const data = await res.json();
-        setTelegramStatus(data);
-        if (data?.deepLink) setDeepLink(data.deepLink);
-      }
+      await applyStatus(await fetch('/api/telegram/link'));
     } catch {
       // keep silent on passive status fetch
     }
-  }, []);
+  };
 
   useEffect(() => {
-    if (sessionStatus === 'authenticated') {
-      loadTelegramStatus();
-    }
-  }, [sessionStatus, loadTelegramStatus]);
+    if (sessionStatus !== 'authenticated') return;
+    const request = new AbortController();
+    fetch('/api/telegram/link', { signal: request.signal })
+      .then(res => applyStatus(res, request.signal))
+      .catch(() => {});
+    return () => request.abort();
+  }, [sessionStatus, applyStatus]);
 
   const handleCheckTelegram = async () => {
     setPollingTelegram(true);

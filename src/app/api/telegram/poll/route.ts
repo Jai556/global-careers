@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireUserSession } from '@/lib/authGuard';
+import { getErrorMessage } from '@/lib/errorMessage';
+
+type TelegramUpdate = { message?: { text?: string; chat?: { id?: number } } };
 
 /**
  * POST /api/telegram/poll
@@ -43,10 +46,10 @@ export async function POST() {
     }
 
     const data = await res.json();
-    const updates = Array.isArray(data?.result) ? data.result : [];
+    const updates: TelegramUpdate[] = Array.isArray(data?.result) ? data.result : [];
     const expectedText = `/start ${activeToken.token}`;
 
-    const matched = updates.find((u: any) => {
+    const matched = updates.find(u => {
       const txt = u?.message?.text?.trim();
       return txt === expectedText;
     });
@@ -74,7 +77,7 @@ export async function POST() {
     await prisma.telegramLinkToken.delete({ where: { id: activeToken.id } });
 
     return NextResponse.json({ isLinked: true, chatId });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

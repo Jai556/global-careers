@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRunnerRequest } from '@/lib/runnerAuth';
 import { createPresignedResumeViewUrl, isSafeResumeObjectKey } from '@/lib/r2';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,9 +46,9 @@ export async function GET(req: NextRequest) {
         }
       }
     );
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: error.message || 'Failed to generate resume download URL' },
+      { error: getErrorMessage(error) || 'Failed to generate resume download URL' },
       { status: 500 }
     );
   }

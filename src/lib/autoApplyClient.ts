@@ -1,3 +1,6 @@
+import { getErrorMessage } from '@/lib/errorMessage';
+import type { ApplicationRecord } from '@prisma/client';
+
 /**
  * Client helper to enqueue any job URL into the authenticated user's private Auto-Applier queue.
  */
@@ -6,7 +9,7 @@ export async function queueJobForUser(params: {
   title: string;
   url: string;
   jobId?: string;
-}): Promise<{ ok: boolean; needsAuth?: boolean; alreadyQueued?: boolean; error?: string; application?: any }> {
+}): Promise<{ ok: boolean; needsAuth?: boolean; alreadyQueued?: boolean; error?: string; application?: Omit<ApplicationRecord, 'appliedAt' | 'updatedAt'> & { appliedAt: string; updatedAt: string } }> {
   const { company, title, url, jobId } = params;
 
   try {
@@ -35,7 +38,7 @@ export async function queueJobForUser(params: {
       alreadyQueued: Boolean(appJson.alreadyQueued),
       application: appJson.application
     };
-  } catch (err: any) {
-    return { ok: false, error: err.message || 'Network error while queuing job' };
+  } catch (err) {
+    return { ok: false, error: getErrorMessage(err) || 'Network error while queuing job' };
   }
 }

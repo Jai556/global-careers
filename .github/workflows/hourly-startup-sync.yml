@@ -1,23 +1,54 @@
-name: Hourly Startup Job Monitor
+name: Job discovery and alerts
 
 on:
   schedule:
-    - cron: '0 * * * *'
+    - cron: '5 * * * *'
+    - cron: '10 9,15,21 * * *'
+    - cron: '25,45 * * * *'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   poll-startup-boards:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '5 * * * *'
     runs-on: ubuntu-latest
+    timeout-minutes: 7
     steps:
-      - name: Trigger batched startup board poll and Telegram alerts
+      - name: Refresh startup boards
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           APP_URL: ${{ secrets.APP_BASE_URL }}
         run: |
-          if [ -z "$CRON_SECRET" ] || [ -z "$APP_URL" ]; then
-            echo "CRON_SECRET or APP_BASE_URL secret not configured; skipping poll."
-            exit 0
-          fi
-          curl -fsS -X POST "${APP_URL%/}/api/cron/poll-boards?batch=40" \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
-            -H "Content-Type: application/json"
+          test -n "$CRON_SECRET" && test -n "$APP_URL" || { echo "::error::Set CRON_SECRET and APP_BASE_URL"; exit 1; }
+          curl --fail-with-body --silent --show-error --max-time 310 -X POST "${APP_URL%/}/api/cron/poll-boards?batch=48" \
+            -H "Authorization: Bearer ${CRON_SECRET}"
+
+  ingest-feeds:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '10 9,15,21 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Refresh general jobs feed
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ secrets.APP_BASE_URL }}
+        run: |
+          test -n "$CRON_SECRET" && test -n "$APP_URL" || { echo "::error::Set CRON_SECRET and APP_BASE_URL"; exit 1; }
+          curl --fail-with-body --silent --show-error --max-time 310 "${APP_URL%/}/api/cron/sync-jobs" \
+            -H "Authorization: Bearer ${CRON_SECRET}"
+
+  deliver-alerts:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '25,45 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Deliver pending Telegram alerts
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ secrets.APP_BASE_URL }}
+        run: |
+          test -n "$CRON_SECRET" && test -n "$APP_URL" || { echo "::error::Set CRON_SECRET and APP_BASE_URL"; exit 1; }
+          curl --fail-with-body --silent --show-error --max-time 190 -X POST "${APP_URL%/}/api/cron/job-alerts" \
+            -H "Authorization: Bearer ${CRON_SECRET}"

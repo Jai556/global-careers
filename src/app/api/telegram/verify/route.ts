@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { timingSafeSecretEqual } from '@/lib/security';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 /**
  * POST /api/telegram/verify
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
       userName: updatedUser.name || 'Applicant',
       email: updatedUser.email
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

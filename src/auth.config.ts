@@ -31,7 +31,7 @@ export const authConfig = {
       if (session.user) {
         const resolvedId = (token.sub || token.userId) as string | undefined;
         if (resolvedId) {
-          (session.user as any).id = resolvedId;
+          session.user.id = resolvedId;
         }
       }
       return session;

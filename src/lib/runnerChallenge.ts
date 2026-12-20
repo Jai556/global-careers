@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { authenticateRunnerRequest } from '@/lib/runnerAuth';
 import { createPresignedViewUrl } from '@/lib/r2';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
@@ -124,8 +125,8 @@ export async function createRunnerChallenge(
             data: { telegramMessageId }
           });
         }
-      } catch (err: any) {
-        console.warn('[Runner Challenge] Telegram notification send warning:', err.message);
+      } catch (err) {
+        console.warn('[Runner Challenge] Telegram notification send warning:', getErrorMessage(err));
       }
     }
 
@@ -138,8 +139,8 @@ export async function createRunnerChallenge(
       },
       { status: 201 }
     );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -212,8 +213,8 @@ export async function pollRunnerChallenge(
         ? { status: challenge.status, code: null, challengeType: 'QUESTION' }
         : { status: challenge.status, code: null }
     );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -233,7 +234,7 @@ export async function acknowledgeRunnerChallenge(
     });
 
     return NextResponse.json({ acknowledged: updated.count === 1 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

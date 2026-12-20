@@ -1,4 +1,5 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export const RemotiveAdapter: JobSourceAdapter = {
   name: 'Remotive',
@@ -104,13 +105,13 @@ export const RemotiveAdapter: JobSourceAdapter = {
           };
 
           jobs.push(normalized);
-        } catch (jobErr: any) {
-          warnings.push(`Remotive parsing error for job ${rawJob.id || 'unknown'}: ${jobErr.message}`);
+        } catch (jobErr) {
+          warnings.push(`Remotive parsing error for job ${rawJob.id || 'unknown'}: ${getErrorMessage(jobErr)}`);
         }
       }
 
-    } catch (err: any) {
-      warnings.push(`Remotive fetch error: ${err.message}`);
+    } catch (err) {
+      warnings.push(`Remotive fetch error: ${getErrorMessage(err)}`);
       throw err; // Re-throw to allow sync engine to mark fetch as completely failed
     }
 

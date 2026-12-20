@@ -3,8 +3,9 @@ import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { requireAdminSession } from '@/lib/authGuard';
 import { checkRateLimit, createRateLimitHeaders, extractClientIp } from '@/lib/rateLimit';
+import { getErrorMessage } from '@/lib/errorMessage';
 
-export const DEFAULT_SUPPORT_EMAIL = 'praveen13112004@gmail.com';
+const DEFAULT_SUPPORT_EMAIL = 'praveen13112004@gmail.com';
 const VALID_CATEGORIES = new Set(['bug', 'problem', 'suggestion', 'other']);
 
 function escapeHtml(value: string): string {
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
   try {
     const ip = extractClientIp(req);
     const session = await auth().catch(() => null);
-    const sessionUserId = (session?.user as any)?.id as string | undefined;
+    const sessionUserId = session?.user?.id;
 
     const rateKey = sessionUserId ? `contact:user:${sessionUserId}` : `contact:ip:${ip}`;
     const rateResult = await checkRateLimit({
@@ -135,8 +136,8 @@ export async function POST(req: NextRequest) {
             data: { deliveryStatus: 'EMAILED' }
           });
         }
-      } catch (err: any) {
-        console.warn('[Contact Resend Warning]:', err?.message || err);
+      } catch (err) {
+        console.warn('[Contact Resend Warning]:', getErrorMessage(err) || err);
       }
     }
 
@@ -180,9 +181,9 @@ export async function POST(req: NextRequest) {
       },
       { headers: createRateLimitHeaders(rateResult) }
     );
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: error?.message || 'Could not submit your message right now.' },
+      { error: getErrorMessage(error) || 'Could not submit your message right now.' },
       { status: 500 }
     );
   }

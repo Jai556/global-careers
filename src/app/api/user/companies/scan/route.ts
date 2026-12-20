@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { validateSafeUrl, detectAtsFromUrl, isLoginGatedPortalUrl } from '@/lib/security/urlValidator';
+import { validateSafeUrl, parsePublicHttpUrl, detectAtsFromUrl, isLoginGatedPortalUrl } from '@/lib/security/urlValidator';
 import { requireUserSession } from '@/lib/authGuard';
+import { fetchCareerPage } from '@/lib/security/fetchCareerPage';
+import { checkRateLimit } from '@/lib/rateLimit';
 import {
   discoverEmbeddedAtsUrlFromHtml,
   fetchAtsBoardJobs,
@@ -55,6 +57,9 @@ export async function POST(req: NextRequest) {
     const { user: sessionUser, errorResponse } = await requireUserSession();
     if (errorResponse || !sessionUser) return errorResponse!;
 
+    const rate = await checkRateLimit({ key: 'company-scan:' + sessionUser.id, limit: 15, windowMs: 60_000 });
+    if (!rate.allowed) return NextResponse.json({ error: 'Too many scans. Try again in a minute.' }, { status: 429 });
+
     const body = await req.json();
     const { careerUrl, targetRoles = ['Software Engineer', 'SDE', 'Backend', 'Developer'] } = body;
 
@@ -91,21 +96,9 @@ export async function POST(req: NextRequest) {
 
     // Fallback or Custom Career Website HTML / Embedded ATS / JSON-LD scanner
     if (rawJobs.length === 0) {
-      const pageRes = await fetch(cleanUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-          Accept: 'text/html,application/xhtml+xml'
-        },
-        signal: AbortSignal.timeout(15000)
-      });
-
-      if (pageRes.ok) {
-        if (pageRes.url && !(await validateSafeUrl(pageRes.url))) {
-          return NextResponse.json({ error: 'This career page redirected to an invalid or unsupported destination.' }, { status: 400 });
-        }
-
-        const html = await pageRes.text();
-        const pageUrl = pageRes.url || cleanUrl;
+      const page = await fetchCareerPage(cleanUrl);
+      if (page) {
+        const { html, url: pageUrl } = page;
 
         // 1. Discover embedded Greenhouse/Lever/Ashby board URL (e.g. paytm.com/careers -> jobs.lever.co/paytm)
         const embeddedAtsUrl = discoverEmbeddedAtsUrlFromHtml(html, pageUrl);
@@ -185,8 +178,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const rolesList = Array.isArray(targetRoles) ? targetRoles : [];
+    const rolesList = Array.isArray(targetRoles) ? targetRoles.filter((role): role is string => typeof role === 'string').slice(0, 30) : [];
     const formatted: ScannedVacancy[] = rawJobs
+      .filter(j => Boolean(parsePublicHttpUrl(j.url)))
       .map(j => ({
         ...j,
         matchesRole: scoreRoleMatch(j.title, rolesList)
@@ -201,8 +195,8 @@ export async function POST(req: NextRequest) {
       totalFound: rawJobs.length,
       jobs: formatted
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Company Scan Error]:', error);
-    return NextResponse.json({ error: error.message || 'Failed to scan career URL' }, { status: 500 });
+    return NextResponse.json({ error: 'Could not read the career page. Check the URL and try again.' }, { status: 502 });
   }
 }

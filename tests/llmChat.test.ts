@@ -27,9 +27,9 @@ describe('FIX 2: Web LLM client (@google/genai + HF Router fallback)', () => {
       {
         geminiFactory: () => ({
           models: {
-            generateContent: async (params: any) => {
+            generateContent: async (params) => {
               observedModel = params.model;
-              observedSystem = params.config?.systemInstruction;
+              observedSystem = typeof params.config?.systemInstruction === 'string' ? params.config.systemInstruction : '';
               return { text: 'Yes, Stripe offers visa sponsorship for this role.' };
             }
           }
@@ -54,9 +54,9 @@ describe('FIX 2: Web LLM client (@google/genai + HF Router fallback)', () => {
 
     let routerUrl = '';
     let routerAuth = '';
-    let routerBody: any = null;
+    let routerBody = { model: "", messages: [] as { role: string; content: string }[] };
 
-    const fakeFetch: typeof fetch = (async (url: any, init?: RequestInit) => {
+    const fakeFetch: typeof fetch = async (url, init) => {
       routerUrl = String(url);
       const headers = (init?.headers || {}) as Record<string, string>;
       routerAuth = headers.Authorization;
@@ -67,7 +67,7 @@ describe('FIX 2: Web LLM client (@google/genai + HF Router fallback)', () => {
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
-    }) as typeof fetch;
+    };
 
     const result = await generateJobChatReply(
       [{ role: 'user', content: 'What skills are needed?' }],

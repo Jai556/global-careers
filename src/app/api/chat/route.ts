@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
-import { generateJobChatReply, JobChatContext } from '@/lib/llmClient';
+import { generateJobChatReply, type ChatMessage, type JobChatContext } from '@/lib/llmClient';
 import { checkRateLimit, createRateLimitHeaders, extractClientIp } from '@/lib/rateLimit';
 import { scoreJobForResume } from '@/lib/resume/analyzeResume';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 const MAX_MESSAGES = 10;
 const MAX_USER_MESSAGE_CHARS = 1500;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 
-function sanitizeClientJobContext(raw: any): JobChatContext {
-  if (!raw || typeof raw !== 'object') return {};
+function sanitizeClientJobContext(input: unknown): JobChatContext {
+  if (!input || typeof input !== 'object') return {};
+  const raw = input as Record<string, unknown>;
   return {
     company_name: typeof raw.company_name === 'string' ? raw.company_name.slice(0, 120) : undefined,
     job_title: typeof raw.job_title === 'string' ? raw.job_title.slice(0, 160) : undefined,
@@ -32,7 +34,7 @@ export async function POST(req: NextRequest) {
     let sessionUserId: string | null = null;
     try {
       const session = await auth();
-      sessionUserId = (session?.user as any)?.id || null;
+      sessionUserId = session?.user?.id || null;
       if (!sessionUserId && session?.user?.email) {
         const u = await prisma.user.findUnique({
           where: { email: session.user.email.toLowerCase().trim() },
@@ -69,7 +71,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const normalizedMessages = [];
+    const normalizedMessages: ChatMessage[] = [];
     for (const msg of messages) {
       const role = msg?.role === 'user' || msg?.role === 'assistant' || msg?.role === 'model' ? msg.role : 'user';
       const content = typeof msg?.content === 'string' ? msg.content : '';
@@ -174,7 +176,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const reply = await generateJobChatReply(normalizedMessages as any, resolvedJobContext);
+    const reply = await generateJobChatReply(normalizedMessages, resolvedJobContext);
     return NextResponse.json(
       {
         content: reply.content,
@@ -184,8 +186,8 @@ export async function POST(req: NextRequest) {
       },
       { headers: createRateLimitHeaders(rate) }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Chat API Error]:', error);
-    return NextResponse.json({ error: error.message || 'Chat request failed' }, { status: 500 });
+    return NextResponse.json({ error: getErrorMessage(error) || 'Chat request failed' }, { status: 500 });
   }
 }

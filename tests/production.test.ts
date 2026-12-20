@@ -1,3 +1,4 @@
+import type { S3Client } from '@aws-sdk/client-s3';
 import crypto from 'crypto';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -34,7 +35,7 @@ describe('Production Reliability, Scaling & Client Safety Controls', () => {
   const originalEnv = { ...process.env };
 
   let userId = '';
-  let userEmail = `prod_user_${runId}@example.com`;
+  const userEmail = `prod_user_${runId}@example.com`;
   let runnerKey = '';
   const tgChatId = `99${runId.replace(/[^0-9]/g, '').slice(0, 7) || '1234567'}`;
   const createdSourceNames: string[] = [];
@@ -437,7 +438,7 @@ describe('Production Reliability, Scaling & Client Safety Controls', () => {
 
     const live = await getExchangeRatesToInr({
       forceRefresh: true,
-      fetchFn: mockFrankfurterFetch as any
+      fetchFn: mockFrankfurterFetch
     });
     expect(live.source).toBe('frankfurter_ecb');
     expect(live.fixingDate).toBe('2026-12-01');
@@ -454,9 +455,9 @@ describe('Production Reliability, Scaling & Client Safety Controls', () => {
     clearForexMemoryCache();
     const offlineSnap = await getExchangeRatesToInr({
       forceRefresh: true,
-      fetchFn: (async () => {
+      fetchFn: async () => {
         throw new Error('Network unreachable');
-      }) as any
+      }
     });
     expect(offlineSnap.source).toBe('static_fallback');
     expect((await convertToINR(100, 'USD', offlineSnap)).inrAmount).toBe(8450);
@@ -497,9 +498,9 @@ describe('Production Reliability, Scaling & Client Safety Controls', () => {
     });
     const pdfBytes = Buffer.from(await pdfDoc.save());
 
-    const sentCommands: Array<{ cmd: string; input: any }> = [];
+    const sentCommands: { cmd: string; input: { Prefix?: string; Key?: string } }[] = [];
     const mockR2Client = {
-      send: async (command: any) => {
+      send: async (command: { input: { Prefix?: string; Key?: string } }) => {
         const name = command?.constructor?.name || '';
         sentCommands.push({ cmd: name, input: command?.input });
         if (name === 'ListObjectsV2Command') {
@@ -521,7 +522,7 @@ describe('Production Reliability, Scaling & Client Safety Controls', () => {
     validForm.append('resume', new File([pdfBytes], 'candidate.pdf', { type: 'application/pdf' }));
     const okRes = await handleUserResumeUpload(
       new NextRequest('http://localhost/api/user/resume', { method: 'POST', body: validForm }),
-      { r2Client: mockR2Client as any }
+      { r2Client: mockR2Client as unknown as Pick<S3Client, 'send'> }
     );
     expect(okRes.status).toBe(200);
     const okJson = await okRes.json();
@@ -543,7 +544,7 @@ describe('Production Reliability, Scaling & Client Safety Controls', () => {
     expect(runnerResumeJson.expiresInSeconds).toBe(300);
 
     // 5. Account R2 deletion removes BOTH proofs/<userId>/ and resumes/<userId>/
-    const delSummary = await deleteAllUserR2Objects(userId, mockR2Client as any);
+    const delSummary = await deleteAllUserR2Objects(userId, mockR2Client as unknown as Pick<S3Client, 'send'>);
     expect(delSummary.proofsDeleted).toBe(1);
     expect(delSummary.resumesDeleted).toBe(1);
     expect(delSummary.deletedCount).toBe(2);

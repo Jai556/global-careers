@@ -1,3 +1,5 @@
+import type { ChatMessage, JobChatContext } from '@/lib/llmClient';
+import type { S3Client } from '@aws-sdk/client-s3';
 import crypto from 'crypto';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -5,7 +7,7 @@ import { PDFDocument, StandardFonts } from 'pdf-lib';
 
 const { mockAuth, mockGenerateReply } = vi.hoisted(() => ({
   mockAuth: vi.fn(),
-  mockGenerateReply: vi.fn(async (_msgs: any, jobContext: any) => ({
+  mockGenerateReply: vi.fn(async (_msgs: ChatMessage[], jobContext: JobChatContext) => ({
     content: jobContext?.candidateResume?.resumeText
       ? `Based on your resume (${jobContext.candidateResume.matchScore}% match), Full Stack / Backend roles fit best and you should apply.`
       : 'General role summary without resume.',
@@ -112,7 +114,7 @@ describe('Resume Upload Auto-Fill, Preferences Recommendation & AI Resume Chat',
 
     const res = await handleUserResumeUpload(
       new NextRequest('http://localhost/api/user/resume', { method: 'POST', body: form }),
-      { r2Client: mockR2 as any }
+      { r2Client: mockR2 as Pick<S3Client, 'send'> }
     );
     expect(res.status).toBe(200);
     const json = await res.json();
@@ -125,7 +127,7 @@ describe('Resume Upload Auto-Fill, Preferences Recommendation & AI Resume Chat',
     expect(json.preferences.preferredCities).toContain('Bengaluru');
     expect(json.preferences.targetRoles).toContain('Full Stack Developer');
     expect(Array.isArray(json.matchedJobs)).toBe(true);
-    expect(json.matchedJobs.some((j: any) => j.job_id === jobId)).toBe(true);
+    expect(json.matchedJobs.some((j: { job_id: string }) => j.job_id === jobId)).toBe(true);
 
     const dbUser = await prisma.user.findUnique({
       where: { id: userId },
@@ -175,7 +177,7 @@ describe('Resume Upload Auto-Fill, Preferences Recommendation & AI Resume Chat',
     expect(recRes.status).toBe(200);
     const recJson = await recRes.json();
     expect(recJson.recommendation.targetRoles.length).toBeGreaterThan(0);
-    expect(recJson.matchedJobs.some((j: any) => j.job_id === jobId)).toBe(true);
+    expect(recJson.matchedJobs.some((j: { job_id: string }) => j.job_id === jobId)).toBe(true);
 
     // Now /api/chat must include the candidate's resume + match score for Gemini suitability advice
     const chatRes = await postChat(

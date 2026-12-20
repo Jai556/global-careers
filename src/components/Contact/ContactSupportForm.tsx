@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { Bug, AlertTriangle, Lightbulb, HelpCircle, Send, Mail, CheckCircle2, ExternalLink } from 'lucide-react';
 import styles from './ContactSupportForm.module.css';
@@ -17,8 +17,10 @@ const CATEGORIES = [
 export default function ContactSupportForm() {
   const { data: session } = useSession();
   const [category, setCategory] = useState<'bug' | 'problem' | 'suggestion' | 'other'>('bug');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [enteredName, setName] = useState<string>();
+  const [enteredEmail, setEmail] = useState<string>();
+  const name = enteredName ?? session?.user?.name ?? '';
+  const email = enteredEmail ?? session?.user?.email ?? '';
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -28,13 +30,6 @@ export default function ContactSupportForm() {
     deliveredViaEmail?: boolean;
     mailtoUrl?: string;
   } | null>(null);
-
-  useEffect(() => {
-    if (session?.user) {
-      if (session.user.name && !name) setName(session.user.name);
-      if (session.user.email && !email) setEmail(session.user.email);
-    }
-  }, [session, name, email]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

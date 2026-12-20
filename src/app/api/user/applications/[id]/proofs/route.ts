@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireUserSession } from '@/lib/authGuard';
 import { createPresignedViewUrl, isSafeProofObjectKey } from '@/lib/r2';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 /**
  * GET /api/user/applications/[id]/proofs
@@ -50,7 +51,7 @@ export async function GET(
         }
       }
     );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to resolve proof URLs' }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Failed to resolve proof URLs' }, { status: 500 });
   }
 }

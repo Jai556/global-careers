@@ -4,6 +4,8 @@ import { requireUserSession } from '@/lib/authGuard';
 import { sanitizeUserForClient } from '@/lib/auth/getAuthenticatedUser';
 import { computeFingerprint, isAdminEmail } from '@/lib/security';
 import { refreshAndPersistUserReadiness } from '@/lib/resume/saveReadinessSnapshot';
+import { getErrorMessage } from '@/lib/errorMessage';
+import type { ResumeReadinessReport } from '@/lib/resume/readinessAudit';
 
 /**
  * GET /api/user/profile
@@ -28,7 +30,7 @@ export async function GET() {
       }
     });
 
-    let readinessReport: any = null;
+    let readinessReport: ResumeReadinessReport | null = null;
     if (user?.readinessReportJson) {
       try {
         readinessReport = JSON.parse(user.readinessReportJson);
@@ -44,8 +46,8 @@ export async function GET() {
       readinessReport,
       isAdmin: isAdminEmail(sessionUser.email)
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -166,7 +168,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ user: sanitizeUserForClient(user), readinessReport });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

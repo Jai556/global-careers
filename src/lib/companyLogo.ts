@@ -34,7 +34,7 @@ export function extractCompanyDomain(
     try {
       const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
       const parsed = new URL(normalized);
-      let host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
 
       // For ATS links without a custom companyWebsite, infer company domain only if obvious?
       // Otherwise skip generic ATS hosts so monogram fallback renders cleanly.

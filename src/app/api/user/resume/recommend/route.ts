@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireUserSession } from '@/lib/authGuard';
 import { analyzeResumeAndPreferences, scoreJobForResume } from '@/lib/resume/analyzeResume';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -98,7 +99,7 @@ export async function POST(req: NextRequest) {
       recommendation,
       matchedJobs
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Could not analyze resume.' }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Could not analyze resume.' }, { status: 500 });
   }
 }

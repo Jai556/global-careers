@@ -80,3 +80,17 @@
     margin-bottom: 1rem;
   }
 }
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.pagination a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  padding: 0.5rem 0;
+}

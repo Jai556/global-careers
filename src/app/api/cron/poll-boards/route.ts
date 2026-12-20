@@ -21,11 +21,11 @@ async function handlePollRequest(request: NextRequest) {
   const batchSize = batchParam ? Math.min(80, Math.max(1, Number(batchParam) || 35)) : 35;
 
   try {
-    const summary = await pollWatchedBoardsBatch({ batchSize });
-    return NextResponse.json(summary, { status: 200 });
-  } catch (error: any) {
+    const summary = await pollWatchedBoardsBatch({ batchSize, dispatchAlerts: false });
+    return NextResponse.json(summary, { status: summary.boardsFailed > 0 ? 503 : 200 });
+  } catch (error) {
     return NextResponse.json(
-      { error: error?.message || 'Startup board poll failed' },
+      { error: error instanceof Error ? error.message : 'Startup board poll failed' },
       { status: 500 }
     );
   }

@@ -1,8 +1,10 @@
+import { ashbyCompensation } from '../compensation';
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
 import { createCombinedSignal } from '../ingestion/shared';
 import { inferMappedLocation, inferRemoteStatus } from './locationMapper';
 import { enrichNormalizedJob } from '../ingestion/enrichJob';
 import { normalizeAshbyApplyUrl } from '../companyScanner';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 const ASHBY_COMPANIES = [
   { name: 'Linear', slug: 'linear', website: 'linear.app' },
@@ -76,12 +78,7 @@ export const AshbyAdapter: JobSourceAdapter = {
                   location: locationName,
                   locationOriginal: locationName,
                   remoteStatus,
-                  salaryDisclosed: false,
-                  salaryTextOriginal: null,
-                  salaryMin: null,
-                  salaryMax: null,
-                  salaryCurrency: null,
-                  salaryPeriod: 'not_disclosed',
+                  ...ashbyCompensation(rawJob.compensation),
                   experienceRequired: 'Experience Required',
                   educationRequired: 'Degree Preferred',
                   skills: [],
@@ -99,10 +96,10 @@ export const AshbyAdapter: JobSourceAdapter = {
                 })
               );
             }
-          } catch (e: any) {
+          } catch (e) {
             cleanup();
             if (context.signal?.aborted) throw e;
-            localWarnings.push(`Ashby: Failed ${company.name}: ${e?.message || e}`);
+            localWarnings.push(`Ashby: Failed ${company.name}: ${getErrorMessage(e) || e}`);
           }
           return { jobs: localJobs, warnings: localWarnings };
         })

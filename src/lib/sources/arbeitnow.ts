@@ -2,6 +2,7 @@ import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from '.
 import { generateDeterministicId } from '../ingestion/shared';
 import { inferMappedLocation } from './locationMapper';
 import { enrichNormalizedJob, stripHtml } from '../ingestion/enrichJob';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export const ArbeitnowAdapter: JobSourceAdapter = {
   name: 'Arbeitnow',
@@ -94,13 +95,13 @@ export const ArbeitnowAdapter: JobSourceAdapter = {
           });
 
           jobs.push(normalized);
-        } catch (jobErr: any) {
-          warnings.push(`Arbeitnow parsing error for job ${rawJob.slug || 'unknown'}: ${jobErr.message}`);
+        } catch (jobErr) {
+          warnings.push(`Arbeitnow parsing error for job ${rawJob.slug || 'unknown'}: ${getErrorMessage(jobErr)}`);
         }
       }
 
-    } catch (err: any) {
-      warnings.push(`Arbeitnow fetch error: ${err.message}`);
+    } catch (err) {
+      warnings.push(`Arbeitnow fetch error: ${getErrorMessage(err)}`);
       throw err; // Re-throw to allow sync engine to mark fetch as completely failed
     }
 

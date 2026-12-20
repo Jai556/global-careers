@@ -48,7 +48,7 @@ describe('Company portal classification and multi-ATS scanner', () => {
     const embedded = discoverEmbeddedAtsUrlFromHtml(html, 'https://paytm.com/careers/');
     expect(embedded).toBe('https://jobs.lever.co/paytm');
 
-    const fakeFetch: typeof fetch = (async (url: any) => {
+    const fakeFetch: typeof fetch = async url => {
       expect(String(url)).toBe('https://api.lever.co/v0/postings/paytm?mode=json');
       return new Response(
         JSON.stringify([
@@ -60,7 +60,7 @@ describe('Company portal classification and multi-ATS scanner', () => {
         ]),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
-    }) as typeof fetch;
+    };
 
     const jobs = await fetchAtsBoardJobs(embedded!, detectAtsFromUrl(embedded!), fakeFetch);
     expect(jobs.length).toBe(1);

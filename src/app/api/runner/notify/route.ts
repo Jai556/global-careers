@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRunnerRequest } from '@/lib/runnerAuth';
 import { createPresignedViewUrl } from '@/lib/r2';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 /**
  * POST /api/runner/notify
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
 
     const tgData = await tgRes.json().catch(() => ({}));
     return NextResponse.json({ sent: Boolean(tgData?.ok) }, { status: 200 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Notification error' }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Notification error' }, { status: 500 });
   }
 }

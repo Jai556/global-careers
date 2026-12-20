@@ -1,3 +1,4 @@
+import type { S3Client } from '@aws-sdk/client-s3';
 import crypto from 'crypto';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -204,8 +205,8 @@ describe('Comprehensive Security, IDOR, Rate-Limit, Crypto & DPDP/GDPR Suite', (
       }),
       presignUpload(new NextRequest('http://localhost/api/runner/uploads/presign', { method: 'POST', body: '{}' })),
       getTgLink(),
-      adminSync(),
-      getSyncLogs()
+      adminSync(new NextRequest('http://localhost/api/admin/sync', { method: 'POST' })),
+      getSyncLogs(new Request('http://localhost/api/cron/sync-logs'))
     ];
 
     const responses = await Promise.all(calls);
@@ -275,8 +276,8 @@ describe('Comprehensive Security, IDOR, Rate-Limit, Crypto & DPDP/GDPR Suite', (
   it('enforces 403 on admin endpoints for non-admin sessions and grants access for ADMIN_EMAILS', async () => {
     // Non-admin user -> 403
     mockAuth.mockResolvedValue({ user: { id: userAId, email: emailA } });
-    expect((await getSyncLogs()).status).toBe(403);
-    expect((await adminSync()).status).toBe(403);
+    expect((await getSyncLogs(new Request('http://localhost/api/cron/sync-logs'))).status).toBe(403);
+    expect((await adminSync(new NextRequest('http://localhost/api/admin/sync', { method: 'POST' }))).status).toBe(403);
 
     const userMeta = await (await getSessionMeta()).json();
     expect(userMeta.isAdmin).toBe(false);
@@ -289,7 +290,7 @@ describe('Comprehensive Security, IDOR, Rate-Limit, Crypto & DPDP/GDPR Suite', (
     expect(adminMeta.isAdmin).toBe(true);
     const adminProfile = await (await getProfile()).json();
     expect(adminProfile.isAdmin).toBe(true);
-    expect((await getSyncLogs()).status).toBe(200);
+    expect((await getSyncLogs(new Request('http://localhost/api/cron/sync-logs'))).status).toBe(200);
   });
 
   it('enforces Postgres serverless rate limit on guest /api/chat requests (5 allowed, 6th returns 429 + Retry-After)', async () => {
@@ -450,9 +451,9 @@ describe('Comprehensive Security, IDOR, Rate-Limit, Crypto & DPDP/GDPR Suite', (
     expect(badDel.status).toBe(400);
 
     // Verify R2 prefix deletion helper against mock S3 client
-    const sentCommands: any[] = [];
+    const sentCommands: object[] = [];
     const mockS3 = {
-      send: async (cmd: any) => {
+      send: async (cmd: object) => {
         sentCommands.push(cmd);
         if (cmd.constructor.name === 'ListObjectsV2Command') {
           return {
@@ -463,7 +464,7 @@ describe('Comprehensive Security, IDOR, Rate-Limit, Crypto & DPDP/GDPR Suite', (
         return {};
       }
     };
-    const r2Cleanup = await deleteAllUserProofs(lifecycleUserId, mockS3 as any);
+    const r2Cleanup = await deleteAllUserProofs(lifecycleUserId, mockS3 as unknown as Pick<S3Client, 'send'>);
     expect(r2Cleanup.deletedCount).toBe(1);
     expect(sentCommands.length).toBe(2);
 

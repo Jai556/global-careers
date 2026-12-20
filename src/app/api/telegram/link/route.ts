@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { requireUserSession } from '@/lib/authGuard';
 import { checkRateLimit, createRateLimitHeaders } from '@/lib/rateLimit';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 async function resolveBotUsername(): Promise<string> {
   if (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME) {
@@ -87,8 +88,8 @@ export async function GET() {
       expiresAt: expiresAt.toISOString(),
       deepLink
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -107,7 +108,7 @@ export async function DELETE() {
     });
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

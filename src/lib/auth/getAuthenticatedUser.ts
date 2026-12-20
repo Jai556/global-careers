@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { requireUserSession } from '@/lib/authGuard';
 import { authenticateRunnerRequest } from '@/lib/runnerAuth';
+import type { User } from '@prisma/client';
 
 export async function requireSessionUser() {
   const res = await requireUserSession();
@@ -14,7 +15,7 @@ export async function authenticateRunnerToken(req: NextRequest) {
 /**
  * Strips private server-only credential fields before returning user objects to API clients.
  */
-export function sanitizeUserForClient(user: any) {
+export function sanitizeUserForClient<T extends User>(user: T | null) {
   if (!user) return null;
   const { runnerApiKeyHash, fingerprintHash, ...safeUser } = user;
   return {

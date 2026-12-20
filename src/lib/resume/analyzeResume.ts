@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { inferExperienceLevelFromText, inferRolesFromResume, type ParsedResumeResult } from './parseResume';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export interface ResumePreferenceRecommendation {
   targetRoles: string[];
@@ -233,8 +234,8 @@ ${resumeText.slice(0, 6000)}`;
 
       const result = response?.text ? normalizeAiPayload(response.text) : null;
       if (result) return result;
-    } catch (err: any) {
-      console.warn('[AI Resume Analyzer Gemini Fallback]:', err?.message || err);
+    } catch (err) {
+      console.warn('[AI Resume Analyzer Gemini Fallback]:', getErrorMessage(err) || err);
     }
   }
 
@@ -259,8 +260,8 @@ ${resumeText.slice(0, 6000)}`;
         const result = typeof hfText === 'string' ? normalizeAiPayload(hfText) : null;
         if (result) return result;
       }
-    } catch (err: any) {
-      console.warn('[AI Resume Analyzer HF Fallback]:', err?.message || err);
+    } catch (err) {
+      console.warn('[AI Resume Analyzer HF Fallback]:', getErrorMessage(err) || err);
     }
   }
 

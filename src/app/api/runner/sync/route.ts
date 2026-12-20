@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { authenticateRunnerRequest } from '@/lib/runnerAuth';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 /**
  * POST /api/runner/sync
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest) {
       targetCompanies: user.targetCompanies,
       queuedJobs: user.applications
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { timingSafeSecretEqual } from '@/lib/security';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 async function sendTelegramMessage(chatId: string | number, text: string) {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
@@ -227,8 +228,8 @@ export async function POST(req: NextRequest) {
       `You have ${activePending.length} active requests:\n${companiesList}\n\nPlease swipe-reply directly to the specific message.`
     );
     return NextResponse.json({ ok: true, disambiguationRequired: true, pendingCount: activePending.length });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Telegram Webhook Error]:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

@@ -24,9 +24,11 @@ import {
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const { data: session, status } = useSession();
+  const email = session?.user?.email;
+  const isAdmin = status === 'authenticated' && Boolean(email) && adminEmail === email;
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -39,18 +41,17 @@ export default function Header() {
   }, []);
 
   useEffect(() => {
-    if (status === 'authenticated') {
-      fetch('/api/user/session-meta')
-        .then(res => {
-          if (handleStaleUnauthorized(res.status)) return null;
-          return res.ok ? res.json() : null;
-        })
-        .then(data => setIsAdmin(Boolean(data?.isAdmin)))
-        .catch(() => setIsAdmin(false));
-    } else {
-      setIsAdmin(false);
-    }
-  }, [status]);
+    if (status !== 'authenticated' || !email) return;
+    const request = new AbortController();
+    fetch('/api/user/session-meta', { signal: request.signal })
+      .then(res => {
+        if (request.signal.aborted || handleStaleUnauthorized(res.status)) return null;
+        return res.ok ? res.json() : null;
+      })
+      .then(data => { if (!request.signal.aborted) setAdminEmail(data?.isAdmin ? email : null); })
+      .catch(() => { if (!request.signal.aborted) setAdminEmail(null); });
+    return () => request.abort();
+  }, [status, email]);
 
   return (
     <header className={styles.header}>

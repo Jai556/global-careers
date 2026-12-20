@@ -28,10 +28,10 @@ export async function GET(request: NextRequest) {
 
   try {
     const summary = await runJobIngestion({ sourceFilter: sourceParam });
-    return NextResponse.json(summary, { status: 200 });
-  } catch (error: any) {
+    return NextResponse.json(summary, { status: summary.status === 'failed' || summary.status === 'partial' ? 503 : 200 });
+  } catch (error) {
     return NextResponse.json(
-      { error: error.message || 'Cron job ingestion failed' },
+      { error: error instanceof Error ? error.message : 'Cron job ingestion failed' },
       { status: 500 }
     );
   }

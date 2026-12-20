@@ -6,11 +6,12 @@ import { inferMappedLocation, inferRemoteStatus } from '@/lib/sources/locationMa
 import { stripHtml } from '@/lib/ingestion/enrichJob';
 import { upsertJob } from '@/lib/ingestion/upsertJob';
 import { getExchangeRatesToInr } from '@/lib/ingestion/forex';
-import { dispatchTelegramAlertsForJobs } from '@/lib/alerts/dispatchTelegramAlerts';
+import { dispatchTelegramAlertsForJobs, type DispatchAlertsSummary } from '@/lib/alerts/dispatchTelegramAlerts';
 import { acquireDbLease, type DbLeaseHandle } from '@/lib/rateLimit';
 
 export const BOARD_POLLER_ADVISORY_LOCK_ID = 84729104;
-const MAX_CONSECUTIVE_FAILURES = 10;
+const CURATED_BOARDS = new Set(STARTUP_BOARDS_SEED.map(board => board.boardUrl));
+const GENERAL_SOURCE_NAMES = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby' } as const;
 
 export interface PollBoardsOptions {
   batchSize?: number;
@@ -19,6 +20,7 @@ export interface PollBoardsOptions {
   fetchImpl?: typeof fetch;
   now?: Date;
   sendAlerts?: boolean;
+  dispatchAlerts?: boolean;
   acquireAdvisoryLock?: () => Promise<boolean>;
   releaseAdvisoryLock?: () => Promise<void>;
 }
@@ -28,6 +30,7 @@ export interface PollBoardsSummary {
   boardsPolled: number;
   boardsSkippedUnchanged: number;
   boardsFailed: number;
+  jobsExpired?: number;
   jobsUpserted: number;
   newlyCreatedJobs: number;
   alertsSent: number;
@@ -39,9 +42,6 @@ export interface PollBoardsSummary {
  * operational polling cursors or user-configured board toggles.
  */
 export async function seedWatchedBoardsIfNeeded(): Promise<number> {
-  const existingCount = await prisma.watchedBoard.count();
-  if (existingCount > 0) return 0;
-
   const result = await prisma.watchedBoard.createMany({
     data: STARTUP_BOARDS_SEED.map(seed => ({
       companyName: seed.companyName,
@@ -66,7 +66,7 @@ export async function seedWatchedBoardsIfNeeded(): Promise<number> {
  */
 export function computeBoardJobsHash(items: ScannedJobItem[]): string {
   const normalized = items
-    .map(i => `${i.id || i.url}|${i.title}|${i.location}`)
+    .map(i => JSON.stringify([i.id, i.url, i.title, i.location, i.description, i.workplaceType, i.employmentType, i.isRemote, i.publishedAt, i.compensation]))
     .sort()
     .join('\n');
   return crypto.createHash('sha256').update(normalized).digest('hex');
@@ -133,11 +133,12 @@ export async function pollWatchedBoardsBatch(
 
     const monitorSource = await prisma.jobSource.upsert({
       where: { name: 'StartupMonitor' },
-      update: { enabled: true },
+      update: { lastAttemptAt: now },
       create: {
         name: 'StartupMonitor',
         baseUrl: 'https://boards-api.greenhouse.io',
-        enabled: true
+        enabled: true,
+        lastAttemptAt: now
       }
     });
 
@@ -150,79 +151,56 @@ export async function pollWatchedBoardsBatch(
       take: batchSize
     });
 
-    if (boards.length === 0) {
-      return {
-        status: 'completed',
-        boardsPolled: 0,
-        boardsSkippedUnchanged: 0,
-        boardsFailed: 0,
-        jobsUpserted: 0,
-        newlyCreatedJobs: 0,
-        alertsSent: 0,
-        skippedDuplicateAlerts: 0
-      };
-    }
-
-    const ratesSnapshot = await getExchangeRatesToInr();
-    const createdJobsForAlerts: any[] = [];
+    const ratesSnapshot = boards.length ? await getExchangeRatesToInr() : undefined;
     let boardsSkippedUnchanged = 0;
     let boardsFailed = 0;
     let jobsUpserted = 0;
+    let newlyCreatedJobs = 0;
+    let jobsExpired = 0;
+    let boardsPolled = 0;
+    const pollDeadline = Date.now() + 205_000;
 
     for (let i = 0; i < boards.length; i += concurrency) {
-      const slice = boards.slice(i, i + concurrency);
-      await Promise.allSettled(
-        slice.map(async (board) => {
-          try {
-            const items = await fetchAtsBoardJobs(board.boardUrl, board.atsType, fetchImpl, {
-              includeContent: board.atsType === 'greenhouse'
-            });
+      if (Date.now() >= pollDeadline) break;
+      const batch = boards.slice(i, i + concurrency);
+      boardsPolled += batch.length;
+      await Promise.all(batch.map(async board => {
+        try {
+          const items = await fetchAtsBoardJobs(board.boardUrl, board.atsType, fetchImpl, {
+            includeContent: board.atsType === 'greenhouse',
+            requireComplete: true
+          });
+          const contentHash = computeBoardJobsHash(items);
+          const candidates = Array.from(new Map(items.map(item => {
+            const ids = buildDeterministicBoardJobId(board.boardToken, board.atsType, item);
+            return [ids.sourceJobId, { item, ids }];
+          })).values());
 
-            const contentHash = computeBoardJobsHash(items);
-
-            if (board.lastContentHash && board.lastContentHash === contentHash && items.length > 0) {
-              boardsSkippedUnchanged++;
-              await prisma.watchedBoard.update({
-                where: { id: board.id },
-                data: { lastPolledAt: now, consecutiveFailures: 0 }
+          const result = await prisma.$transaction(async tx => {
+            const unchanged = board.lastContentHash === contentHash;
+            let created = 0;
+            if (unchanged) {
+              await tx.job.updateMany({
+                where: { watchedBoardId: board.id, is_expired: false },
+                data: { last_checked: now, lastSeenAt: now }
               });
-              return;
-            }
-
-            if (items.length === 0) {
-              // Avoid wiping/triggering false failures on empty boards, still record poll timestamp
-              await prisma.watchedBoard.update({
-                where: { id: board.id },
-                data: { lastPolledAt: now, lastContentHash: contentHash }
+            } else {
+              const existing = await tx.job.findMany({
+                where: { OR: [
+                  { watchedBoardId: board.id },
+                  { application_url: { in: candidates.map(({ item }) => item.url) }, is_expired: false }
+                ] },
+                select: { job_id: true, application_url: true }
               });
-              return;
-            }
+              const existingIds = new Set(existing.map(job => job.job_id));
+              const existingUrls = new Set(existing.map(job => job.application_url));
 
-            const boundedItems = items.slice(0, 60);
-            const candidateMeta = boundedItems.map(item => ({
-              item,
-              ids: buildDeterministicBoardJobId(board.boardToken, board.atsType, item)
-            }));
-
-            const existingRows = await prisma.job.findMany({
-              where: {
-                OR: [
-                  { job_id: { in: candidateMeta.map(m => m.ids.dbJobId) } },
-                  { application_url: { in: boundedItems.map(i => i.url) } }
-                ]
-              },
-              select: { job_id: true, application_url: true }
-            });
-            const existingSet = new Set(existingRows.map(r => r.job_id));
-            const existingUrlSet = new Set(existingRows.map(r => r.application_url));
-
-            for (const { item, ids } of candidateMeta) {
-              const { country, countryCode, city } = inferMappedLocation(item.location, board.countryHint);
-              const remoteStatus = inferRemoteStatus(item.location, item.workplaceType, item.isRemote);
-              const plainDesc = stripHtml(item.description || '').slice(0, 6000);
-
-              const saved = await upsertJob(
-                {
+              for (const { item, ids } of candidates) {
+                const { country, countryCode, city } = inferMappedLocation(item.location, board.countryHint);
+                const remoteStatus = inferRemoteStatus(item.location, item.workplaceType, item.isRemote);
+                const newListing = !existingIds.has(ids.dbJobId) && !existingUrls.has(item.url);
+                const publishedAt = item.publishedAt ? new Date(item.publishedAt) : now;
+                await upsertJob({
                   sourceId: monitorSource.id,
                   sourceName: 'StartupMonitor',
                   sourceJobId: ids.sourceJobId,
@@ -230,83 +208,104 @@ export async function pollWatchedBoardsBatch(
                   companyName: board.companyName,
                   companyLogoUrl: null,
                   companyWebsite: board.website,
-                  country,
-                  countryCode,
-                  city,
+                  country, countryCode, city,
                   location: item.location || 'Global',
                   locationOriginal: item.location || null,
                   remoteStatus,
                   salaryDisclosed: false,
-                  salaryTextOriginal: null,
-                  salaryMin: null,
-                  salaryMax: null,
-                  salaryCurrency: null,
                   salaryPeriod: 'not_disclosed',
+                  ...item.compensation,
                   experienceRequired: 'Experience Required',
                   educationRequired: 'Degree Preferred',
                   skills: [],
-                  jobType: item.employmentType === 'Intern' ? 'internship' : 'full-time',
-                  jobDescription: plainDesc,
+                  jobType: /\bintern(?:ship)?\b/i.test(item.employmentType || '') ? 'internship' : 'full-time',
+                  jobDescription: stripHtml(item.description || '').slice(0, 6000),
                   sourceUrl: item.url,
                   applicationUrl: item.url,
-                  postedDate: item.publishedAt ? new Date(item.publishedAt) : now,
+                  postedDate: Number.isNaN(publishedAt.getTime()) ? now : publishedAt,
                   lastChecked: now,
                   lastSeenAt: now,
                   language: 'en',
                   visaSponsorship: false,
                   isStartup: board.isStartup,
                   isExpired: false
-                },
-                ratesSnapshot
-              );
-
-              jobsUpserted++;
-              if (!existingSet.has(ids.dbJobId) && !existingUrlSet.has(item.url)) {
-                createdJobsForAlerts.push(saved);
+                }, ratesSnapshot, { db: tx, watchedBoardId: board.id, alertPending: options.sendAlerts !== false && newListing });
+                if (newListing) created++;
+                existingUrls.add(item.url);
               }
             }
 
-            await prisma.watchedBoard.update({
+            let expired = unchanged ? 0 : (await tx.job.updateMany({
+              where: { watchedBoardId: board.id, is_expired: false,
+                ...(candidates.length ? { sourceJobId: { notIn: candidates.map(({ ids }) => ids.sourceJobId) } } : {})
+              },
+              data: { is_expired: true, alertPending: false }
+            })).count;
+
+            // The general ATS adapters also ingest a subset of these curated boards.
+            // Reconcile their copies against the same complete snapshot.
+            const generalSource = GENERAL_SOURCE_NAMES[board.atsType as keyof typeof GENERAL_SOURCE_NAMES];
+            if (generalSource && CURATED_BOARDS.has(board.boardUrl)) {
+              const present = candidates.flatMap(({ item }) => [item.id, `${board.boardToken}_${item.title}`])
+                .filter((id): id is string => Boolean(id));
+              const result = await tx.job.updateMany({
+                where: {
+                  source_name: generalSource,
+                  company_name: board.companyName,
+                  is_expired: false,
+                  last_checked: { lte: now },
+                  ...(candidates.length ? { NOT: { OR: [
+                    { sourceJobId: { in: present } },
+                    { application_url: { in: candidates.map(({ item }) => item.url) } }
+                  ] } } : {})
+                },
+                data: { is_expired: true }
+              });
+              expired += result.count;
+            }
+
+            await tx.watchedBoard.update({
               where: { id: board.id },
-              data: {
-                lastPolledAt: now,
-                lastContentHash: contentHash,
-                consecutiveFailures: 0
-              }
+              data: { lastPolledAt: now, lastSuccessfulPollAt: now, lastContentHash: contentHash, consecutiveFailures: 0 }
             });
-          } catch {
-            boardsFailed++;
-            const nextFailures = (board.consecutiveFailures || 0) + 1;
-            await prisma.watchedBoard.update({
-              where: { id: board.id },
-              data: {
-                lastPolledAt: now,
-                consecutiveFailures: nextFailures,
-                enabled: nextFailures < MAX_CONSECUTIVE_FAILURES
-              }
-            }).catch(() => {});
-          }
-        })
-      );
+            return { unchanged, created, expired };
+          }, { timeout: 45_000 });
+
+          if (result.unchanged) boardsSkippedUnchanged++;
+          else jobsUpserted += candidates.length;
+          newlyCreatedJobs += result.created;
+          jobsExpired += result.expired;
+        } catch (error) {
+          boardsFailed++;
+          console.warn('[BoardPoll] Failed to refresh board', board.id, error instanceof Error ? error.message : error);
+          await prisma.watchedBoard.update({
+            where: { id: board.id },
+            data: {
+              lastPolledAt: now,
+              consecutiveFailures: { increment: 1 }
+            }
+          });
+        }
+      }));
     }
 
-    await prisma.jobSource.update({
-      where: { id: monitorSource.id },
-      data: { lastSyncedAt: now }
-    });
+    if (boardsPolled > 0 && boardsPolled === boards.length && boardsFailed === 0) {
+      await prisma.jobSource.update({ where: { id: monitorSource.id }, data: { lastSyncedAt: now } });
+    }
 
-    const alertSummary =
-      options.sendAlerts === false || createdJobsForAlerts.length === 0
+    const alertSummary: Pick<DispatchAlertsSummary, 'alertsSent' | 'skippedDuplicate'> =
+      options.sendAlerts === false || options.dispatchAlerts === false
         ? { alertsSent: 0, skippedDuplicate: 0 }
-        : await dispatchTelegramAlertsForJobs(createdJobsForAlerts, { fetchImpl, now });
+        : await dispatchTelegramAlertsForJobs([], { fetchImpl, now, includeDiscovered: true });
 
     return {
       status: 'completed',
-      boardsPolled: boards.length,
+      boardsPolled,
       boardsSkippedUnchanged,
       boardsFailed,
       jobsUpserted,
-      newlyCreatedJobs: createdJobsForAlerts.length,
+      newlyCreatedJobs,
+      jobsExpired,
       alertsSent: alertSummary.alertsSent,
       skippedDuplicateAlerts: alertSummary.skippedDuplicate
     };

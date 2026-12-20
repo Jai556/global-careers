@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { buildCompanyLogoUrl, getCompanyMonogram } from '../../lib/companyLogo';
 import styles from './CompanyLogo.module.css';
 
@@ -21,8 +21,7 @@ export default function CompanyLogo({
   size = 40,
   className = ''
 }: CompanyLogoProps) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   // Ignore legacy dead CDN URLs stored before migration
   const safeStored =
@@ -32,32 +31,23 @@ export default function CompanyLogo({
 
   const resolvedUrl = buildCompanyLogoUrl(companyWebsite, applyUrl, size) || safeStored;
 
-  useEffect(() => {
-    setImgFailed(false);
-  }, [resolvedUrl]);
-
-  useEffect(() => {
-    const img = imgRef.current;
-    // Catch images that already failed loading (e.g. 401/404) before React hydration attached onError
-    if (img && img.complete && img.naturalWidth === 0) {
-      setImgFailed(true);
-    }
-  }, [resolvedUrl]);
-
-  const shouldRenderImg = Boolean(resolvedUrl) && !imgFailed;
   const { initials, backgroundColor } = getCompanyMonogram(companyName);
   const borderRadius = Math.max(6, Math.round(size * 0.2));
 
-  if (shouldRenderImg && resolvedUrl) {
+  if (resolvedUrl && resolvedUrl !== failedUrl) {
     return (
       /* eslint-disable-next-line @next/next/no-img-element */
       <img
-        ref={imgRef}
+        key={resolvedUrl}
+        ref={img => {
+          // An image can fail before hydration attaches the error handler.
+          if (img?.complete && img.naturalWidth === 0) setFailedUrl(resolvedUrl);
+        }}
         src={resolvedUrl}
         alt={companyName}
         width={size}
         height={size}
-        onError={() => setImgFailed(true)}
+        onError={() => setFailedUrl(resolvedUrl)}
         className={`${styles.logoImg} ${className}`}
         style={{ width: size, height: size, borderRadius }}
       />

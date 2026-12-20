@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { parseResumeBuffer } from '@/lib/resume/parseResume';
-import { analyzeResumeAndPreferences, scoreJobForResume } from '@/lib/resume/analyzeResume';
+import { analyzeResumeAndPreferences, scoreJobForResume, type MatchedJobRecommendation } from '@/lib/resume/analyzeResume';
+import type { Prisma } from '@prisma/client';
 import { refreshAndPersistUserReadiness } from '@/lib/resume/saveReadinessSnapshot';
 import { requireUserSession } from '@/lib/authGuard';
 import { checkRateLimit, createRateLimitHeaders } from '@/lib/rateLimit';
 import { uploadResumePdfToR2, isR2Configured } from '@/lib/r2';
 import { computeFingerprint } from '@/lib/security';
 import type { S3Client } from '@aws-sdk/client-s3';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -106,8 +108,8 @@ export async function handleUserResumeUpload(
     } else if (isR2Configured()) {
       try {
         r2ResumeKey = await uploadResumePdfToR2(userId, buffer);
-      } catch (r2Err: any) {
-        console.error('[Resume R2 Storage Warning]:', r2Err?.message || r2Err);
+      } catch (r2Err) {
+        console.error('[Resume R2 Storage Warning]:', getErrorMessage(r2Err) || r2Err);
         r2Warning = 'Your resume was parsed and saved, though cloud PDF backup is temporarily unavailable.';
       }
     }
@@ -150,7 +152,7 @@ export async function handleUserResumeUpload(
     }
 
     const now = new Date();
-    const updateData: Record<string, any> = {
+    const updateData: Prisma.UserUpdateInput & { resumeParsedText: string | null } = {
       name: nextName,
       phone: nextPhone,
       linkedin: nextLinkedin,
@@ -220,7 +222,7 @@ export async function handleUserResumeUpload(
     const readinessReport = await refreshAndPersistUserReadiness(userId).catch(() => null);
 
     // Fetch top active matching jobs to display immediately
-    let matchedJobs: any[] = [];
+    let matchedJobs: MatchedJobRecommendation[] = [];
     if (parsedData.rawText.trim()) {
       const candidateJobs = await prisma.job.findMany({
         where: { is_expired: false },
@@ -276,10 +278,10 @@ export async function handleUserResumeUpload(
       },
       { headers: createRateLimitHeaders(rateResult) }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Resume Upload Error]:', error);
     return NextResponse.json(
-      { error: error.message || 'Failed to process PDF resume' },
+      { error: getErrorMessage(error) || 'Failed to process PDF resume' },
       { status: 500 }
     );
   }

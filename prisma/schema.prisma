@@ -13,6 +13,7 @@ model JobSource {
   baseUrl      String?
   enabled      Boolean   @default(true)
   lastSyncedAt DateTime?
+  lastAttemptAt DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   jobs         Job[]
@@ -40,6 +41,9 @@ model Job {
   sourceId            String?
   source              JobSource? @relation(fields: [sourceId], references: [id])
   sourceJobId         String?
+  watchedBoardId      String?
+  watchedBoard        WatchedBoard? @relation(fields: [watchedBoardId], references: [id], onDelete: SetNull)
+  alertPending        Boolean @default(false)
 
   job_title           String
   company_name        String
@@ -77,6 +81,9 @@ model Job {
 
   viewedBy            ViewedJob[]
 
+  @@index([watchedBoardId, is_expired])
+  @@index([alertPending, last_checked])
+  @@index([is_expired, posted_date, job_id])
   @@index([company_name])
   @@index([country])
   @@index([remote_status])
@@ -178,6 +185,7 @@ model UserPreference {
   workModes       String[]  @default(["remote", "onsite", "hybrid"])
   experienceLevel String    @default("entry")
   minSalary       Int?
+  minStipend      Int?
   openToRelocate  Boolean   @default(true)
   alertsEnabled   Boolean   @default(true)
   visaOnly        Boolean   @default(false)
@@ -319,6 +327,8 @@ model WatchedBoard {
   enabled             Boolean   @default(true)
   lastPolledAt        DateTime?
   lastContentHash     String?
+  lastSuccessfulPollAt DateTime?
+  jobs                Job[]
   consecutiveFailures Int       @default(0)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
@@ -332,9 +342,13 @@ model JobAlertDelivery {
   userId  String
   jobId   String
   channel String   @default("telegram")
-  sentAt  DateTime @default(now())
+  sentAt DateTime?
+  nextAttemptAt DateTime @default(now())
+  attempts Int @default(0)
+  status String @default("PENDING")
 
   @@unique([userId, jobId, channel])
   @@index([userId, sentAt])
+  @@index([channel, status, nextAttemptAt])
 }
 

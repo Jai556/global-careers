@@ -18,7 +18,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return false;
       }
 
-      if (profile && (profile as any).email_verified === false) {
+      if (profile?.email_verified === false) {
         return false;
       }
 

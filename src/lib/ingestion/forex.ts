@@ -7,6 +7,7 @@
  */
 
 import { prisma } from '../prisma';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export const FRANKFURTER_ECB_INR_URL =
   'https://api.frankfurter.dev/v2/providers/ecb/rates?base=INR';
@@ -148,8 +149,8 @@ async function readDbCachedRates(): Promise<ForexRatesSnapshot | null> {
       fetchedAtMs: latestUpdatedMs,
       source: 'db_cache'
     };
-  } catch (err: any) {
-    console.warn(`[Forex Engine] DB cache read failed (${err.message}).`);
+  } catch (err) {
+    console.warn(`[Forex Engine] DB cache read failed (${getErrorMessage(err)}).`);
     return null;
   }
 }
@@ -208,8 +209,8 @@ export async function getExchangeRatesToInr(options?: {
       throw new Error('Frankfurter API returned unexpected rate payload');
     }
 
-    await persistDbRates(parsed.ratesToInr, parsed.fixingDate).catch((dbErr: any) => {
-      console.warn(`[Forex Engine] Could not persist ExchangeRate table (${dbErr.message}).`);
+    await persistDbRates(parsed.ratesToInr, parsed.fixingDate).catch((dbErr: unknown) => {
+      console.warn(`[Forex Engine] Could not persist ExchangeRate table (${getErrorMessage(dbErr)}).`);
     });
 
     memorySnapshot = {
@@ -219,8 +220,8 @@ export async function getExchangeRatesToInr(options?: {
       source: 'frankfurter_ecb'
     };
     return memorySnapshot;
-  } catch (err: any) {
-    console.warn(`[Forex Engine] Live ECB fetch failed (${err.message}). Falling back cleanly.`);
+  } catch (err) {
+    console.warn(`[Forex Engine] Live ECB fetch failed (${getErrorMessage(err)}). Falling back cleanly.`);
   }
 
   if (dbCached) {

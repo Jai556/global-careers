@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Building2, MapPin, Briefcase, GraduationCap, Clock, CheckCircle2, Globe2 } from 'lucide-react';
+import { connection } from 'next/server';
+import { ArrowLeft, MapPin, Briefcase, GraduationCap, Clock, CheckCircle2, Globe2 } from 'lucide-react';
+import { formatPayRange, payPeriodLabel } from '@/lib/compensation';
+import { daysSince } from '@/lib/dateUtils';
 import { prisma } from '../../../lib/prisma';
 import styles from './job-detail.module.css';
 import ViewTracker from '../../../components/ViewTracker/ViewTracker';
@@ -14,6 +17,7 @@ export default async function JobDetailPage({
 }: {
   params: Promise<{ job_id: string }>
 }) {
+  await connection();
   const { job_id } = await params;
   
   const jobRaw = await prisma.job.findUnique({
@@ -31,33 +35,10 @@ export default async function JobDetailPage({
     lastSeenAt: jobRaw.lastSeenAt?.toISOString() || null
   };
 
-  // Format salary
-  const formatSalary = (min?: number | null, max?: number | null, currency?: string | null) => {
-    if (!min && !max) return 'Not disclosed';
-    
-    const curr = currency || 'USD';
-    const currencySymbol = curr === 'USD' ? '$' : curr === 'GBP' ? '£' : curr === 'EUR' ? '€' : curr === 'JPY' ? '¥' : curr === 'AUD' ? 'A$' : '₹';
-
-    if (min && max && max !== min) {
-      return `${currencySymbol}${min.toLocaleString('en-US')} – ${currencySymbol}${max.toLocaleString('en-US')}`;
-    }
-    return `${currencySymbol}${(min || max)?.toLocaleString('en-US')}`;
-  };
-
-  const formatInr = (min?: number | null, max?: number | null) => {
-    if (!min) return null;
-    
-    // Convert to Lakhs for readability (e.g., 3000000 -> 30L)
-    const inrMin = (min / 100000).toFixed(0) + 'L';
-    if (max && max !== min) {
-      const inrMax = (max / 100000).toFixed(0) + 'L';
-      return `₹${inrMin} - ₹${inrMax} INR`;
-    }
-    return `₹${inrMin} INR`;
-  };
-
-  const formattedSalary = formatSalary(job.salary_min, job.salary_max, job.salary_currency);
-  const formattedInr = job.salary_currency !== 'INR' ? formatInr(job.salary_inr_min, job.salary_inr_max) : null;
+  const formattedSalary = job.salary_disclosed ? formatPayRange(job.salary_min, job.salary_max, job.salary_currency) : null;
+  const formattedInr = formattedSalary && job.salary_currency !== 'INR' ? formatPayRange(job.salary_inr_min, job.salary_inr_max, 'INR') : null;
+  const period = payPeriodLabel(job.salary_period);
+  const stale = daysSince(jobRaw.last_checked) >= 2;
   const postedDate = new Date(job.posted_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const verifiedDate = new Date(job.last_checked).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -95,12 +76,13 @@ export default async function JobDetailPage({
             </div>
 
             <div className={styles.salaryHighlight}>
-              <span className={styles.salaryBig}>{formattedSalary}</span>
-              {job.salary_period && job.salary_min && <span className={styles.salaryPeriod}>per {job.salary_period}</span>}
+              <span className={styles.salaryBig}>{formattedSalary || 'Pay undisclosed'}</span>
+              {period && formattedSalary && <span className={styles.salaryPeriod}>per {period}</span>}
               {formattedInr && <span className={styles.salaryConverted}>(Approx. {formattedInr})</span>}
             </div>
 
             <div className={styles.applyWrapper}>
+              {job.is_expired ? <p>This listing has closed. <Link href="/jobs">Browse open jobs</Link>.</p> : <>
               <JobDetailActions
                 jobId={job.job_id}
                 companyName={job.company_name}
@@ -110,6 +92,7 @@ export default async function JobDetailPage({
                 applyButtonClassName={styles.applyButton}
               />
               <span className={styles.sourceText}>Open the application directly on {job.source_name}, or click Save Job to track it in your Dashboard.</span>
+              </>}
             </div>
           </div>
 
@@ -172,7 +155,7 @@ export default async function JobDetailPage({
             <h3 className={styles.infoCardTitle}>Source Information</h3>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '0.9rem', color: 'var(--color-text)' }}>
               <li style={{ marginBottom: '0.5rem' }}><strong>Source:</strong> {job.source_name}</li>
-              <li style={{ marginBottom: '0.5rem' }}><strong>Status:</strong> {job.is_expired ? 'Expired' : 'Active'}</li>
+              <li style={{ marginBottom: '0.5rem' }}><strong>Status:</strong> {job.is_expired ? 'Closed' : stale ? 'Check with the employer' : 'Seen on source'}</li>
               <li style={{ marginBottom: '0.5rem' }}><strong>Checked:</strong> {new Date(job.last_checked).toLocaleDateString()}</li>
               {job.source_name === 'Remotive' && (
                 <li style={{ marginTop: '0.75rem' }}>
@@ -182,11 +165,11 @@ export default async function JobDetailPage({
                 </li>
               )}
             </ul>
-            <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
+            {!job.is_expired && <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
               <a href={job.application_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.85rem', color: 'var(--color-primary)', textDecoration: 'underline' }}>
                 View original listing on {job.source_name}
               </a>
-            </div>
+            </div>}
           </div>
 
           <div className={styles.metaCard}>
@@ -195,7 +178,7 @@ export default async function JobDetailPage({
               <span className={styles.metaValue}>{postedDate}</span>
             </div>
             <div className={styles.metaItem}>
-              <span className={styles.metaLabel}>Last Verified</span>
+              <span className={styles.metaLabel}>Last seen on source</span>
               <span className={styles.metaValueVerified}>
                 <CheckCircle2 size={14} /> {verifiedDate}
               </span>

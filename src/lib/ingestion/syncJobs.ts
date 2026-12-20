@@ -170,7 +170,7 @@ export async function runJobIngestion(
 
       const source = await prisma.jobSource.upsert({
         where: { name: adapter.name },
-        update: { lastSyncedAt: runNow, baseUrl: adapter.baseUrl },
+        update: { baseUrl: adapter.baseUrl },
         create: { name: adapter.name, baseUrl: adapter.baseUrl }
       });
 
@@ -181,6 +181,7 @@ export async function runJobIngestion(
         continue;
       }
 
+      await prisma.jobSource.update({ where: { id: source.id }, data: { lastAttemptAt: runNow } });
       const previousActiveCount = await prisma.job.count({
         where: { sourceId: source.id, is_expired: false }
       });
@@ -204,6 +205,7 @@ export async function runJobIngestion(
         );
 
         adapterStats.warnings.push(...warnings);
+        if (warnings.length) adapterStats.status = 'PARTIAL';
 
         // Deduplicate by sourceJobId within a single feed batch
         const uniqueMap = new Map<string, NormalizedJob>();
@@ -271,7 +273,7 @@ export async function runJobIngestion(
           adapterStats.warnings.push(
             `Circuit breaker triggered: fetched ${adapterStats.fetched} < 30% floor (${minExpectedFloor}) of ${previousActiveCount} active jobs; expiration skipped.`
           );
-        } else if (adapterStats.fetched > 0) {
+        } else if (adapterStats.fetched > 0 && !warnings.length && adapterStats.skipped === 0) {
           const staleDate = new Date(fetchedAt.getTime() - STALE_WINDOW_MS);
           const expiredRes = await prisma.job.updateMany({
             where: {
@@ -298,13 +300,14 @@ export async function runJobIngestion(
           });
           totalPruned += prunedRes.count;
 
-          if (adapterStats.skipped > 0) {
-            adapterStats.status = 'PARTIAL';
-          }
         }
-      } catch (err: any) {
+        if (adapterStats.skipped > 0) adapterStats.status = 'PARTIAL';
+        if (adapterStats.status === 'SUCCESS') {
+          await prisma.jobSource.update({ where: { id: source.id }, data: { lastSyncedAt: fetchedAt } });
+        }
+      } catch (err) {
         adapterStats.status = 'FAILED';
-        adapterStats.warnings.push(`Critical Adapter Error: ${err.message}`);
+        adapterStats.warnings.push(`Critical Adapter Error: ${(err instanceof Error ? err.message : String(err))}`);
       }
 
       await prisma.syncRun.update({

@@ -3,7 +3,7 @@
 import React, { Suspense, useState, useEffect, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { handleStaleUnauthorized } from '../../lib/auth/clearStaleSession';
 import { useUserActivity, ActivityRecord } from '../../context/UserActivityContext';
@@ -14,11 +14,19 @@ import AutoApplierManager, { WorkspaceSection } from '../../components/AutoAppli
 import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
 import ContactSupportForm from '../../components/Contact/ContactSupportForm';
 import { inferCompanyWebsiteFromNameOrUrl } from '../../lib/companyLogo';
+import { getErrorMessage } from '@/lib/errorMessage';
+import type { SyncRun } from '@prisma/client';
+import type { JobIngestionSummary } from '@/lib/ingestion/syncJobs';
 
 const AdminRunnerTools = dynamic(
   () => import('../../components/Admin/AdminRunnerTools'),
   { ssr: false }
 );
+
+type SyncHealth = {
+  sources: { name: string; enabled: boolean; lastAttemptAt: string | null; lastSyncedAt: string | null }[];
+  boards: { companyName: string; consecutiveFailures: number; lastSuccessfulPollAt: string | null }[];
+};
 
 type DashboardTab =
   | 'profile'
@@ -37,16 +45,31 @@ function isWorkspaceSection(tab: DashboardTab): tab is WorkspaceSection {
 
 function DashboardContent() {
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<DashboardTab>('profile');
+  const router = useRouter();
+  const [activityDate] = useState(() => Date.now());
   const [hasAdminSession, setHasAdminSession] = useState(false);
-  const [syncLogs, setSyncLogs] = useState<any[]>([]);
+  const [syncHealth, setSyncHealth] = useState<SyncHealth | null>(null);
+  const [syncLogs, setSyncLogs] = useState<(Omit<SyncRun, 'startedAt'> & { startedAt: string })[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [syncResult, setSyncResult] = useState<any>(null);
+  const [syncResult, setSyncResult] = useState<JobIngestionSummary | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
 
   const { status: sessionStatus } = useSession();
   const isAdmin = sessionStatus === 'authenticated' && hasAdminSession;
   const { recentlyViewed, appliedJobs, savedCompaniesCount } = useUserActivity();
+  const tab = searchParams.get('tab');
+  let activeTab: DashboardTab = 'profile';
+  if (tab === 'companies' || tab === 'applied' || tab === 'viewed' || tab === 'insights' || tab === 'privacy' || tab === 'contact') {
+    activeTab = tab;
+  } else if ((tab === 'sync' || tab === 'admin') && isAdmin) {
+    activeTab = tab;
+  }
+
+  function setActiveTab(nextTab: DashboardTab) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('tab', nextTab);
+    router.replace(`/dashboard?${params.toString()}`, { scroll: false });
+  }
 
   const summaryCounts = useMemo(() => {
     let saved = 0;
@@ -91,18 +114,11 @@ function DashboardContent() {
   }, [sessionStatus]);
 
   useEffect(() => {
-    const tab = searchParams.get('tab');
-    if (tab === 'profile' || tab === 'auto-applier') {
-      setActiveTab('profile');
-    } else if (tab === 'companies' || tab === 'applied' || tab === 'viewed' || tab === 'insights' || tab === 'privacy' || tab === 'contact') {
-      setActiveTab(tab);
-    } else if ((tab === 'sync' || tab === 'admin') && isAdmin) {
-      setActiveTab(tab);
-    }
-  }, [searchParams, isAdmin]);
-
-  useEffect(() => {
     if (activeTab === 'sync' && isAdmin) {
+      fetch('/api/cron/sync-logs?health=1')
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => { if (data) setSyncHealth(data); })
+        .catch(() => {});
       fetch('/api/cron/sync-logs')
         .then(res => (res.ok ? res.json() : []))
         .then(data => {
@@ -121,14 +137,18 @@ function DashboardContent() {
       const data = await res.json();
       if (res.ok) {
         setSyncResult(data);
-        const logsRes = await fetch('/api/cron/sync-logs');
+        const [logsRes, healthRes] = await Promise.all([
+          fetch('/api/cron/sync-logs'),
+          fetch('/api/cron/sync-logs?health=1')
+        ]);
+        if (healthRes.ok) setSyncHealth(await healthRes.json());
         const logsData = await logsRes.json();
         if (Array.isArray(logsData)) setSyncLogs(logsData);
       } else {
         setSyncError(data.error || 'Could not trigger job sync.');
       }
-    } catch (e: any) {
-      setSyncError(e.message || 'Unable to run job sync.');
+    } catch (e) {
+      setSyncError(getErrorMessage(e) || 'Unable to run job sync.');
     } finally {
       setIsSyncing(false);
     }
@@ -200,7 +220,7 @@ function DashboardContent() {
 
   const getDailyActivityTimeline = () => {
     const daysMap: Record<string, { day: string; applied: number; viewed: number; ts: number }> = {};
-    const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    const cutoff = activityDate - 14 * 24 * 60 * 60 * 1000;
 
     const addPoint = (ts: number, kind: 'applied' | 'viewed') => {
       if (!Number.isFinite(ts) || ts < cutoff) return;
@@ -462,6 +482,18 @@ function DashboardContent() {
                 {syncError}
               </div>
             )}
+            {syncHealth && <section className={styles.syncLogs} aria-label="Source health">
+              <h3>Source health</h3>
+              <ul>
+                {syncHealth.sources.map(source => <li key={source.name}>
+                  <strong>{source.name}</strong>{source.enabled ? '' : ' (disabled)'} · Last success {source.lastSyncedAt ? new Date(source.lastSyncedAt).toLocaleString() : 'pending'}
+                  {source.lastAttemptAt && <> · Last attempt {new Date(source.lastAttemptAt).toLocaleString()}</>}
+                </li>)}
+              </ul>
+              <p>{syncHealth.boards.filter(board => board.consecutiveFailures === 0 && board.lastSuccessfulPollAt).length} of {syncHealth.boards.length} startup boards have completed their latest check.</p>
+              {syncHealth.boards.filter(board => board.consecutiveFailures > 0).slice(0, 10).map(board =>
+                <p key={board.companyName}>{board.companyName} · {board.consecutiveFailures} failed checks</p>)}
+            </section>}
             <div className={styles.syncLogs}>
               {syncResult && (
                 <div style={{ marginBottom: '1.5rem', padding: '1rem', background: '#f0fdf4', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
@@ -480,7 +512,7 @@ function DashboardContent() {
                       <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Updated</div>
                     </div>
                   </div>
-                  {syncResult.sources?.map((s: any) => (
+                  {syncResult.sources?.map((s) => (
                     <div key={s.name} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderTop: '1px solid #dcfce7', fontSize: '0.85rem' }}>
                       <span style={{ fontWeight: 600 }}>{s.name} ({s.status})</span>
                       <span style={{ color: '#166534' }}>{s.fetched} fetched · {s.created} new · {s.updated} updated · {s.expired} expired</span>

@@ -2,46 +2,26 @@
 
 import Link from 'next/link';
 import { MapPin, Briefcase, Clock, CheckCircle2, ArrowUpRight } from 'lucide-react';
-import { Job } from '../../types/job';
+import type { Job } from '../../types/job';
+import { formatPayRange, payPeriodLabel } from '@/lib/compensation';
 import styles from './JobCard.module.css';
 import { useUserActivity } from '../../context/UserActivityContext';
 import QueueAutoApplyButton from '../AutoApplier/QueueAutoApplyButton';
 import CompanyLogo from '../CompanyLogo/CompanyLogo';
 
 interface JobCardProps {
-  job: Job;
+  job: Omit<Job, 'job_description' | 'education_required' | 'language'>;
+  detailHref?: string;
 }
 
-export default function JobCard({ job }: JobCardProps) {
+export default function JobCard({ job, detailHref }: JobCardProps) {
   const { addApplied } = useUserActivity();
   
-  // Utility to format salary
-  const formatSalary = (min?: number | null, max?: number | null, currency?: string | null) => {
-    if (!min && !max) return 'Salary not disclosed';
-    const curr = currency === 'USD' ? '$' : currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : currency === 'JPY' ? '¥' : currency === 'AUD' ? 'A$' : '₹';
-    
-    if (max && max !== min) {
-      return `${curr}${min?.toLocaleString('en-US')} – ${curr}${max.toLocaleString('en-US')}`;
-    }
-    return `${curr}${min?.toLocaleString('en-US')}`;
-  };
+  const formattedSalary = job.salary_disclosed ? formatPayRange(job.salary_min, job.salary_max, job.salary_currency) : null;
+  const formattedInr = formattedSalary && job.salary_currency !== 'INR' ? formatPayRange(job.salary_inr_min, job.salary_inr_max, 'INR') : null;
+  const period = payPeriodLabel(job.salary_period);
+  const stale = Date.now() - new Date(job.last_checked).getTime() > 48 * 3_600_000;
 
-  // Format INR equivalent
-  const formatInr = (min?: number | null, max?: number | null) => {
-    if (!min) return null;
-    
-    // Convert to Lakhs for readability (e.g., 3000000 -> 30L)
-    const inrMin = (min / 100000).toFixed(0) + 'L';
-    if (max && max !== min) {
-      const inrMax = (max / 100000).toFixed(0) + 'L';
-      return `₹${inrMin} - ${inrMax}`;
-    }
-    return `₹${inrMin}`;
-  };
-
-  const formattedSalary = formatSalary(job.salary_min, job.salary_max, job.salary_currency);
-  const formattedInr = job.salary_currency !== 'INR' ? formatInr(job.salary_inr_min, job.salary_inr_max) : null;
-  
   const postedDate = new Date(job.posted_date);
   const now = new Date();
   const diffDays = Math.max(0, Math.floor((now.getTime() - postedDate.getTime()) / (1000 * 3600 * 24)));
@@ -61,7 +41,7 @@ export default function JobCard({ job }: JobCardProps) {
     <div className={styles.card}>
       <div className={styles.header}>
         <div className={styles.titleSection}>
-          <Link href={`/jobs/${job.job_id}`} className={styles.titleLink}>
+          <Link href={detailHref ?? `/jobs/${job.job_id}`} className={styles.titleLink} prefetch={false}>
             <h2 className={styles.title}>{job.job_title}</h2>
           </Link>
           <div className={styles.companyInfo}>
@@ -108,8 +88,8 @@ export default function JobCard({ job }: JobCardProps) {
         </div>
 
         <div className={styles.salarySection}>
-          <span className={styles.salaryMain}>{formattedSalary}</span>
-          {job.salary_period && job.salary_min && <span className={styles.salaryPeriod}>/{job.salary_period === 'annual' ? 'yr' : 'mo'}</span>}
+          <span className={styles.salaryMain}>{formattedSalary || 'Pay undisclosed'}</span>
+          {period && formattedSalary && <span className={styles.salaryPeriod}>/ {period}</span>}
           {formattedInr && <span className={styles.salaryConverted}>(Approx. {formattedInr})</span>}
         </div>
       </div>
@@ -138,7 +118,7 @@ export default function JobCard({ job }: JobCardProps) {
           ) : (
             <span className={styles.verifiedLabel}>
               <CheckCircle2 size={12} className={styles.verifiedIcon} />
-              Verified {new Date(job.last_checked).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}
+              <span suppressHydrationWarning>{stale ? 'Check source · Last seen ' : 'Seen on source '}{new Date(job.last_checked).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</span>
             </span>
           )}
         </div>

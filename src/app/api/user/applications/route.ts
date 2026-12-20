@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireUserSession, requireUserOrRunner } from '@/lib/authGuard';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 const MAX_DAILY_APPLICATIONS = 15;
-const ALLOWED_DRIVE_TYPES = new Set(['ON_CAMPUS', 'OFF_CAMPUS', 'GLOBAL']);
 
 function normalizeDriveType(raw?: unknown): 'ON_CAMPUS' | 'OFF_CAMPUS' | 'GLOBAL' {
   const clean = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
-  return ALLOWED_DRIVE_TYPES.has(clean) ? (clean as any) : 'OFF_CAMPUS';
+  return clean === 'ON_CAMPUS' || clean === 'GLOBAL' ? clean : 'OFF_CAMPUS';
 }
 
 function getTodayUtcString(): string {
@@ -40,8 +40,8 @@ export async function GET() {
         remaining: Math.max(0, MAX_DAILY_APPLICATIONS - currentDailyCount)
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -232,8 +232,8 @@ export async function POST(req: NextRequest) {
     );
 
     return NextResponse.json(txResult.body, { status: txResult.statusCode });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -290,8 +290,8 @@ export async function PATCH(req: NextRequest) {
     });
 
     return NextResponse.json({ application: updated });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -320,7 +320,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

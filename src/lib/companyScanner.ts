@@ -1,3 +1,4 @@
+import { ashbyCompensation, leverCompensation } from './compensation';
 import { detectAtsFromUrl } from '@/lib/security/urlValidator';
 
 export interface ScannedJobItem {
@@ -10,6 +11,47 @@ export interface ScannedJobItem {
   workplaceType?: string;
   employmentType?: string;
   isRemote?: boolean;
+  publishedAt?: string;
+  compensation?: ReturnType<typeof leverCompensation>;
+}
+
+export interface GreenhouseBoardJob {
+  id: string | number;
+  title: string;
+  absolute_url: string;
+  location?: { name?: string };
+  content?: string;
+  metadata?: { name: string; value: string | null }[];
+  first_published?: string;
+  updated_at?: string;
+  language?: string;
+}
+
+interface LeverBoardJob {
+  id?: string;
+  text?: string;
+  applyUrl?: string;
+  hostedUrl?: string;
+  categories?: { location?: string; allLocations?: string[]; commitment?: string };
+  descriptionPlain?: string;
+  description?: string;
+  salaryRange?: Parameters<typeof leverCompensation>[0];
+  createdAt?: number;
+}
+
+interface AshbyBoardJob {
+  id?: string;
+  title?: string;
+  jobUrl?: string;
+  applyUrl?: string;
+  isListed?: boolean;
+  location?: string;
+  isRemote?: boolean;
+  descriptionPlain?: string;
+  descriptionHtml?: string;
+  workplaceType?: string;
+  employmentType?: string;
+  compensation?: Parameters<typeof ashbyCompensation>[0];
   publishedAt?: string;
 }
 
@@ -36,7 +78,7 @@ export function extractSlugFromPath(url: string): string | null {
   }
 }
 
-export function normalizeGreenhouseApplyUrl(token: string, rawJob: any, fallbackUrl: string): string {
+export function normalizeGreenhouseApplyUrl(token: string, rawJob: { id?: unknown; absolute_url?: unknown } | null, fallbackUrl: string): string {
   const absUrl = String(rawJob?.absolute_url || '');
   const jobId = rawJob?.id;
   const needsDirectEmbed =
@@ -49,7 +91,7 @@ export function normalizeGreenhouseApplyUrl(token: string, rawJob: any, fallback
   return absUrl || fallbackUrl;
 }
 
-export function normalizeLeverApplyUrl(rawJob: any, fallbackUrl: string): string {
+export function normalizeLeverApplyUrl(rawJob: Pick<LeverBoardJob, 'applyUrl' | 'hostedUrl'> | null, fallbackUrl: string): string {
   if (rawJob?.applyUrl) return String(rawJob.applyUrl);
   if (rawJob?.hostedUrl) {
     const clean = String(rawJob.hostedUrl).replace(/\/$/, '');
@@ -58,7 +100,7 @@ export function normalizeLeverApplyUrl(rawJob: any, fallbackUrl: string): string
   return fallbackUrl;
 }
 
-export function normalizeAshbyApplyUrl(rawJob: any, fallbackUrl: string): string {
+export function normalizeAshbyApplyUrl(rawJob: Pick<AshbyBoardJob, 'applyUrl' | 'jobUrl'> | null, fallbackUrl: string): string {
   if (rawJob?.applyUrl) return String(rawJob.applyUrl);
   if (rawJob?.jobUrl) {
     const clean = String(rawJob.jobUrl).replace(/\/$/, '');
@@ -92,41 +134,52 @@ export async function fetchAtsBoardJobs(
   boardUrl: string,
   atsType: string,
   fetchImpl: typeof fetch = fetch,
-  options: { includeContent?: boolean } = {}
+  options: { includeContent?: boolean; requireComplete?: boolean } = {}
 ): Promise<ScannedJobItem[]> {
+  function unavailable() {
+    if (options.requireComplete) throw new Error('Board did not return a complete listing snapshot');
+    return [];
+  }
   if (atsType === 'greenhouse') {
     const token = extractGreenhouseToken(boardUrl);
-    if (!token) return [];
+    if (!token) return unavailable();
     const contentQuery = options.includeContent ? '?content=true' : '';
     const res = await fetchImpl(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(token)}/jobs${contentQuery}`, {
       headers: { Accept: 'application/json' },
+      redirect: 'error',
       signal: AbortSignal.timeout(25000)
     });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return (data.jobs || []).map((j: any) => ({
+    if (!res.ok) return unavailable();
+    const data: { jobs?: GreenhouseBoardJob[] } | null = await res.json();
+    if (!Array.isArray(data?.jobs)) return unavailable();
+    if (options.requireComplete && data.jobs.some((job: { id?: unknown; title?: unknown } | null) =>
+      !job?.id || typeof job.title !== 'string' || !job.title.trim())) return unavailable();
+    return data.jobs.filter(Boolean).map(j => ({
       id: j.id ? String(j.id) : undefined,
       title: j.title || 'Open Role',
       url: normalizeGreenhouseApplyUrl(token, j, boardUrl),
       location: j.location?.name || 'Remote / Global',
       atsType: 'greenhouse',
       description: typeof j.content === 'string' ? j.content : '',
-      workplaceType: j.metadata?.find((m: any) => m.name === 'Workplace Type')?.value || '',
+      workplaceType: j.metadata?.find(m => m.name === 'Workplace Type')?.value || '',
       publishedAt: j.first_published || undefined
     }));
   }
 
   if (atsType === 'lever') {
     const slug = extractSlugFromPath(boardUrl);
-    if (!slug) return [];
-    const res = await fetchImpl(`https://api.lever.co/v0/postings/${encodeURIComponent(slug)}?mode=json`, {
+    if (!slug) return unavailable();
+    const apiHost = new URL(boardUrl).hostname === 'jobs.eu.lever.co' ? 'api.eu.lever.co' : 'api.lever.co';
+    const res = await fetchImpl(`https://${apiHost}/v0/postings/${encodeURIComponent(slug)}?mode=json`, {
       headers: { Accept: 'application/json' },
+      redirect: 'error',
       signal: AbortSignal.timeout(25000)
     });
-    if (!res.ok) return [];
-    const data = await res.json();
-    if (!Array.isArray(data)) return [];
-    return data.map((j: any) => ({
+    if (!res.ok) return unavailable();
+    const data: LeverBoardJob[] | null = await res.json();
+    if (!Array.isArray(data)) return unavailable();
+    if (options.requireComplete && data.some(job => !job?.id || typeof job.text !== 'string' || !job.text.trim())) return unavailable();
+    return data.filter(Boolean).map(j => ({
       id: j.id ? String(j.id) : undefined,
       title: j.text || 'Open Role',
       url: normalizeLeverApplyUrl(j, boardUrl),
@@ -135,23 +188,27 @@ export async function fetchAtsBoardJobs(
       description: j.descriptionPlain || j.description || '',
       workplaceType: j.categories?.commitment || '',
       employmentType: j.categories?.commitment || '',
+      compensation: leverCompensation(j.salaryRange),
       publishedAt: j.createdAt ? new Date(j.createdAt).toISOString() : undefined
     }));
   }
 
   if (atsType === 'ashby') {
     const slug = extractSlugFromPath(boardUrl);
-    if (!slug) return [];
-    const res = await fetchImpl(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}`, {
+    if (!slug) return unavailable();
+    const res = await fetchImpl(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}?includeCompensation=true`, {
       headers: { Accept: 'application/json' },
+      redirect: 'error',
       signal: AbortSignal.timeout(25000)
     });
-    if (!res.ok) return [];
-    const data = await res.json();
-    if (!Array.isArray(data.jobs)) return [];
+    if (!res.ok) return unavailable();
+    const data: { jobs?: AshbyBoardJob[] } | null = await res.json();
+    if (!Array.isArray(data?.jobs)) return unavailable();
+    if (options.requireComplete && data.jobs.some((job: { isListed?: boolean; jobUrl?: unknown; title?: unknown } | null) =>
+      !job || (job.isListed !== false && (typeof job.jobUrl !== 'string' || typeof job.title !== 'string' || !job.title.trim())))) return unavailable();
     return data.jobs
-      .filter((j: any) => j?.isListed !== false)
-      .map((j: any) => ({
+      .filter(j => j && j.isListed !== false)
+      .map(j => ({
         id: j.id ? String(j.id) : undefined,
         title: j.title || 'Open Role',
         url: normalizeAshbyApplyUrl(j, boardUrl),
@@ -160,10 +217,11 @@ export async function fetchAtsBoardJobs(
         description: j.descriptionPlain || j.descriptionHtml || '',
         workplaceType: j.workplaceType || '',
         employmentType: j.employmentType || '',
+        compensation: ashbyCompensation(j.compensation),
         isRemote: Boolean(j.isRemote),
         publishedAt: j.publishedAt || undefined
       }));
   }
 
-  return [];
+  return unavailable();
 }

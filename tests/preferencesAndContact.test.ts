@@ -136,7 +136,7 @@ describe('Profile GitHub, Preferences Dropdown Catalog & Contact Support API', (
     const prevResend = process.env.RESEND_API_KEY;
     const prevFetch = global.fetch;
     process.env.RESEND_API_KEY = 're_test_key_mock';
-    let capturedEmailPayload: any = null;
+    let capturedEmailPayload: { to: string[]; subject: string } | undefined;
 
     global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);

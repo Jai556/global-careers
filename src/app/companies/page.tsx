@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { MapPin, Briefcase } from 'lucide-react';
 import { prisma } from '../../lib/prisma';
-import { scheduleAutoSyncIfDue } from '../../lib/ingestion/autoSync';
+import { getResultsPage, jobSearchWhere, RESULTS_PER_PAGE, type JobSearchParams } from '@/lib/jobSearch';
+import ResultsPagination from '@/components/Filters/ResultsPagination';
 import styles from './companies.module.css';
 import Filters from '../../components/Filters/Filters';
 import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
@@ -15,7 +16,7 @@ function inferCareerBoardUrl(companyWebsite?: string | null, applyUrl?: string |
       const host = parsed.hostname.toLowerCase();
       const firstSegment = parsed.pathname.split('/').filter(Boolean)[0];
       if (
-        (host === 'boards.greenhouse.io' || host === 'job-boards.greenhouse.io' || host === 'jobs.lever.co') &&
+        ['boards.greenhouse.io', 'job-boards.greenhouse.io', 'jobs.lever.co', 'jobs.eu.lever.co', 'jobs.ashbyhq.com'].includes(host) &&
         firstSegment
       ) {
         return `https://${host}/${firstSegment}`;
@@ -34,72 +35,27 @@ function inferCareerBoardUrl(companyWebsite?: string | null, applyUrl?: string |
 export default async function CompaniesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+  searchParams: Promise<JobSearchParams>
 }) {
-  await scheduleAutoSyncIfDue();
   const params = await searchParams;
-  
-  const skill = typeof params.skill === 'string' ? params.skill.toLowerCase() : '';
-  const countryParam = typeof params.country === 'string' ? params.country : '';
-  const startup = params.startup === 'true';
-  const remote = typeof params.remote === 'string' ? params.remote.toLowerCase() : '';
-  const experience = typeof params.experience === 'string' ? params.experience : '';
-  const minSalaryStr = typeof params.minSalary === 'string' ? params.minSalary : '';
-  const minSalary = minSalaryStr ? parseInt(minSalaryStr, 10) : 0;
-
-  // Build Prisma where clause — exclude expired listings so dead companies disappear automatically
-  const where: any = { is_expired: false };
-  if (skill) {
-    where.OR = [
-      { company_name: { contains: skill, mode: 'insensitive' } },
-      { job_title: { contains: skill, mode: 'insensitive' } },
-      { skills: { has: skill } }
-    ];
-  }
-  if (countryParam) where.country = countryParam;
-  if (startup) where.is_startup = true;
-  if (remote) where.remote_status = remote;
-  if (minSalary > 0) where.salary_inr_max = { gte: minSalary };
-  if (experience === 'fresher') {
-    where.experience_required = { contains: '0 years' };
-  } else if (experience === 'experienced') {
-    where.experience_required = { not: { contains: '0 years' } };
-  }
-
-  // Fetch active jobs from Prisma
-  const jobs = await prisma.job.findMany({
-    where,
-    select: {
-      company_name: true,
-      company_website: true,
-      application_url: true,
-      country: true,
-      job_title: true,
-    }
+  const page = getResultsPage(params.page);
+  const groups = await prisma.job.groupBy({
+    by: ['company_name'],
+    where: jobSearchWhere(params),
+    _count: { _all: true },
+    _min: { company_website: true, application_url: true, country: true, job_title: true },
+    orderBy: { company_name: 'asc' },
+    skip: (page - 1) * RESULTS_PER_PAGE,
+    take: RESULTS_PER_PAGE + 1
   });
-
-  // Aggregate jobs into unique companies
-  const companiesMap = new Map();
-  
-  jobs.forEach(job => {
-    if (!companiesMap.has(job.company_name)) {
-      companiesMap.set(job.company_name, {
-        name: job.company_name,
-        domain: job.company_website,
-        careerBoardUrl: inferCareerBoardUrl(job.company_website, job.application_url),
-        jobsCount: 1,
-        locations: new Set([job.country]),
-        roles: new Set([job.job_title]),
-      });
-    } else {
-      const c = companiesMap.get(job.company_name);
-      c.jobsCount += 1;
-      c.locations.add(job.country);
-      c.roles.add(job.job_title);
-    }
-  });
-
-  const companies = Array.from(companiesMap.values());
+  const companies = groups.slice(0, RESULTS_PER_PAGE).map(group => ({
+    name: group.company_name,
+    domain: group._min.company_website,
+    careerBoardUrl: inferCareerBoardUrl(group._min.company_website, group._min.application_url),
+    jobsCount: group._count._all,
+    country: group._min.country,
+    exampleRole: group._min.job_title
+  }));
 
   return (
     <div className={`container ${styles.pageLayout}`}>
@@ -110,7 +66,7 @@ export default async function CompaniesPage({
       <main className={styles.mainContent}>
         <div className={styles.resultsHeader}>
           <h1 className={styles.resultsTitle}>
-            {companies.length} {companies.length === 1 ? 'Company' : 'Companies'} Hiring Now
+            Companies Hiring Now
           </h1>
         </div>
         
@@ -137,22 +93,19 @@ export default async function CompaniesPage({
                 <div className={styles.cardBody}>
                   <div className={styles.infoRow}>
                     <MapPin size={16} className={styles.icon} />
-                    <span>{Array.from(company.locations).join(', ')}</span>
+                    <span>{company.country}</span>
                   </div>
                   <div className={styles.infoRow}>
                     <Briefcase size={16} className={styles.icon} />
                     <span>{company.jobsCount} Open Positions</span>
                   </div>
                   <div className={styles.rolesList}>
-                    {Array.from(company.roles).slice(0, 3).map((role: any) => (
-                      <span key={role} className={styles.roleTag}>{role}</span>
-                    ))}
-                    {company.roles.size > 3 && <span className={styles.roleTag}>+{company.roles.size - 3} more</span>}
+                    {company.exampleRole && <span className={styles.roleTag}>{company.exampleRole}</span>}
                   </div>
                 </div>
                 
                 <div className={styles.cardFooter}>
-                  <Link href={`/jobs?skill=${encodeURIComponent(company.name)}`} className={styles.viewJobsBtn}>
+                  <Link href={{ pathname: '/jobs', query: { ...params, page: undefined, selected: undefined, company: company.name } }} className={styles.viewJobsBtn}>
                     View Jobs
                   </Link>
                   <TrackCompanyButton
@@ -164,6 +117,7 @@ export default async function CompaniesPage({
             ))}
           </div>
         )}
+        <ResultsPagination path="/companies" params={params} page={page} hasMore={groups.length > RESULTS_PER_PAGE} />
       </main>
     </div>
   );

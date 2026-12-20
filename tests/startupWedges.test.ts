@@ -208,7 +208,7 @@ describe('Startup Pillars: Enrichment, Board Monitor + Telegram Alerts, and Camp
     );
     expect(seniorRejected.matches).toBe(false);
 
-    const sentPayloads: any[] = [];
+    const sentPayloads: { chat_id: string; text: string }[] = [];
     const mockFetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       sentPayloads.push(JSON.parse(String(init?.body || '{}')));
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
@@ -242,6 +242,21 @@ describe('Startup Pillars: Enrichment, Board Monitor + Telegram Alerts, and Camp
     });
     expect(secondPass.skippedDuplicate).toBeGreaterThanOrEqual(1);
     expect(sentPayloads.slice(beforeCount).some(p => p.chat_id === tgChatId)).toBe(false);
+
+    const retryJob = { ...jobItem, job_id: `retry_alert_${runId}` };
+    const failedAt = new Date();
+    const unavailable = vi.fn(async () => Response.json({ ok: false }, { status: 503 }));
+    const failed = await dispatchTelegramAlertsForJobs([retryJob], {
+      botToken: 'mock_tg_token', fetchImpl: unavailable, now: failedAt
+    });
+    expect(failed.alertsSent).toBe(0);
+    const pending = await prisma.jobAlertDelivery.findFirstOrThrow({ where: { userId, jobId: retryJob.job_id } });
+    expect(pending).toMatchObject({ status: 'PENDING', sentAt: null, attempts: 1 });
+    const retried = await dispatchTelegramAlertsForJobs([retryJob], {
+      botToken: 'mock_tg_token', fetchImpl: mockFetch, now: new Date(failedAt.getTime() + 61_000)
+    });
+    expect(retried.alertsSent).toBeGreaterThanOrEqual(1);
+    expect(await prisma.jobAlertDelivery.findUnique({ where: { id: pending.id } })).toMatchObject({ status: 'SENT', attempts: 2 });
   });
 
   it('polls WatchedBoard batches via Ashby API, skips unchanged hash, and inserts new jobs safely', async () => {
@@ -311,6 +326,29 @@ describe('Startup Pillars: Enrichment, Board Monitor + Telegram Alerts, and Camp
     });
     expect(pollRes2.boardsSkippedUnchanged).toBe(1);
     expect(pollRes2.jobsUpserted).toBe(0);
+
+    const checkedJob = await prisma.job.findUniqueOrThrow({ where: { job_id: dbExpectedJobId } });
+    const checksAt = new Date(checkedJob.last_checked.getTime() + 3_600_000);
+    const pollOptions = {
+      batchSize: 1, boardIds: [watchedBoardId], sendAlerts: false,
+      acquireAdvisoryLock: async () => true, releaseAdvisoryLock: async () => {}
+    };
+    await pollWatchedBoardsBatch({ ...pollOptions, now: checksAt, fetchImpl: mockFetch });
+    expect(await prisma.job.findUniqueOrThrow({ where: { job_id: dbExpectedJobId } }))
+      .toMatchObject({ is_expired: false, last_checked: checksAt });
+
+    const failedPoll = await pollWatchedBoardsBatch({
+      ...pollOptions, fetchImpl: async () => new Response(null, { status: 503 })
+    });
+    expect(failedPoll.boardsFailed).toBe(1);
+    expect(await prisma.job.findUniqueOrThrow({ where: { job_id: dbExpectedJobId } }))
+      .toMatchObject({ is_expired: false, last_checked: checksAt });
+
+    const emptyPoll = await pollWatchedBoardsBatch({
+      ...pollOptions, fetchImpl: async () => Response.json({ jobs: [] })
+    });
+    expect(emptyPoll.jobsExpired).toBe(1);
+    expect(await prisma.job.findUniqueOrThrow({ where: { job_id: dbExpectedJobId } })).toMatchObject({ is_expired: true });
   });
 
   it('computes Resume Readiness & job skill gap, persists campus fields and ON_CAMPUS driveType', async () => {

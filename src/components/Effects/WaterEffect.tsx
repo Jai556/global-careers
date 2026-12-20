@@ -15,7 +15,7 @@ export default function WaterEffect() {
   // Play droplet sound using Web Audio API
   const playDropletSound = () => {
     try {
-      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
       if (!AudioContext) return;
       const ctx = new AudioContext();
       const osc = ctx.createOscillator();
@@ -35,7 +35,7 @@ export default function WaterEffect() {
       
       osc.start(now);
       osc.stop(now + 0.15);
-    } catch (e) {
+    } catch {
       // Ignore if blocked by browser
     }
   };

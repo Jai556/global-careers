@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireUserSession } from '@/lib/authGuard';
 import { sanitizeUserForClient } from '@/lib/auth/getAuthenticatedUser';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 /**
  * GET /api/user/export
@@ -66,7 +67,7 @@ export async function GET() {
         'Cache-Control': 'private, no-store, max-age=0'
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to export data' }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Failed to export data' }, { status: 500 });
   }
 }

@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { useSession, signIn } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
+import { useSession, signIn, signOut } from 'next-auth/react';
+import type { ApplicationRecord, TargetCompany, User, UserPreference } from '@prisma/client';
 import { handleStaleUnauthorized } from '@/lib/auth/clearStaleSession';
 import styles from './AutoApplierManager.module.css';
 import {
@@ -35,14 +37,48 @@ import SearchableMultiSelect from '../SearchableMultiSelect/SearchableMultiSelec
 import TelegramConnectCard from '../Telegram/TelegramConnectCard';
 import ResumeReadinessCard from '../Readiness/ResumeReadinessCard';
 import type { ResumeReadinessReport } from '../../lib/resume/readinessAudit';
+import type { MatchedJobRecommendation, ResumePreferenceRecommendation } from '../../lib/resume/analyzeResume';
+import type { ScannedJobItem } from '../../lib/companyScanner';
 import {
   EXPERIENCE_LEVEL_OPTIONS,
   LOCATION_SUGGESTIONS,
   TARGET_ROLE_OPTIONS,
   WORK_MODE_OPTIONS
 } from '../../data/preferencesCatalog';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export type WorkspaceSection = 'profile' | 'companies' | 'applied' | 'privacy';
+
+type SavedCompany = Pick<TargetCompany, 'id' | 'companyName' | 'careerUrl' | 'atsType' | 'enabled'>;
+type UserPreferences = Pick<UserPreference, 'targetRoles' | 'preferredCities' | 'workModes' | 'experienceLevel' | 'minSalary' | 'minStipend' | 'alertsEnabled' | 'visaOnly'>;
+type UserProfile = Pick<User, 'name' | 'phone' | 'linkedin' | 'github' | 'collegeName' | 'degreeBranch' | 'graduationYear' | 'resumeEmail' | 'applicationEmail' | 'email' | 'applicationEmailLocked' | 'resumeParsedText' | 'resumeUrl'> & {
+  preferences?: UserPreferences | null;
+  targetCompanies?: SavedCompany[];
+};
+type ScannedJob = ScannedJobItem & { matchesRole: boolean };
+type Application = Pick<ApplicationRecord, 'id' | 'company' | 'status' | 'source'> & {
+  title?: string;
+  url?: string;
+  appliedAt: string;
+  driveType?: string;
+  failureReason?: string | null;
+  finalScreenshot?: string | null;
+  preSubmitScreenshot?: string | null;
+  codeFilledScreenshot?: string | null;
+  isLocalOnly?: boolean;
+};
+type ParsedSummary = { name?: string | null; phone?: string | null; github?: string | null; linkedin?: string | null; skills?: string[] };
+type ResumeUploadPayload = {
+  data?: ParsedSummary;
+  resumeParsedText?: string | null;
+  preferences?: ResumePreferenceRecommendation;
+  recommendation?: ResumePreferenceRecommendation;
+  readinessReport?: ResumeReadinessReport;
+  matchedJobs?: MatchedJobRecommendation[];
+  emailDecision?: { resumeEmail: string | null; applicationEmail: string; loginEmail: string; locked: boolean; status: string };
+  warning?: string;
+  error?: string;
+};
 
 interface AutoApplierManagerProps {
   activeSection?: WorkspaceSection;
@@ -75,8 +111,12 @@ export default function AutoApplierManager({
   localAppliedJobs = []
 }: AutoApplierManagerProps) {
   const { data: session, status: sessionStatus } = useSession();
+  const router = useRouter();
   const { addApplied, updateApplicationStatus, refreshActivity } = useUserActivity();
   const [loading, setLoading] = useState(false);
+  const profileEmail = session?.user?.email;
+  const [loadedProfileEmail, setLoadedProfileEmail] = useState<string | null>();
+  const profileLoading = profileEmail !== loadedProfileEmail;
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   // Profile State
@@ -100,22 +140,24 @@ export default function AutoApplierManager({
   const [preferredCities, setPreferredCities] = useState<string[]>([]);
   const [workModes, setWorkModes] = useState<string[]>(['remote', 'onsite', 'hybrid']);
   const [experienceLevel, setExperienceLevel] = useState('entry');
+  const [minimumSalary, setMinimumSalary] = useState('');
+  const [minimumStipend, setMinimumStipend] = useState('');
   const [alertsEnabled, setAlertsEnabled] = useState(true);
   const [visaOnly, setVisaOnly] = useState(false);
 
   // Saved & Target Companies State
-  const [companies, setCompanies] = useState<any[]>([]);
+  const [companies, setCompanies] = useState<SavedCompany[]>([]);
   const [newCompany, setNewCompany] = useState('');
   const [newUrl, setNewUrl] = useState('');
   const [scanningCompanyId, setScanningCompanyId] = useState<string | null>(null);
-  const [scannedJobsByCompany, setScannedJobsByCompany] = useState<Record<string, { totalFound: number; jobs: any[] }>>({});
+  const [scannedJobsByCompany, setScannedJobsByCompany] = useState<Record<string, { totalFound: number; jobs: ScannedJob[] }>>({});
   const [directCompany, setDirectCompany] = useState('');
   const [directTitle, setDirectTitle] = useState('');
   const [directUrl, setDirectUrl] = useState('');
 
   // Applications & Optional Proof Previews
-  const [applications, setApplications] = useState<any[]>([]);
-  const [selectedProof, setSelectedProof] = useState<any | null>(null);
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [selectedProof, setSelectedProof] = useState<Application | null>(null);
   const [proofUrls, setProofUrls] = useState<{ preSubmitUrl: string | null; codeFilledUrl: string | null; finalUrl: string | null }>({
     preSubmitUrl: null,
     codeFilledUrl: null,
@@ -126,13 +168,13 @@ export default function AutoApplierManager({
 
   // Resume Upload & Editable Preview
   const [parsingResume, setParsingResume] = useState(false);
-  const [parsedSummary, setParsedSummary] = useState<any | null>(null);
+  const [parsedSummary, setParsedSummary] = useState<ParsedSummary | null>(null);
   const [resumeParsedText, setResumeParsedText] = useState('');
   const [hasUploadedPdf, setHasUploadedPdf] = useState(false);
   const [analyzingAi, setAnalyzingAi] = useState(false);
-  const [aiRecommendation, setAiRecommendation] = useState<any | null>(null);
+  const [aiRecommendation, setAiRecommendation] = useState<ResumePreferenceRecommendation | null>(null);
   const [readinessReport, setReadinessReport] = useState<ResumeReadinessReport | null>(null);
-  const [recommendedJobs, setRecommendedJobs] = useState<any[]>([]);
+  const [recommendedJobs, setRecommendedJobs] = useState<MatchedJobRecommendation[]>([]);
 
   // Account Controls
   const [exportingData, setExportingData] = useState(false);
@@ -151,7 +193,7 @@ export default function AutoApplierManager({
     } catch {}
   }, []);
 
-  const applyUserPayload = useCallback((u: any) => {
+  const applyUserPayload = useCallback((u: UserProfile | null | undefined) => {
     if (!u) return;
     setName(u.name || '');
     setPhone(u.phone || '');
@@ -184,6 +226,8 @@ export default function AutoApplierManager({
           : ['remote', 'onsite', 'hybrid']
       );
       setExperienceLevel(u.preferences.experienceLevel || 'entry');
+      setMinimumSalary(u.preferences.minSalary?.toString() ?? '');
+      setMinimumStipend(u.preferences.minStipend?.toString() ?? '');
       setAlertsEnabled(u.preferences.alertsEnabled !== false);
       setVisaOnly(Boolean(u.preferences.visaOnly));
     }
@@ -228,13 +272,12 @@ export default function AutoApplierManager({
     }
   }, []);
 
-  const loadUserData = useCallback(async () => {
-    setLoading(true);
+  const loadUserData = useCallback(async (res: Response, signal: AbortSignal) => {
     try {
-      const res = await fetch('/api/user/profile');
-      if (handleStaleUnauthorized(res.status)) return;
+      if (signal.aborted || handleStaleUnauthorized(res.status)) return;
       if (res.ok) {
         const data = await res.json();
+        if (signal.aborted) return;
         applyUserPayload(data.user);
         if (data.readinessReport) {
           setReadinessReport(data.readinessReport);
@@ -246,16 +289,20 @@ export default function AutoApplierManager({
       }
     } catch {
       // ignore initial transient error
-    } finally {
-      setLoading(false);
     }
   }, [applyUserPayload, loadApplications, loadRecommendations]);
 
   useEffect(() => {
-    if (sessionStatus === 'authenticated') {
-      loadUserData();
-    }
-  }, [sessionStatus, loadUserData]);
+    if (sessionStatus !== 'authenticated') return;
+    const request = new AbortController();
+    fetch('/api/user/profile', { signal: request.signal })
+      .then(res => loadUserData(res, request.signal))
+      .catch(() => {})
+      .finally(() => {
+        if (!request.signal.aborted) setLoadedProfileEmail(profileEmail);
+      });
+    return () => request.abort();
+  }, [profileEmail, sessionStatus, loadUserData]);
 
   const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -281,7 +328,7 @@ export default function AutoApplierManager({
       });
 
       const rawText = await res.text();
-      let json: any = null;
+      let json: ResumeUploadPayload | null = null;
       try {
         json = JSON.parse(rawText);
       } catch {
@@ -347,8 +394,8 @@ export default function AutoApplierManager({
             : `Upload failed (HTTP ${res.status}). Please try another PDF.`);
         setMessage({ text: serverErr, type: 'error' });
       }
-    } catch (err: any) {
-      setMessage({ text: err?.message || 'Could not upload your resume right now. Please try again.', type: 'error' });
+    } catch (err) {
+      setMessage({ text: getErrorMessage(err) || 'Could not upload your resume right now. Please try again.', type: 'error' });
     } finally {
       setParsingResume(false);
       e.target.value = '';
@@ -429,6 +476,8 @@ export default function AutoApplierManager({
             preferredCities,
             workModes,
             experienceLevel,
+            minSalary: minimumSalary === '' ? null : Number(minimumSalary),
+            minStipend: minimumStipend === '' ? null : Number(minimumStipend),
             alertsEnabled,
             visaOnly
           })
@@ -503,7 +552,7 @@ export default function AutoApplierManager({
     } catch {}
   };
 
-  const handleScanCompany = async (company: any) => {
+  const handleScanCompany = async (company: SavedCompany) => {
     setScanningCompanyId(company.id);
     setMessage(null);
     try {
@@ -549,7 +598,7 @@ export default function AutoApplierManager({
     }
   };
 
-  const handleSaveAllMatched = async (companyName: string, jobs: any[]) => {
+  const handleSaveAllMatched = async (companyName: string, jobs: ScannedJob[]) => {
     const matched = jobs.filter(j => j.matchesRole).slice(0, 5);
     const list = matched.length > 0 ? matched : jobs.slice(0, 5);
     let added = 0;
@@ -571,7 +620,7 @@ export default function AutoApplierManager({
     await loadApplications();
   };
 
-  const handleStageChange = async (app: any, nextStatus: string) => {
+  const handleStageChange = async (app: Application, nextStatus: string) => {
     const ok = await updateApplicationStatus(app.id, nextStatus);
     if (ok) {
       setApplications(prev =>
@@ -594,7 +643,7 @@ export default function AutoApplierManager({
     }
   };
 
-  const handleDriveTypeChange = async (app: any, nextDriveType: string) => {
+  const handleDriveTypeChange = async (app: Application, nextDriveType: string) => {
     const ok = await updateApplicationStatus(app.id, '', nextDriveType);
     if (ok) {
       setApplications(prev =>
@@ -648,7 +697,7 @@ export default function AutoApplierManager({
     } catch {}
   };
 
-  const handleOpenProofModal = async (app: any) => {
+  const handleOpenProofModal = async (app: Application) => {
     setSelectedProof(app);
     setProofTab(app.finalScreenshot ? 'final' : app.codeFilledScreenshot ? 'code' : 'presubmit');
     setProofUrls({ preSubmitUrl: null, codeFilledUrl: null, finalUrl: null });
@@ -711,7 +760,9 @@ export default function AutoApplierManager({
       const data = await res.json();
       if (res.ok && data.deleted) {
         setShowDeleteModal(false);
-        window.location.href = '/';
+        await signOut({ redirect: false }).catch(() => undefined);
+        router.replace('/');
+        router.refresh();
       } else {
         setMessage({ text: data.error || 'Account deletion could not be completed.', type: 'error' });
       }
@@ -769,7 +820,7 @@ export default function AutoApplierManager({
   // Merge DB ApplicationRecord items + local manual clicks seamlessly
   const mergedApplications = (() => {
     const dbUrls = new Set(applications.map(a => a.url).filter(Boolean));
-    const localExtras = (localAppliedJobs || [])
+    const localExtras: Application[] = (localAppliedJobs || [])
       .filter(r => r.applyUrl && !dbUrls.has(r.applyUrl))
       .map(r => ({
         id: r.id,
@@ -784,7 +835,7 @@ export default function AutoApplierManager({
     return [...applications, ...localExtras];
   })();
 
-  const hasCloudScreenshot = (app: any) =>
+  const hasCloudScreenshot = (app: Application) =>
     Boolean(
       (typeof app.finalScreenshot === 'string' && app.finalScreenshot.startsWith('proofs/')) ||
       (typeof app.codeFilledScreenshot === 'string' && app.codeFilledScreenshot.startsWith('proofs/')) ||
@@ -932,7 +983,7 @@ export default function AutoApplierManager({
                     className={styles.primaryBtn}
                     style={{ padding: '0.45rem 0.9rem', fontSize: '0.84rem' }}
                     onClick={() => handleLockApplicationEmail(emailChoice || session?.user?.email || '')}
-                    disabled={loading}
+                    disabled={loading || profileLoading}
                   >
                     <Lock size={14} /> Confirm Email
                   </button>
@@ -1055,6 +1106,17 @@ export default function AutoApplierManager({
                 </select>
               </div>
 
+              <div className={styles.formGroup}>
+                <label className={styles.label} htmlFor="alert-salary">Minimum alert salary (₹ per year)</label>
+                <input id="alert-salary" className={styles.input} type="number" min="1" max="2147483647"
+                  value={minimumSalary} onChange={event => setMinimumSalary(event.target.value)} />
+              </div>
+              <div className={styles.formGroup}>
+                <label className={styles.label} htmlFor="alert-stipend">Minimum alert stipend (₹ per month)</label>
+                <input id="alert-stipend" className={styles.input} type="number" min="1" max="2147483647"
+                  value={minimumStipend} onChange={event => setMinimumStipend(event.target.value)} />
+              </div>
+
               <div className={styles.formGroupWide}>
                 <label className={styles.label}>Preferred Cities &amp; Countries</label>
                 <SearchableMultiSelect
@@ -1080,7 +1142,7 @@ export default function AutoApplierManager({
                 {analyzingAi ? 'Analyzing Resume...' : 'Auto-Fill Preferences & Find Suitable Jobs'}
               </button>
             ) : <span />}
-            <button className={styles.primaryBtn} onClick={saveProfileAndPreferences} disabled={loading}>
+            <button className={styles.primaryBtn} onClick={saveProfileAndPreferences} disabled={loading || profileLoading}>
               <ShieldCheck size={16} /> Save Profile &amp; Preferences
             </button>
           </div>
@@ -1142,7 +1204,7 @@ export default function AutoApplierManager({
                   <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
                     Top Active Openings Matching Your Resume ({recommendedJobs.length})
                   </div>
-                  {recommendedJobs.slice(0, 6).map((job: any) => (
+                {recommendedJobs.slice(0, 6).map((job) => (
                     <div key={job.job_id} className={styles.scannedJobRow}>
                       <div style={{ flex: 1, minWidth: '180px' }}>
                         <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#0f172a' }}>
@@ -1353,7 +1415,7 @@ export default function AutoApplierManager({
                             No public job links could be listed automatically for this page. Click <strong>Open Careers</strong> to browse openings directly on the company site.
                           </div>
                         ) : (
-                          scanData.jobs.slice(0, 10).map((job: any, idx: number) => (
+                                  scanData.jobs.slice(0, 10).map((job, idx) => (
                             <div key={`${job.url}_${idx}`} className={styles.scannedJobRow}>
                               <div style={{ flex: 1, minWidth: '200px' }}>
                                 <div style={{ fontWeight: 600, fontSize: '0.86rem', color: '#0f172a' }}>

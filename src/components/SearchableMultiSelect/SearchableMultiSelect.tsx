@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
 import { ChevronDown, X, Plus, Check } from 'lucide-react';
 import type { SelectOption } from '../../data/preferencesCatalog';
 import styles from './SearchableMultiSelect.module.css';
@@ -29,6 +29,7 @@ export default function SearchableMultiSelect({
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(0);
+  const listId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -71,6 +72,8 @@ export default function SearchableMultiSelect({
       options.some(opt => opt.value.toLowerCase() === q || opt.label.toLowerCase() === q)
     );
   }, [trimmedQuery, selectedLower, options]);
+  const showCustomOption = allowCustom && Boolean(trimmedQuery) && !hasExactMatch;
+  const optionCount = filteredOptions.length + Number(showCustomOption);
 
   const toggleValue = (value: string) => {
     const clean = value.trim();
@@ -102,7 +105,7 @@ export default function SearchableMultiSelect({
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setIsOpen(true);
-      setHighlightIndex(prev => Math.min(prev + 1, Math.max(0, filteredOptions.length - 1)));
+      setHighlightIndex(prev => isOpen ? Math.min(prev + 1, Math.max(0, optionCount - 1)) : 0);
       return;
     }
     if (e.key === 'ArrowUp') {
@@ -114,7 +117,7 @@ export default function SearchableMultiSelect({
       e.preventDefault();
       if (isOpen && filteredOptions[highlightIndex]) {
         toggleValue(filteredOptions[highlightIndex].value);
-      } else if (allowCustom && trimmedQuery) {
+      } else if (showCustomOption) {
         toggleValue(trimmedQuery);
       }
     }
@@ -156,6 +159,9 @@ export default function SearchableMultiSelect({
             placeholder={selected.length === 0 ? placeholder : 'Add more...'}
             aria-label={ariaLabel || placeholder}
             aria-expanded={isOpen}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={isOpen && highlightIndex < optionCount ? `${listId}-${highlightIndex}` : undefined}
             role="combobox"
             onFocus={() => setIsOpen(true)}
             onChange={e => {
@@ -179,9 +185,9 @@ export default function SearchableMultiSelect({
         </div>
       </div>
 
-      {isOpen && (
-        <div className={styles.dropdown} role="listbox">
-          {filteredOptions.length === 0 && (!allowCustom || !trimmedQuery) ? (
+      <div id={listId} className={styles.dropdown} role="listbox" aria-multiselectable="true" hidden={!isOpen}>
+        {isOpen && <>
+          {optionCount === 0 ? (
             <div className={styles.emptyNotice}>{emptyText}</div>
           ) : (
             filteredOptions.map((opt, idx) => {
@@ -189,6 +195,7 @@ export default function SearchableMultiSelect({
               return (
                 <button
                   key={`${opt.value}-${opt.label}`}
+                  id={`${listId}-${idx}`}
                   type="button"
                   role="option"
                   aria-selected={isSelected}
@@ -210,10 +217,13 @@ export default function SearchableMultiSelect({
             })
           )}
 
-          {allowCustom && trimmedQuery && !hasExactMatch && (
+          {showCustomOption && (
             <button
+              id={`${listId}-${filteredOptions.length}`}
               type="button"
-              className={`${styles.optionItem} ${styles.customAddItem}`}
+              role="option"
+              aria-selected="false"
+              className={`${styles.optionItem} ${styles.customAddItem} ${highlightIndex === filteredOptions.length ? styles.optionItemActive : ''}`}
               onMouseDown={e => {
                 e.preventDefault();
                 toggleValue(trimmedQuery);
@@ -224,8 +234,8 @@ export default function SearchableMultiSelect({
               </span>
             </button>
           )}
-        </div>
-      )}
+        </>}
+      </div>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import {
   computeAtsConfigEtag,
   isRunnerVersionBelowMin
 } from '@/lib/atsConfigRegistry';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,9 +51,9 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json(payload, { status: 200, headers });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: error.message || 'Failed to load ATS config registry' },
+      { error: getErrorMessage(error) || 'Failed to load ATS config registry' },
       { status: 500 }
     );
   }

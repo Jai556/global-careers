@@ -4,10 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:unit": "vitest run tests/authSigninRoute.test.ts tests/clearStaleSession.test.ts tests/companyLogo.test.ts tests/companyScan.test.ts tests/docGenerator.test.ts tests/llmChat.test.ts tests/jobDiscovery.test.ts tests/telegramDelivery.test.ts tests/resumePdf.test.ts",
+    "db:deploy": "prisma migrate deploy",
     "postinstall": "prisma generate"
   },
   "dependencies": {

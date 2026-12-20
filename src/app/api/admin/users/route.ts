@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminSession } from '@/lib/authGuard';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,12 +9,12 @@ export const dynamic = 'force-dynamic';
  * GET /api/admin/users
  * Admin-only endpoint returning registration stats and sanitized recent signups.
  */
-export async function GET(request?: NextRequest) {
+export async function GET(request: NextRequest) {
   const { errorResponse } = await requireAdminSession();
   if (errorResponse) return errorResponse;
 
   try {
-    const searchParams = request ? new URL(request.url).searchParams : new URLSearchParams();
+    const searchParams = request.nextUrl.searchParams;
     const q = (searchParams.get('q') || '').trim();
     const limitParam = Number(searchParams.get('limit') || 50);
     const take = Number.isFinite(limitParam) ? Math.min(100, Math.max(1, Math.floor(limitParam))) : 50;
@@ -116,9 +117,9 @@ export async function GET(request?: NextRequest) {
         }
       }
     );
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: error?.message || 'Failed to load registered users' },
+      { error: getErrorMessage(error) || 'Failed to load registered users' },
       { status: 500 }
     );
   }

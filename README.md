@@ -1,36 +1,29 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Global Careers
 
-## Getting Started
+Global Careers combines tech job discovery, company tracking, resume readiness, and Telegram alerts. The web app uses Next.js, Prisma, PostgreSQL, and Google OAuth.
 
-First, run the development server:
+## Local preview
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Use Node.js 22 and PostgreSQL. Install Python 3 for the full test suite, which includes a documentation regression test.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Run `npm ci`.
+2. Copy `.env.example` to `.env.local` and configure a development database. Set `DATABASE_URL` in your shell or in Prisma's `.env` for migration commands. Add `AUTH_SECRET` and Google OAuth credentials to test sign-in.
+3. Run `npm run db:deploy` against the development database. Start the app with `npm run dev` and open [localhost:3000](http://localhost:3000).
+4. For a production-mode preview with staging data, run `npm run build` followed by `npm start`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The home, jobs, and companies pages read the listings database. Use the admin dashboard or the authenticated scheduled endpoints to populate it. Search shows 24 results per page and separates annual INR salary from monthly internship stipends.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Production release
 
-## Learn More
+1. Confirm the canonical domain. Set `NEXT_PUBLIC_SITE_URL` and `APP_BASE_URL` to it and update the Google OAuth callback and Telegram webhook configuration. The environment example lists the supported integrations.
+2. Rehearse against a fresh staging database and a clone of the existing production schema. For a fresh database, run `npm run db:deploy`. For an existing installation with no Prisma migration history, compare it to `20261217000000_baseline` and confirm the schema matches before recording that baseline with `npx prisma migrate resolve --applied 20261217000000_baseline`. Then run `npm run db:deploy`. Use a direct database connection for migrations and verify a backup before the production run. Reconcile any schema differences or existing migration history before resolving the baseline.
+3. Deploy after the additive migration. Verify Google sign-in, search, company pagination, saving a listing, and a closed listing. Set `APP_BASE_URL` and `CRON_SECRET` in GitHub Actions. Vercel runs general ingestion at 03:00 UTC. The workflow adds three general runs, polls startup boards hourly, and processes Telegram alerts twice per hour.
+4. Check source health under **Dashboard → Sync**. Check failed workflow runs and validate Telegram with a staging bot. Telegram delivery is retried on network failure. A timeout after Telegram accepts a message can cause a duplicate.
 
-To learn more about Next.js, take a look at the following resources:
+Keep the additive database migration in place if rolling back the application.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Tests
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Run `npm run test:unit` for database-independent checks. For the full suite, apply migrations to a disposable PostgreSQL database and explicitly set `TEST_DATABASE_URL` to it before running `npm test`. CI provisions that database for each run. Tests create and delete fixtures.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run `npm run typecheck` and `npm run build` for the release checks. `npm run lint` reports repository lint findings.

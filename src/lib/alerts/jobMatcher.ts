@@ -1,3 +1,5 @@
+import { payMeetsThreshold } from '../compensation';
+
 export interface MatchableJob {
   job_id: string;
   job_title: string;
@@ -7,6 +9,9 @@ export interface MatchableJob {
   remote_status: string;
   experience_required: string;
   visa_sponsorship: boolean;
+  salary_period?: string | null;
+  salary_disclosed?: boolean;
+  job_type?: string;
   salary_inr_min?: number | null;
   salary_inr_max?: number | null;
   skills?: string[];
@@ -19,6 +24,8 @@ export interface MatchableUserPreference {
   experienceLevel: string;
   alertsEnabled?: boolean;
   visaOnly?: boolean;
+  minSalary?: number | null;
+  minStipend?: number | null;
 }
 
 export interface JobMatchEvaluation {
@@ -77,6 +84,16 @@ export function doesJobMatchUserPreferences(
     return { matches: false, reason: 'visa_sponsorship_required' };
   }
 
+  const internship = job.job_type === 'internship' || /\bintern(?:ship)?\b/i.test(job.job_title + ' ' + job.experience_required);
+  if (internship && (prefs.minStipend || prefs.minSalary)) {
+    if (!prefs.minStipend || job.salary_disclosed === false || !payMeetsThreshold(job, prefs.minStipend, 'monthly')) {
+      return { matches: false, reason: 'stipend_mismatch' };
+    }
+  }
+  if (!internship && prefs.minSalary && (job.salary_disclosed === false || !payMeetsThreshold(job, prefs.minSalary, 'annual'))) {
+    return { matches: false, reason: 'salary_mismatch' };
+  }
+
   // Work mode filter
   const allowedModes = new Set((prefs.workModes || ['remote', 'onsite', 'hybrid']).map(normalizeWorkModeToken));
   const jobMode = normalizeWorkModeToken(job.remote_status || 'onsite');
@@ -85,7 +102,7 @@ export function doesJobMatchUserPreferences(
   }
 
   // Experience alignment
-  if (!doesExperienceMatch(job.job_title, job.experience_required || '', prefs.experienceLevel)) {
+  if (!doesExperienceMatch(job.job_title, job.job_type === 'internship' ? 'internship' : job.experience_required || '', prefs.experienceLevel)) {
     return { matches: false, reason: 'experience_mismatch' };
   }
 

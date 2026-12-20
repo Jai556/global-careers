@@ -2,6 +2,8 @@ import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from '.
 import { createCombinedSignal } from '../ingestion/shared';
 import { inferMappedLocation, inferRemoteStatus } from './locationMapper';
 import { enrichNormalizedJob, stripHtml } from '../ingestion/enrichJob';
+import { getErrorMessage } from '@/lib/errorMessage';
+import type { GreenhouseBoardJob } from '@/lib/companyScanner';
 
 // VERIFIED working Greenhouse board tokens (tested live 2026-08-14)
 const GREENHOUSE_COMPANIES = [
@@ -56,7 +58,7 @@ export const GreenhouseAdapter: JobSourceAdapter = {
               return { jobs: localJobs, warnings: localWarnings };
             }
 
-            const data = await response.json();
+            const data: { jobs?: GreenhouseBoardJob[] } = await response.json();
             const rawJobs = data.jobs || [];
 
             for (const rawJob of rawJobs) {
@@ -64,7 +66,7 @@ export const GreenhouseAdapter: JobSourceAdapter = {
                 const locationName = rawJob.location?.name || 'Not specified';
                 const { country, countryCode, city } = inferMappedLocation(locationName);
 
-                const workplaceType = rawJob.metadata?.find((m: any) => m.name === 'Workplace Type')?.value || '';
+                const workplaceType = rawJob.metadata?.find(m => m.name === 'Workplace Type')?.value || '';
                 const remoteStatus = inferRemoteStatus(locationName, workplaceType);
 
                 const applicationUrl = rawJob.absolute_url;
@@ -107,14 +109,14 @@ export const GreenhouseAdapter: JobSourceAdapter = {
                     isExpired: false,
                   })
                 );
-              } catch (e: any) {
-                localWarnings.push(`Greenhouse: Error parsing job ${rawJob.id} for ${company.name}: ${e.message}`);
+              } catch (e) {
+                localWarnings.push(`Greenhouse: Error parsing job ${rawJob.id} for ${company.name}: ${getErrorMessage(e)}`);
               }
             }
-          } catch (e: any) {
+          } catch (e) {
             cleanup();
             if (context.signal?.aborted) throw e;
-            localWarnings.push(`Greenhouse: Failed to fetch ${company.name}: ${e.message}`);
+            localWarnings.push(`Greenhouse: Failed to fetch ${company.name}: ${getErrorMessage(e)}`);
           }
           return { jobs: localJobs, warnings: localWarnings };
         })

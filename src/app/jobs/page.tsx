@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { prisma } from '../../lib/prisma';
-import { scheduleAutoSyncIfDue } from '../../lib/ingestion/autoSync';
+import { getResultsPage, jobSearchWhere, RESULTS_PER_PAGE, type JobSearchParams } from '@/lib/jobSearch';
+import { formatPayRange, payPeriodLabel } from '@/lib/compensation';
+import JobDetailActions from '@/components/JobDetailActions/JobDetailActions';
+import ResultsPagination from '@/components/Filters/ResultsPagination';
 import JobCard from '../../components/JobCard/JobCard';
 import Filters from '../../components/Filters/Filters';
 import styles from './jobs.module.css';
@@ -8,100 +11,46 @@ import styles from './jobs.module.css';
 export default async function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+  searchParams: Promise<JobSearchParams>
 }) {
-  await scheduleAutoSyncIfDue();
   const params = await searchParams;
-  
-  const country = typeof params.country === 'string' ? params.country : '';
-  const remote = typeof params.remote === 'string' ? params.remote.toLowerCase() : '';
-  const minSalaryStr = typeof params.minSalary === 'string' ? params.minSalary : '';
-  const minSalary = minSalaryStr ? parseInt(minSalaryStr, 10) : 0;
-  const skill = typeof params.skill === 'string' ? params.skill.toLowerCase() : '';
-  const startup = params.startup === 'true';
-  const visa = params.visa === 'true';
-  const salaryDisclosed = params.salaryDisclosed === 'true';
-  const experience = typeof params.experience === 'string' ? params.experience : '';
+  const page = getResultsPage(params.page);
+  const where = jobSearchWhere(params);
+  const [count, filteredJobsRaw] = await Promise.all([
+    prisma.job.count({ where }),
+    prisma.job.findMany({
+      where,
+      orderBy: [{ posted_date: 'desc' }, { job_id: 'asc' }],
+      skip: (page - 1) * RESULTS_PER_PAGE,
+      take: RESULTS_PER_PAGE,
+      select: {
+        job_id: true, job_title: true, company_name: true, company_website: true,
+        company_logo_url: true, country_code: true, country: true, city: true,
+        location: true, locationTextOriginal: true, remote_status: true, salary_disclosed: true,
+        salary_min: true, salary_max: true, salary_currency: true, salary_period: true,
+        salary_inr_min: true, salary_inr_max: true, experience_required: true, skills: true,
+        job_type: true, source_name: true, application_url: true, posted_date: true,
+        last_checked: true, lastSeenAt: true, visa_sponsorship: true, is_expired: true, is_startup: true
+      }
+    })
+  ]);
 
-  // Build Prisma where clause — exclude expired listings automatically
-  const where: any = { is_expired: false };
-  const andConditions: any[] = [];
-  
-  if (country) where.country = country;
-  if (remote) {
-    if (remote === 'on-site' || remote === 'onsite') {
-      where.remote_status = { in: ['on-site', 'onsite'] };
-    } else {
-      where.remote_status = remote;
-    }
-  }
-  if (minSalary > 0) where.salary_inr_max = { gte: minSalary };
-  if (startup) where.is_startup = true;
-  if (visa) where.visa_sponsorship = true;
-  if (salaryDisclosed) where.salary_disclosed = true;
-
-  if (experience === 'intern') {
-    andConditions.push({
-      OR: [
-        { job_type: 'internship' },
-        { experience_required: { contains: 'intern', mode: 'insensitive' } },
-        { job_title: { contains: 'intern', mode: 'insensitive' } }
-      ]
-    });
-  } else if (experience === 'graduate' || experience === 'fresher') {
-    andConditions.push({
-      OR: [
-        { experience_required: { contains: '0 years', mode: 'insensitive' } },
-        { experience_required: { contains: '0-1', mode: 'insensitive' } },
-        { experience_required: { contains: 'graduate', mode: 'insensitive' } },
-        { experience_required: { contains: 'fresher', mode: 'insensitive' } },
-        { experience_required: { contains: 'new grad', mode: 'insensitive' } },
-        { job_title: { contains: 'graduate', mode: 'insensitive' } },
-        { job_title: { contains: 'new grad', mode: 'insensitive' } },
-        { job_title: { contains: 'fresher', mode: 'insensitive' } }
-      ]
-    });
-  } else if (experience === 'entry') {
-    andConditions.push({
-      OR: [
-        { experience_required: { contains: '0', mode: 'insensitive' } },
-        { experience_required: { contains: '1 year', mode: 'insensitive' } },
-        { experience_required: { contains: '0-2', mode: 'insensitive' } },
-        { experience_required: { contains: 'entry', mode: 'insensitive' } },
-        { experience_required: { contains: 'junior', mode: 'insensitive' } },
-        { experience_required: { contains: 'graduate', mode: 'insensitive' } }
-      ]
-    });
-  } else if (experience === 'experienced') {
-    where.experience_required = { not: { contains: '0 years' } };
-  }
-  
-  if (skill) {
-    andConditions.push({
-      OR: [
-        { job_title: { contains: skill, mode: 'insensitive' } },
-        { company_name: { contains: skill, mode: 'insensitive' } },
-        { skills: { has: skill } } // PostgreSQL specific array filter
-      ]
-    });
-  }
-
-  if (andConditions.length > 0) {
-    where.AND = andConditions;
-  }
-
-  // Fetch jobs from PostgreSQL
-  const filteredJobsRaw = await prisma.job.findMany({
-    where,
-    orderBy: { posted_date: 'desc' }
-  });
-  
   const filteredJobs = filteredJobsRaw.map(j => ({
     ...j,
     posted_date: j.posted_date.toISOString(),
     last_checked: j.last_checked.toISOString(),
     lastSeenAt: j.lastSeenAt?.toISOString() || null
   }));
+
+  const selected = filteredJobs.find(job => job.job_id === params.selected) ?? filteredJobs[0];
+  const detailQuery = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (key !== 'selected' && typeof value === 'string') detailQuery.set(key, value);
+  }
+  const selectedPay = selected?.salary_disclosed
+    ? formatPayRange(selected.salary_min, selected.salary_max, selected.salary_currency)
+    : null;
+  const selectedPeriod = payPeriodLabel(selected?.salary_period);
 
   return (
     <div className={`container ${styles.pageLayout}`}>
@@ -112,18 +61,8 @@ export default async function JobsPage({
       <main className={styles.mainContent}>
         <div className={styles.resultsHeader}>
           <h1 className={styles.resultsTitle}>
-            {filteredJobs.length} {filteredJobs.length === 1 ? 'Job' : 'Jobs'} Found
+            {count} {count === 1 ? 'Job' : 'Jobs'}{typeof params.company === 'string' ? ' at ' + params.company : ' Found'}
           </h1>
-          {skill && <span className={styles.searchPill}>Keyword: {skill}</span>}
-          {country && <span className={styles.searchPill}>Country: {country}</span>}
-          {startup && <span className={styles.searchPill}>Startups Only</span>}
-          {visa && <span className={styles.searchPill}>Visa Sponsorship</span>}
-          {salaryDisclosed && <span className={styles.searchPill}>Disclosed Salary</span>}
-          {experience === 'intern' && <span className={styles.searchPill}>Intern / Co-Op</span>}
-          {experience === 'graduate' && <span className={styles.searchPill}>Graduate / Fresher</span>}
-          {experience === 'fresher' && <span className={styles.searchPill}>Freshers (0 Yrs)</span>}
-          {experience === 'entry' && <span className={styles.searchPill}>Entry-Level</span>}
-          {experience === 'experienced' && <span className={styles.searchPill}>Experienced</span>}
         </div>
         
         {filteredJobs.length === 0 ? (
@@ -133,12 +72,30 @@ export default async function JobsPage({
             <Link href="/jobs" className={styles.clearLink}>Clear all filters</Link>
           </div>
         ) : (
-          <div className={styles.jobList}>
-            {filteredJobs.map(job => (
-              <JobCard key={job.job_id} job={job} />
-            ))}
+          <div className={styles.discovery}>
+            <div className={styles.jobList}>
+              {filteredJobs.map(job => {
+                const query = new URLSearchParams(detailQuery);
+                query.set('selected', job.job_id);
+                return <JobCard key={job.job_id} job={job} detailHref={'/jobs?' + query.toString() + '#job-preview'} />;
+              })}
+            </div>
+            {selected && <aside className={styles.preview} id="job-preview" aria-label="Job preview">
+              <p className={styles.source}>{selected.source_name} · Last seen {new Date(selected.last_checked).toLocaleDateString('en-GB', { timeZone: 'UTC' })}</p>
+              <h2>{selected.job_title}</h2>
+              <p>{selected.company_name} · {selected.location}</p>
+              <p><strong>{selectedPay ?? 'Pay undisclosed'}</strong>{selectedPay && selectedPeriod && ' / ' + selectedPeriod}</p>
+              <JobDetailActions
+                key={selected.job_id} jobId={selected.job_id} companyName={selected.company_name}
+                companyWebsite={selected.company_website} jobTitle={selected.job_title} applicationUrl={selected.application_url}
+              />
+              <Link href={'/jobs/' + encodeURIComponent(selected.job_id)} className={styles.clearLink}>
+                Read full job description
+              </Link>
+            </aside>}
           </div>
         )}
+        <ResultsPagination path="/jobs" params={params} page={page} hasMore={count > page * RESULTS_PER_PAGE} />
       </main>
     </div>
   );

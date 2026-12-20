@@ -12,14 +12,12 @@ interface JobSkillGapBannerProps {
 }
 
 export default function JobSkillGapBanner({ jobSkills, jobDescription }: JobSkillGapBannerProps) {
-  const { status } = useSession();
-  const [gap, setGap] = useState<JobSkillGapResult | null>(null);
+  const { data: session, status } = useSession();
+  const email = session?.user?.email;
+  const [result, setResult] = useState<{ email: string | null | undefined; gap: JobSkillGapResult } | null>(null);
 
   useEffect(() => {
-    if (status !== 'authenticated') {
-      setGap(null);
-      return;
-    }
+    if (status !== 'authenticated') return;
 
     let cancelled = false;
     fetch('/api/user/profile')
@@ -27,15 +25,16 @@ export default function JobSkillGapBanner({ jobSkills, jobDescription }: JobSkil
       .then(data => {
         if (cancelled || !data?.user) return;
         const result = computeJobSkillGap(jobSkills, jobDescription, data.user.resumeParsedText);
-        setGap(result);
+        setResult({ email, gap: result });
       })
       .catch(() => {});
 
     return () => {
       cancelled = true;
     };
-  }, [status, jobSkills, jobDescription]);
+  }, [status, email, jobSkills, jobDescription]);
 
+  const gap = result && result.email === email ? result.gap : null;
   if (status !== 'authenticated' || !gap) return null;
 
   if (!gap.hasResume) {

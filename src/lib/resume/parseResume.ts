@@ -1,5 +1,6 @@
-import { PDFDocument } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
 import type { PDFParse as PDFParseClass } from 'pdf-parse';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 function ensurePdfJsPolyfills() {
   const g = globalThis as Record<string, unknown>;
@@ -273,6 +274,9 @@ export function inferRolesFromResume(rawText: string, skills: string[]): string[
   const hasMobile = ['react native', 'flutter', 'swift', 'kotlin'].some(s => skillSet.has(s)) || /\b(android|ios|mobile developer)\b/.test(lower);
   const hasData = ['pandas', 'numpy', 'spark', 'airflow', 'tableau', 'power bi', 'sql'].some(s => skillSet.has(s)) && /\b(data analyst|data engineer|analytics)\b/.test(lower);
   const hasPM = /\bproduct manager|product management\b/.test(lower);
+  const hasDesign =
+    ['figma', 'sketch', 'adobe xd'].some(s => skillSet.has(s)) ||
+    /\b(ui\/ux|ux\/ui|product designer|ui designer|ux designer|user research|wireframing|design systems)\b/.test(lower);
   const hasQA = ['playwright', 'selenium', 'jest', 'vitest'].some(s => skillSet.has(s)) && /\b(qa|test engineer|sdet|automation engineer)\b/.test(lower);
 
   if (hasFrontend && hasBackend) {
@@ -283,6 +287,7 @@ export function inferRolesFromResume(rawText: string, skills: string[]): string[
     roles.push('Frontend Developer', 'React Developer', 'Software Engineer');
   }
 
+  if (hasDesign) roles.push('Product Designer', 'UI/UX Designer');
   if (hasML) roles.push('AI / ML Engineer', 'Data Scientist');
   if (hasDevOps) roles.push('DevOps / Cloud Engineer', 'Site Reliability Engineer');
   if (hasMobile) roles.push('Mobile App Developer');
@@ -314,28 +319,22 @@ export async function extractHyperlinksFromPDF(pdfBuffer: Buffer): Promise<strin
 
       for (let i = 0; i < annots.size(); i++) {
         try {
-          const annot = annots.lookup(i) as any;
-          if (!annot) continue;
-
-          const action = annot.get?.('A') || annot.dict?.get?.('A');
-          const uriAction = action?.get?.('URI') || action?.dict?.get?.('URI');
-
-          if (uriAction) {
-            const uriValue = uriAction.value || uriAction.toString();
-            if (uriValue && typeof uriValue === 'string') {
-              const cleanUri = uriValue.replace(/^\(|\)$/g, '').trim();
-              if (cleanUri.startsWith('http://') || cleanUri.startsWith('https://')) {
-                links.push(cleanUri);
-              }
-            }
+          const annot = annots.lookup(i);
+          if (!(annot instanceof PDFDict)) continue;
+          const action = annot.lookup(PDFName.of('A'));
+          if (!(action instanceof PDFDict)) continue;
+          const uri = action.lookup(PDFName.of('URI'));
+          if (uri instanceof PDFString || uri instanceof PDFHexString) {
+            const url = uri.decodeText().trim();
+            if (url.startsWith('http://') || url.startsWith('https://')) links.push(url);
           }
         } catch {
           // Skip corrupted annotation object
         }
       }
     }
-  } catch (err: any) {
-    console.warn('[PDF Hyperlink Extractor Warning]:', err.message);
+  } catch (err) {
+    console.warn('[PDF Hyperlink Extractor Warning]:', getErrorMessage(err));
   }
 
   return Array.from(new Set(links));
@@ -353,8 +352,8 @@ export async function extractTextFromPDF(pdfBuffer: Buffer): Promise<string> {
     parser = new PDFParse(uint8);
     const result = await parser.getText();
     return typeof result?.text === 'string' ? result.text : '';
-  } catch (err: any) {
-    console.warn('[PDF Text Extractor Warning]:', err?.message || String(err));
+  } catch (err) {
+    console.warn('[PDF Text Extractor Warning]:', getErrorMessage(err) || String(err));
     return '';
   } finally {
     await parser?.destroy?.().catch(() => {});

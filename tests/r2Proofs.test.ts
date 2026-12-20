@@ -19,8 +19,8 @@ describe('FIX 5: Private Cloudflare R2 Proof Presigning & Ownership Verification
 
   let userAId = '';
   let userBId = '';
-  let userAEmail = `test_r2_a_${testRunId}@example.com`;
-  let userBEmail = `test_r2_b_${testRunId}@example.com`;
+  const userAEmail = `test_r2_a_${testRunId}@example.com`;
+  const userBEmail = `test_r2_b_${testRunId}@example.com`;
   let keyA = '';
   let appRecordAId = '';
 

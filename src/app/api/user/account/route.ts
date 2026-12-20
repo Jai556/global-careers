@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireUserSession } from '@/lib/authGuard';
 import { deleteAllUserR2Objects } from '@/lib/r2';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 /**
  * DELETE /api/user/account
@@ -23,9 +24,10 @@ export async function DELETE(req: NextRequest) {
 
     const r2Result = await deleteAllUserR2Objects(userId);
 
-    await prisma.user.delete({
-      where: { id: userId }
-    });
+    await prisma.$transaction([
+      prisma.jobAlertDelivery.deleteMany({ where: { userId } }),
+      prisma.user.delete({ where: { id: userId } })
+    ]);
 
     return NextResponse.json({
       deleted: true,
@@ -33,7 +35,7 @@ export async function DELETE(req: NextRequest) {
       r2ResumesDeleted: r2Result.resumesDeleted,
       r2ObjectsDeleted: r2Result.deletedCount
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Account deletion failed' }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Account deletion failed' }, { status: 500 });
   }
 }

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { validateSafeUrl, detectAtsFromUrl, isLoginGatedPortalUrl } from '@/lib/security/urlValidator';
 import { requireUserSession } from '@/lib/authGuard';
 import { checkRateLimit, createRateLimitHeaders } from '@/lib/rateLimit';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 /**
  * GET /api/user/companies
@@ -19,8 +20,8 @@ export async function GET() {
     });
 
     return NextResponse.json({ companies });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -97,8 +98,8 @@ export async function POST(req: NextRequest) {
       },
       { headers: createRateLimitHeaders(rate) }
     );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -128,8 +129,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, id, enabled });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -158,7 +159,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

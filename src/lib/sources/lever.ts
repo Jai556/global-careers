@@ -1,7 +1,9 @@
+import { leverCompensation } from '../compensation';
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
 import { createCombinedSignal } from '../ingestion/shared';
 import { inferMappedLocation, inferRemoteStatus } from './locationMapper';
 import { enrichNormalizedJob } from '../ingestion/enrichJob';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 // VERIFIED working Lever slugs (tested live 2026-08-14)
 const LEVER_COMPANIES = [
@@ -60,10 +62,7 @@ export const LeverAdapter: JobSourceAdapter = {
                 location: locationStr,
                 locationOriginal: locationStr,
                 remoteStatus,
-                salaryDisclosed: false,
-                salaryTextOriginal: null,
-                salaryMin: null, salaryMax: null, salaryCurrency: null,
-                salaryPeriod: 'not_disclosed',
+                ...leverCompensation(rawJob.salaryRange),
                 experienceRequired: 'Experience Required',
                 educationRequired: 'Degree Preferred',
                 skills: [],
@@ -80,16 +79,16 @@ export const LeverAdapter: JobSourceAdapter = {
                 isExpired: false,
               })
             );
-          } catch (e: any) {
-            warnings.push(`Lever: parse error job ${rawJob.id} for ${company.name}: ${e.message}`);
+          } catch (e) {
+            warnings.push(`Lever: parse error job ${rawJob.id} for ${company.name}: ${getErrorMessage(e)}`);
           }
         }
 
         await new Promise(r => setTimeout(r, 200));
-      } catch (e: any) {
+      } catch (e) {
         cleanup();
         if (context.signal?.aborted) throw e;
-        warnings.push(`Lever: Failed ${company.name}: ${e.message}`);
+        warnings.push(`Lever: Failed ${company.name}: ${getErrorMessage(e)}`);
       }
     }
 

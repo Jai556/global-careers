@@ -14,7 +14,7 @@ import { POST as submitApplication } from '@/app/api/user/applications/route';
 describe('FIX 7: Atomic 15/day AUTO Quota Concurrency Control', () => {
   const testRunId = crypto.randomUUID().slice(0, 8);
   let testUserId = '';
-  let testUserEmail = `test_quota_${testRunId}@example.com`;
+  const testUserEmail = `test_quota_${testRunId}@example.com`;
   let runnerKey = '';
 
   beforeAll(async () => {

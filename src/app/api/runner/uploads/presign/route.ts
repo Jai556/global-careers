@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRunnerRequest } from '@/lib/runnerAuth';
 import { createPresignedUploadUrl } from '@/lib/r2';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 const VALID_STAGES = new Set(['preSubmit', 'codeFilled', 'final']);
 const VALID_CONTENT_TYPES: Record<string, string> = {
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
     const uploadUrl = await createPresignedUploadUrl(objectKey, contentType, 300);
 
     return NextResponse.json({ uploadUrl, objectKey });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to generate presigned URL' }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Failed to generate presigned URL' }, { status: 500 });
   }
 }

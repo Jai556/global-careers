@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireUserSession } from '@/lib/authGuard';
+import { getErrorMessage } from '@/lib/errorMessage';
+import type { Prisma } from '@prisma/client';
 
 const CURRENT_CONSENT_VERSION = '2026-12-v1';
 
@@ -19,8 +21,8 @@ export async function GET() {
       automationConsentGivenAt: sessionUser.automationConsentGivenAt,
       consentVersion: sessionUser.consentVersion || CURRENT_CONSENT_VERSION
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -37,7 +39,7 @@ export async function PUT(req: NextRequest) {
     const body = await req.json();
     const { acceptTos, llmConsent, automationConsent, consentVersion } = body || {};
 
-    const updateData: Record<string, any> = {};
+    const updateData: Prisma.UserUpdateInput = {};
     const now = new Date();
 
     if (typeof acceptTos === 'boolean') {
@@ -77,7 +79,7 @@ export async function PUT(req: NextRequest) {
       consentVersion: updated.consentVersion,
       hasRunnerToken: Boolean(updated.runnerApiKeyHash)
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

@@ -53,39 +53,46 @@ export default function AdminOverviewPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadAdminOverview = useCallback(async (searchText = '') => {
-    setLoading(true);
-    setError(null);
-    try {
-      const qs = searchText.trim() ? `?q=${encodeURIComponent(searchText.trim())}` : '';
-      const [usersRes, contactRes] = await Promise.all([
-        fetch(`/api/admin/users${qs}`),
-        fetch('/api/contact')
-      ]);
-
+  const loadAdminOverview = useCallback((searchText = '', signal?: AbortSignal) => {
+    const qs = searchText.trim() ? `?q=${encodeURIComponent(searchText.trim())}` : '';
+    return Promise.all([
+      fetch(`/api/admin/users${qs}`, { signal }),
+      fetch('/api/contact', { signal })
+    ]).then(async ([usersRes, contactRes]) => {
       if (usersRes.ok) {
         const usersData = await usersRes.json();
+        if (signal?.aborted) return;
         setStats(usersData.stats || null);
         setUsers(Array.isArray(usersData.users) ? usersData.users : []);
       } else {
         const errData = await usersRes.json().catch(() => ({}));
+        if (signal?.aborted) return;
         setError(errData.error || 'Could not load registered users.');
       }
 
       if (contactRes.ok) {
         const contactData = await contactRes.json();
+        if (signal?.aborted) return;
         setSupportMessages(Array.isArray(contactData.messages) ? contactData.messages : []);
       }
-    } catch {
-      setError('Unable to reach admin endpoints right now.');
-    } finally {
-      setLoading(false);
-    }
+    }).catch(() => {
+      if (!signal?.aborted) setError('Unable to reach admin endpoints right now.');
+    }).finally(() => {
+      if (!signal?.aborted) setLoading(false);
+    });
   }, []);
 
   useEffect(() => {
-    void loadAdminOverview('');
+    const request = new AbortController();
+    void loadAdminOverview('', request.signal);
+    return () => request.abort();
   }, [loadAdminOverview]);
+
+  function searchUsers() {
+    setLoading(true);
+    setError(null);
+    void loadAdminOverview(query);
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -103,7 +110,7 @@ export default function AdminOverviewPanel() {
           </div>
           <button
             type="button"
-            onClick={() => void loadAdminOverview(query)}
+            onClick={searchUsers}
             disabled={loading}
             className={styles.secondaryBtn}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
@@ -147,7 +154,7 @@ export default function AdminOverviewPanel() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void loadAdminOverview(query);
+            searchUsers();
           }}
           className={styles.inlineInputRow}
         >

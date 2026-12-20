@@ -1,8 +1,9 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { useSession } from 'next-auth/react';
 import { handleStaleUnauthorized } from '@/lib/auth/clearStaleSession';
+import type { ApplicationRecord, Job, TargetCompany } from '@prisma/client';
 
 export interface ActivityRecord {
   id: string;
@@ -30,6 +31,9 @@ interface UserActivityContextType {
   refreshActivity: () => Promise<void>;
 }
 
+type SavedView = { id: string; jobId: string; viewedAt: string; job?: Pick<Job, 'company_name' | 'company_website' | 'job_title' | 'application_url'> };
+type SavedApplication = Pick<ApplicationRecord, 'id' | 'company' | 'jobId' | 'title' | 'url' | 'source' | 'status' | 'driveType' | 'notes'> & { appliedAt: string };
+
 const UserActivityContext = createContext<UserActivityContextType | undefined>(undefined);
 
 export function UserActivityProvider({ children }: { children: ReactNode }) {
@@ -41,14 +45,20 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
   const [appliedJobs, setAppliedJobs] = useState<ActivityRecord[]>([]);
   const [savedCompaniesCount, setSavedCompaniesCount] = useState(0);
   const [savedCompanyNames, setSavedCompanyNames] = useState<string[]>([]);
+  const [activityOwner, setActivityOwner] = useState<string | null>();
+  const activityRequest = useRef<AbortController | null>(null);
 
   const hydrateFromPostgres = useCallback(async () => {
+    const signal = activityRequest.current?.signal;
+    if (!signal || signal.aborted) return;
     try {
       const [viewsRes, appsRes, companiesRes] = await Promise.all([
-        fetch('/api/user/views'),
-        fetch('/api/user/applications'),
-        fetch('/api/user/companies')
+        fetch('/api/user/views', { signal }),
+        fetch('/api/user/applications', { signal }),
+        fetch('/api/user/companies', { signal })
       ]);
+
+      if (signal?.aborted) return;
 
       if (viewsRes.status === 401 || appsRes.status === 401 || companiesRes.status === 401) {
         handleStaleUnauthorized(401);
@@ -56,8 +66,9 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
       }
 
       if (viewsRes.ok) {
-        const viewsData = await viewsRes.json();
-        const mappedViews: ActivityRecord[] = (viewsData.views || []).map((v: any) => ({
+        const viewsData: { views?: SavedView[] } = await viewsRes.json();
+        if (signal?.aborted) return;
+        const mappedViews: ActivityRecord[] = (viewsData.views || []).map(v => ({
           id: v.id,
           companyName: v.job?.company_name || 'Company',
           companyDomain: (v.job?.company_website || '').replace(/^https?:\/\//, ''),
@@ -70,8 +81,9 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
       }
 
       if (appsRes.ok) {
-        const appsData = await appsRes.json();
-        const mappedApps: ActivityRecord[] = (appsData.applications || []).map((a: any) => ({
+        const appsData: { applications?: SavedApplication[] } = await appsRes.json();
+        if (signal?.aborted) return;
+        const mappedApps: ActivityRecord[] = (appsData.applications || []).map(a => ({
           id: a.id,
           companyName: a.company,
           companyDomain: '',
@@ -88,51 +100,59 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
       }
 
       if (companiesRes.ok) {
-        const compData = await companiesRes.json();
+        const compData: { companies?: Pick<TargetCompany, 'companyName'>[] } = await companiesRes.json();
+        if (signal?.aborted) return;
         const list = Array.isArray(compData.companies) ? compData.companies : [];
         setSavedCompaniesCount(list.length);
-        setSavedCompanyNames(list.map((c: any) => String(c.companyName || '').toLowerCase()).filter(Boolean));
+        setSavedCompanyNames(list.map(c => String(c.companyName || '').toLowerCase()).filter(Boolean));
       }
     } catch (err) {
-      console.error('[UserActivity] Failed to hydrate Postgres activity:', err);
+      if (!signal?.aborted) console.error('[UserActivity] Failed to hydrate Postgres activity:', err);
     }
   }, []);
 
   useEffect(() => {
     if (sessionStatus === 'loading') return;
-
-    if (isAuthenticated) {
-      hydrateFromPostgres();
-    } else {
-      // Guest mode strictly uses localStorage
-      try {
-        const savedViewed = localStorage.getItem('recentlyViewed_guest');
-        const savedApplied = localStorage.getItem('appliedJobs_guest');
-        setRecentlyViewed(savedViewed ? JSON.parse(savedViewed) : []);
-        setAppliedJobs(savedApplied ? JSON.parse(savedApplied) : []);
-        setSavedCompaniesCount(0);
-        setSavedCompanyNames([]);
-      } catch {
+    const request = new AbortController();
+    activityRequest.current = isAuthenticated ? request : null;
+    queueMicrotask(async () => {
+      if (request.signal.aborted) return;
+      if (isAuthenticated) {
         setRecentlyViewed([]);
         setAppliedJobs([]);
         setSavedCompaniesCount(0);
         setSavedCompanyNames([]);
+        await hydrateFromPostgres();
+        if (!request.signal.aborted) setActivityOwner(currentUserEmail);
+        return;
       }
-    }
-  }, [isAuthenticated, sessionStatus, hydrateFromPostgres]);
+      function readGuestRecords(key: string): ActivityRecord[] {
+        try {
+          const value = JSON.parse(localStorage.getItem(key) || '[]');
+          return Array.isArray(value) ? value : [];
+        } catch {
+          return [];
+        }
+      }
+      setRecentlyViewed(readGuestRecords('recentlyViewed_guest'));
+      setAppliedJobs(readGuestRecords('appliedJobs_guest'));
+      setSavedCompaniesCount(0);
+      setSavedCompanyNames([]);
+      setActivityOwner(null);
+    });
+    return () => request.abort();
+  }, [currentUserEmail, isAuthenticated, sessionStatus, hydrateFromPostgres]);
 
   // Persist guest changes cleanly
   useEffect(() => {
-    if (sessionStatus === 'unauthenticated') {
-      localStorage.setItem('recentlyViewed_guest', JSON.stringify(recentlyViewed));
-    }
-  }, [recentlyViewed, sessionStatus]);
+    if (sessionStatus !== 'unauthenticated' || activityOwner !== null) return;
+    try { localStorage.setItem('recentlyViewed_guest', JSON.stringify(recentlyViewed)); } catch {}
+  }, [activityOwner, recentlyViewed, sessionStatus]);
 
   useEffect(() => {
-    if (sessionStatus === 'unauthenticated') {
-      localStorage.setItem('appliedJobs_guest', JSON.stringify(appliedJobs));
-    }
-  }, [appliedJobs, sessionStatus]);
+    if (sessionStatus !== 'unauthenticated' || activityOwner !== null) return;
+    try { localStorage.setItem('appliedJobs_guest', JSON.stringify(appliedJobs)); } catch {}
+  }, [activityOwner, appliedJobs, sessionStatus]);
 
   const addViewed = useCallback((record: Omit<ActivityRecord, 'id' | 'timestamp'>) => {
     setRecentlyViewed(prev => {
@@ -242,13 +262,15 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
     return false;
   }, [isAuthenticated, hydrateFromPostgres]);
 
+  const showActivity = sessionStatus !== 'loading' && activityOwner === currentUserEmail;
+
   return (
     <UserActivityContext.Provider
       value={{
-        recentlyViewed,
-        appliedJobs,
-        savedCompaniesCount,
-        savedCompanyNames,
+        recentlyViewed: showActivity ? recentlyViewed : [],
+        appliedJobs: showActivity ? appliedJobs : [],
+        savedCompaniesCount: showActivity ? savedCompaniesCount : 0,
+        savedCompanyNames: showActivity ? savedCompanyNames : [],
         currentUserEmail,
         addViewed,
         addApplied,

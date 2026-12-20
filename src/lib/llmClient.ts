@@ -1,4 +1,5 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, type GenerateContentParameters } from '@google/genai';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export interface ChatMessage {
   role: 'user' | 'assistant' | 'model';
@@ -32,7 +33,7 @@ export interface JobChatContext {
 export interface LlmDependencies {
   geminiFactory?: (apiKey: string) => {
     models: {
-      generateContent: (params: any) => Promise<{ text?: string }>;
+      generateContent: (params: GenerateContentParameters) => Promise<{ text?: string }>;
     };
   };
   fetchFn?: typeof fetch;
@@ -111,7 +112,7 @@ export async function generateJobChatReply(
         return { content: responseText, provider: 'gemini', model: geminiModel };
       }
       throw new Error('Empty response returned from @google/genai');
-    } catch (geminiError: any) {
+    } catch (geminiError) {
       console.error(
         JSON.stringify({
           event: 'llm_fallback',
@@ -119,7 +120,7 @@ export async function generateJobChatReply(
           primaryModel: geminiModel,
           fallbackProvider: 'huggingface_router',
           fallbackModel: hfModel,
-          error: geminiError?.message || String(geminiError)
+          error: getErrorMessage(geminiError) || String(geminiError)
         })
       );
     }
@@ -161,13 +162,13 @@ export async function generateJobChatReply(
       }
 
       return { content, provider: 'huggingface', model: hfModel };
-    } catch (hfError: any) {
+    } catch (hfError) {
       console.error(
         JSON.stringify({
           event: 'llm_secondary_failed',
           provider: 'huggingface_router',
           model: hfModel,
-          error: hfError?.message || String(hfError)
+          error: getErrorMessage(hfError) || String(hfError)
         })
       );
     }

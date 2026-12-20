@@ -1,11 +1,14 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
+import { compensationPeriod } from '../compensation';
 import { NormalizedJob } from '../sources/types';
 import { convertToINR, ForexRatesSnapshot } from './forex';
 import { enrichNormalizedJob } from './enrichJob';
 
 export async function upsertJob(
   rawJobData: NormalizedJob,
-  preloadedRates?: ForexRatesSnapshot
+  preloadedRates?: ForexRatesSnapshot,
+  options: { db?: Prisma.TransactionClient; watchedBoardId?: string; alertPending?: boolean } = {}
 ) {
   const jobData = enrichNormalizedJob(rawJobData);
 
@@ -27,7 +30,7 @@ export async function upsertJob(
   // Ensure deterministic Prisma ID creation for the global ID
   const jobId = `${jobData.sourceName.substring(0, 3).toLowerCase()}_${jobData.sourceJobId}`;
 
-  return await prisma.job.upsert({
+  return (options.db ?? prisma).job.upsert({
     where: {
       sourceId_sourceJobId: {
         sourceId: jobData.sourceId,
@@ -35,6 +38,7 @@ export async function upsertJob(
       }
     },
     update: {
+      watchedBoardId: options.watchedBoardId,
       job_title: jobData.jobTitle,
       company_name: jobData.companyName,
       company_logo_url: jobData.companyLogoUrl,
@@ -52,7 +56,7 @@ export async function upsertJob(
       salary_min: jobData.salaryMin,
       salary_max: jobData.salaryMax,
       salary_currency: currency,
-      salary_period: jobData.salaryPeriod || 'not_disclosed',
+      salary_period: compensationPeriod(jobData.salaryPeriod) ?? 'not_disclosed',
       salary_inr_min: salaryInrMin,
       salary_inr_max: salaryInrMax,
       salaryTextOriginal: jobData.salaryTextOriginal,
@@ -75,6 +79,8 @@ export async function upsertJob(
       is_expired: false // if we see it, it's not expired
     },
     create: {
+      watchedBoardId: options.watchedBoardId,
+      alertPending: options.alertPending,
       job_id: jobId,
       sourceId: jobData.sourceId,
       sourceJobId: String(jobData.sourceJobId),
@@ -97,7 +103,7 @@ export async function upsertJob(
       salary_min: jobData.salaryMin,
       salary_max: jobData.salaryMax,
       salary_currency: currency,
-      salary_period: jobData.salaryPeriod || 'not_disclosed',
+      salary_period: compensationPeriod(jobData.salaryPeriod) ?? 'not_disclosed',
       salary_inr_min: salaryInrMin,
       salary_inr_max: salaryInrMax,
       salaryTextOriginal: jobData.salaryTextOriginal,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireUserSession } from '@/lib/authGuard';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 /**
  * GET /api/user/views
@@ -29,8 +30,8 @@ export async function GET() {
     });
 
     return NextResponse.json({ views });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ view });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }
 }

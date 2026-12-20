@@ -14,6 +14,10 @@ export default function Filters() {
   const createQueryString = useCallback(
     (name: string, value: string) => {
       const params = new URLSearchParams(searchParams.toString());
+      params.delete('page');
+      params.delete('selected');
+      if (name === 'minSalary' && value) params.delete('minStipend');
+      if (name === 'minStipend' && value) params.delete('minSalary');
       if (value) {
         params.set(name, value);
       } else {
@@ -27,6 +31,7 @@ export default function Filters() {
   const currentCountry = searchParams.get('country') || '';
   const currentRemote = searchParams.get('remote') || '';
   const currentMinSalary = searchParams.get('minSalary') || '';
+  const currentMinStipend = searchParams.get('minStipend') || '';
   const currentSkill = searchParams.get('skill') || '';
   const currentStartup = searchParams.get('startup') === 'true';
   const currentVisa = searchParams.get('visa') === 'true';
@@ -66,20 +71,29 @@ export default function Filters() {
       </div>
 
       <div className={styles.filterGroup}>
-        <label className={styles.label}>Minimum Salary (INR Eq)</label>
+        <label className={styles.label}>Minimum Salary (₹ per year)</label>
         <select 
           className={styles.select}
           value={currentMinSalary}
           onChange={(e) => router.push(pathname + '?' + createQueryString('minSalary', e.target.value))}
         >
-          <option value="">Any Salary / Stipend</option>
-          <option value="180000">Internship (₹15k/mo+)</option>
-          <option value="300000">Internship (₹25k/mo+)</option>
+          <option value="">Any annual salary</option>
           <option value="600000">Junior SDE (₹6L+)</option>
           <option value="1500000">₹15L+</option>
           <option value="3000000">₹30L+</option>
           <option value="5000000">₹50L+</option>
           <option value="10000000">₹1Cr+</option>
+        </select>
+      </div>
+
+      <div className={styles.filterGroup}>
+        <label className={styles.label} htmlFor="min-stipend">Internship stipend (₹ per month)</label>
+        <select id="min-stipend" className={styles.select} value={currentMinStipend}
+          onChange={(e) => router.push(pathname + '?' + createQueryString('minStipend', e.target.value))}>
+          <option value="">Any monthly stipend</option>
+          <option value="15000">₹15,000+</option>
+          <option value="25000">₹25,000+</option>
+          <option value="50000">₹50,000+</option>
         </select>
       </div>
 
