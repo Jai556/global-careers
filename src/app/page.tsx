@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { unstable_cache } from 'next/cache';
 import { Search } from 'lucide-react';
 import CountryGrid from '../components/CountryGrid/CountryGrid';
 import JobCard from '../components/JobCard/JobCard';
@@ -7,34 +8,79 @@ import styles from './page.module.css';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Home() {
-  // Get 3 recent active jobs for the homepage
-  const recentJobsRaw = await prisma.job.findMany({
-    where: { is_expired: false },
-    orderBy: { posted_date: 'desc' },
-    take: 3
-  });
-  
-  const recentJobs = recentJobsRaw.map(j => ({
-    ...j,
-    posted_date: j.posted_date.toISOString(),
-    last_checked: j.last_checked.toISOString(),
-    lastSeenAt: j.lastSeenAt?.toISOString() || null
-  }));
-    
-  // Get 3 high paying active jobs
-  const highPayingJobsRaw = await prisma.job.findMany({
-    where: { is_expired: false, salary_disclosed: true, salary_inr_max: { not: null }, salary_period: { in: ['annual', 'year', 'yearly'] } },
-    orderBy: [{ salary_inr_max: 'desc' }, { job_id: 'asc' }],
-    take: 3
-  });
+const HOME_JOB_LIST_SELECT = {
+  job_id: true,
+  job_title: true,
+  company_name: true,
+  company_website: true,
+  company_logo_url: true,
+  country_code: true,
+  country: true,
+  city: true,
+  location: true,
+  locationTextOriginal: true,
+  remote_status: true,
+  salary_disclosed: true,
+  salary_min: true,
+  salary_max: true,
+  salary_currency: true,
+  salary_period: true,
+  salary_inr_min: true,
+  salary_inr_max: true,
+  experience_required: true,
+  skills: true,
+  job_type: true,
+  source_name: true,
+  application_url: true,
+  posted_date: true,
+  last_checked: true,
+  lastSeenAt: true,
+  visa_sponsorship: true,
+  is_expired: true,
+  is_startup: true
+} as const;
 
-  const highPayingJobs = highPayingJobsRaw.map(j => ({
-    ...j,
-    posted_date: j.posted_date.toISOString(),
-    last_checked: j.last_checked.toISOString(),
-    lastSeenAt: j.lastSeenAt?.toISOString() || null
-  }));
+const getCachedHomeJobs = unstable_cache(
+  async () => {
+    const [recentJobsRaw, highPayingJobsRaw] = await Promise.all([
+      prisma.job.findMany({
+        where: { is_expired: false },
+        orderBy: { posted_date: 'desc' },
+        take: 3,
+        select: HOME_JOB_LIST_SELECT
+      }),
+      prisma.job.findMany({
+        where: {
+          is_expired: false,
+          salary_disclosed: true,
+          salary_inr_max: { not: null },
+          salary_period: { in: ['annual', 'year', 'yearly'] }
+        },
+        orderBy: [{ salary_inr_max: 'desc' }, { job_id: 'asc' }],
+        take: 3,
+        select: HOME_JOB_LIST_SELECT
+      })
+    ]);
+
+    const serialize = (rows: typeof recentJobsRaw) =>
+      rows.map(j => ({
+        ...j,
+        posted_date: j.posted_date.toISOString(),
+        last_checked: j.last_checked.toISOString(),
+        lastSeenAt: j.lastSeenAt?.toISOString() || null
+      }));
+
+    return {
+      recentJobs: serialize(recentJobsRaw),
+      highPayingJobs: serialize(highPayingJobsRaw)
+    };
+  },
+  ['home-featured-jobs'],
+  { revalidate: 300 }
+);
+
+export default async function Home() {
+  const { recentJobs, highPayingJobs } = await getCachedHomeJobs();
 
   return (
     <div className="container">

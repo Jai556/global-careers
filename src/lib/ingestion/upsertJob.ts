@@ -31,6 +31,12 @@ export async function upsertJob(
   const jobId = `${jobData.sourceName.substring(0, 3).toLowerCase()}_${jobData.sourceJobId}`;
 
   return (options.db ?? prisma).job.upsert({
+    select: {
+      id: true,
+      job_id: true,
+      sourceId: true,
+      sourceJobId: true
+    },
     where: {
       sourceId_sourceJobId: {
         sourceId: jobData.sourceId,

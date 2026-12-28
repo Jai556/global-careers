@@ -20,6 +20,7 @@ const ADZUNA_COUNTRIES = [
 export const AdzunaAdapter: JobSourceAdapter = {
   name: 'Adzuna',
   baseUrl: 'https://api.adzuna.com/v1/api/jobs',
+  syncStrategy: 'rolling',
 
   async fetchAndNormalize(context: SourceContext): Promise<AdapterResult> {
     const warnings: string[] = [];

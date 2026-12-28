@@ -7,6 +7,7 @@ import { getErrorMessage } from '@/lib/errorMessage';
 export const ArbeitnowAdapter: JobSourceAdapter = {
   name: 'Arbeitnow',
   baseUrl: 'https://www.arbeitnow.com/api/job-board-api',
+  syncStrategy: 'rolling',
 
   async fetchAndNormalize(context: SourceContext): Promise<AdapterResult> {
     const warnings: string[] = [];

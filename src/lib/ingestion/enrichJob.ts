@@ -132,24 +132,26 @@ export function extractNormalizedSkills(
  * normalizes visa sponsorship, experience requirement, skills, and description formatting.
  */
 export function enrichNormalizedJob(job: NormalizedJob): NormalizedJob {
+  const boundedDescription = (job.jobDescription || '').slice(0, 6000);
   const visaSponsorship = detectVisaSponsorship(
     job.jobTitle,
-    job.jobDescription || '',
+    boundedDescription,
     Boolean(job.visaSponsorship)
   );
   const experienceRequired = inferExperienceRequirement(
     job.jobTitle,
-    job.jobDescription || '',
+    boundedDescription,
     job.experienceRequired
   );
   const skills = extractNormalizedSkills(
     job.jobTitle,
-    job.jobDescription || '',
+    boundedDescription,
     job.skills || []
   );
 
   return {
     ...job,
+    jobDescription: boundedDescription,
     visaSponsorship,
     experienceRequired,
     skills

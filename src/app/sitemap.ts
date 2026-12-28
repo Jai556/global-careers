@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { unstable_cache } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 
 const SITE_URL = (
@@ -8,6 +9,23 @@ const SITE_URL = (
 ).replace(/\/$/, '');
 
 export const dynamic = 'force-dynamic';
+
+const getCachedSitemapJobs = unstable_cache(
+  async () => {
+    const recentJobs = await prisma.job.findMany({
+      where: { is_expired: false },
+      orderBy: { posted_date: 'desc' },
+      take: 200,
+      select: { job_id: true, last_checked: true }
+    });
+    return recentJobs.map(job => ({
+      job_id: job.job_id,
+      lastModified: job.last_checked.toISOString()
+    }));
+  },
+  ['sitemap-recent-jobs'],
+  { revalidate: 3600 }
+);
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -20,16 +38,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const recentJobs = await prisma.job.findMany({
-      where: { is_expired: false },
-      orderBy: { posted_date: 'desc' },
-      take: 200,
-      select: { job_id: true, last_checked: true },
-    });
+    const recentJobs = await getCachedSitemapJobs();
 
     const jobRoutes: MetadataRoute.Sitemap = recentJobs.map(job => ({
       url: `${SITE_URL}/jobs/${encodeURIComponent(job.job_id)}`,
-      lastModified: job.last_checked,
+      lastModified: job.lastModified,
       changeFrequency: 'daily',
       priority: 0.7,
     }));

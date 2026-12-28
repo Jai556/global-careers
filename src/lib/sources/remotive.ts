@@ -4,6 +4,7 @@ import { getErrorMessage } from '@/lib/errorMessage';
 export const RemotiveAdapter: JobSourceAdapter = {
   name: 'Remotive',
   baseUrl: 'https://remotive.com/api/remote-jobs',
+  syncStrategy: 'rolling',
 
   async fetchAndNormalize(context: SourceContext): Promise<AdapterResult> {
     const warnings: string[] = [];

@@ -56,5 +56,7 @@ export type SourceContext = {
 export interface JobSourceAdapter {
   name: string;
   baseUrl: string;
+  /** Snapshot boards return every open job; rolling aggregators return only the latest window. */
+  syncStrategy?: 'snapshot' | 'rolling';
   fetchAndNormalize(context: SourceContext): Promise<AdapterResult>;
 }

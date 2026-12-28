@@ -49,6 +49,23 @@ const MAX_ATTEMPTS = 6;
 const MAX_SENDS_PER_RUN = 60;
 const SEND_WINDOW_MS = 50_000;
 
+const ALERT_JOB_SELECT = {
+  job_id: true,
+  job_title: true,
+  company_name: true,
+  country: true,
+  location: true,
+  remote_status: true,
+  experience_required: true,
+  visa_sponsorship: true,
+  salary_period: true,
+  salary_disclosed: true,
+  job_type: true,
+  salary_inr_min: true,
+  salary_inr_max: true,
+  skills: true
+} as const;
+
 /**
  * Durable discovery and delivery are independent of board writes and Telegram availability.
  * The lease serializes delivery so successful sends can be counted against each user's quota.
@@ -74,7 +91,8 @@ export async function dispatchTelegramAlertsForJobs(
     const discovered = options.includeDiscovered ? await prisma.job.findMany({
       where: { alertPending: true, is_expired: false },
       orderBy: [{ last_checked: 'asc' }, { job_id: 'asc' }],
-      take: 60
+      take: 60,
+      select: ALERT_JOB_SELECT
     }) : [];
     const input = new Map([...discovered, ...jobs].map(job => [job.job_id, job]));
     if (input.size) {
@@ -124,7 +142,10 @@ export async function dispatchTelegramAlertsForJobs(
     const pendingJobIds = [...new Set(pending.map(row => row.jobId))];
     const userIds = [...new Set(pending.map(row => row.userId))];
     const [candidateJobs, recipients, deliveriesToday] = await Promise.all([
-      prisma.job.findMany({ where: { job_id: { in: pendingJobIds }, is_expired: false } }),
+      prisma.job.findMany({
+        where: { job_id: { in: pendingJobIds }, is_expired: false },
+        select: ALERT_JOB_SELECT
+      }),
       prisma.user.findMany({ where: { id: { in: userIds }, telegramChatId: { not: null } },
         select: { id: true, telegramChatId: true, preferences: true } }),
       prisma.jobAlertDelivery.groupBy({

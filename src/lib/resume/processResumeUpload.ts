@@ -227,7 +227,7 @@ export async function handleUserResumeUpload(
       const candidateJobs = await prisma.job.findMany({
         where: { is_expired: false },
         orderBy: { posted_date: 'desc' },
-        take: 100,
+        take: 80,
         select: {
           job_id: true,
           job_title: true,

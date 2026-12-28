@@ -7,10 +7,25 @@ import { getExchangeRatesToInr, type ForexRatesSnapshot } from './forex';
 
 export const CRON_SYNC_ADVISORY_LOCK_ID = 84729103;
 const UPSERT_CHUNK_SIZE = 50;
+const TOUCH_CHUNK_SIZE = 500;
 const DEFAULT_ADAPTER_TIMEOUT_MS = 45000;
 const STALE_WINDOW_MS = 24 * 60 * 60 * 1000;
-const EXPIRED_PRUNE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const ROLLING_STALE_WINDOW_MS = 5 * 24 * 60 * 60 * 1000;
+const EXPIRED_PRUNE_AGE_MS = 5 * 24 * 60 * 60 * 1000;
+const STALE_SYNC_RUN_AGE_MS = 20 * 60 * 1000;
+const SYNC_RUN_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
+const RATE_LIMIT_RETENTION_MS = 24 * 60 * 60 * 1000;
+const WEEKLY_REFRESH_BUCKET_DAYS = 7;
+const REFRESH_FORCE_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 const CIRCUIT_BREAKER_MIN_RATIO = 0.3;
+
+function stableSourceJobBucket(sourceJobId: string): number {
+  let hash = 0;
+  for (let i = 0; i < sourceJobId.length; i++) {
+    hash = (hash * 31 + sourceJobId.charCodeAt(i)) >>> 0;
+  }
+  return hash % WEEKLY_REFRESH_BUCKET_DAYS;
+}
 
 export interface AdapterSyncResult {
   name: string;
@@ -155,6 +170,19 @@ export async function runJobIngestion(
     const runNow = options.now || new Date();
     const timeoutMs = options.adapterTimeoutMs ?? DEFAULT_ADAPTER_TIMEOUT_MS;
 
+    // Recover orphaned RUNNING rows from prior timed-out serverless invocations.
+    await prisma.syncRun.updateMany({
+      where: {
+        status: 'RUNNING',
+        startedAt: { lt: new Date(runNow.getTime() - STALE_SYNC_RUN_AGE_MS) }
+      },
+      data: {
+        status: 'FAILED',
+        errorMessage: 'Marked failed after exceeding execution window',
+        finishedAt: runNow
+      }
+    }).catch(() => {});
+
     for (const adapter of selected) {
       const adapterStats: AdapterSyncResult = {
         name: adapter.name,
@@ -220,18 +248,75 @@ export async function runJobIngestion(
 
         if (uniqueJobs.length > 0) {
           const existingRows = await prisma.job.findMany({
-            where: {
-              sourceId: source.id,
-              sourceJobId: { in: uniqueJobs.map(j => String(j.sourceJobId)) }
-            },
-            select: { sourceJobId: true }
+            where: { sourceId: source.id },
+            select: {
+              sourceJobId: true,
+              job_title: true,
+              location: true,
+              remote_status: true,
+              application_url: true,
+              salary_min: true,
+              salary_max: true,
+              is_expired: true,
+              last_checked: true
+            }
           });
-          const existingIds = new Set(
-            existingRows.map(r => r.sourceJobId).filter((id): id is string => Boolean(id))
+          const existingBySourceId = new Map(
+            existingRows
+              .filter((r): r is typeof r & { sourceJobId: string } => Boolean(r.sourceJobId))
+              .map(r => [r.sourceJobId, r])
           );
 
-          for (let i = 0; i < uniqueJobs.length; i += UPSERT_CHUNK_SIZE) {
-            const chunk = uniqueJobs.slice(i, i + UPSERT_CHUNK_SIZE);
+          const todayBucket = fetchedAt.getUTCDay() % WEEKLY_REFRESH_BUCKET_DAYS;
+          const touchOnlyIds: string[] = [];
+          const fullUpsertJobs: NormalizedJob[] = [];
+
+          for (const target of uniqueJobs) {
+            const key = String(target.sourceJobId);
+            const existing = existingBySourceId.get(key);
+            const ageMs = existing ? fetchedAt.getTime() - existing.last_checked.getTime() : Infinity;
+            const periodicRefreshDue =
+              ageMs >= REFRESH_FORCE_AGE_MS ||
+              (ageMs >= STALE_WINDOW_MS && stableSourceJobBucket(key) === todayBucket);
+
+            const unchanged =
+              Boolean(existing) &&
+              !existing!.is_expired &&
+              !periodicRefreshDue &&
+              existing!.job_title === target.jobTitle &&
+              existing!.location === target.location &&
+              existing!.remote_status === target.remoteStatus &&
+              existing!.application_url === target.applicationUrl &&
+              (existing!.salary_min ?? null) === (target.salaryMin ?? null) &&
+              (existing!.salary_max ?? null) === (target.salaryMax ?? null);
+
+            if (unchanged) {
+              touchOnlyIds.push(key);
+            } else {
+              fullUpsertJobs.push(target);
+            }
+          }
+
+          for (let i = 0; i < touchOnlyIds.length; i += TOUCH_CHUNK_SIZE) {
+            const idChunk = touchOnlyIds.slice(i, i + TOUCH_CHUNK_SIZE);
+            try {
+              const touched = await prisma.job.updateMany({
+                where: { sourceId: source.id, sourceJobId: { in: idChunk } },
+                data: { last_checked: fetchedAt, lastSeenAt: fetchedAt, is_expired: false }
+              });
+              adapterStats.updated += touched.count;
+              totalUpdated += touched.count;
+            } catch (err) {
+              adapterStats.skipped += idChunk.length;
+              totalSkipped += idChunk.length;
+              adapterStats.warnings.push(
+                `DB touch error for ${adapter.name}: ${err instanceof Error ? err.message : 'Unknown error'}`
+              );
+            }
+          }
+
+          for (let i = 0; i < fullUpsertJobs.length; i += UPSERT_CHUNK_SIZE) {
+            const chunk = fullUpsertJobs.slice(i, i + UPSERT_CHUNK_SIZE);
             const settled = await Promise.allSettled(
               chunk.map(job => upsertJob(job, forexSnapshot))
             );
@@ -239,7 +324,7 @@ export async function runJobIngestion(
             settled.forEach((outcome, idx) => {
               const target = chunk[idx];
               if (outcome.status === 'fulfilled') {
-                if (existingIds.has(String(target.sourceJobId))) {
+                if (existingBySourceId.has(String(target.sourceJobId))) {
                   adapterStats.updated++;
                   totalUpdated++;
                 } else {
@@ -257,11 +342,13 @@ export async function runJobIngestion(
           }
         }
 
-        // Per-adapter circuit-breaker expiration
+        // Rolling aggregators only return a recent window; snapshot boards return all open jobs.
+        const isRollingFeed = adapter.syncStrategy === 'rolling';
         const minExpectedFloor = Math.floor(previousActiveCount * CIRCUIT_BREAKER_MIN_RATIO);
         const meetsCircuitFloor =
-          adapterStats.fetched > 0 &&
-          (previousActiveCount === 0 || adapterStats.fetched >= minExpectedFloor);
+          isRollingFeed ||
+          (adapterStats.fetched > 0 &&
+            (previousActiveCount === 0 || adapterStats.fetched >= minExpectedFloor));
 
         if (adapterStats.fetched === 0 && previousActiveCount > 0) {
           adapterStats.status = 'PARTIAL';
@@ -274,7 +361,8 @@ export async function runJobIngestion(
             `Circuit breaker triggered: fetched ${adapterStats.fetched} < 30% floor (${minExpectedFloor}) of ${previousActiveCount} active jobs; expiration skipped.`
           );
         } else if (adapterStats.fetched > 0 && !warnings.length && adapterStats.skipped === 0) {
-          const staleDate = new Date(fetchedAt.getTime() - STALE_WINDOW_MS);
+          const staleWindow = isRollingFeed ? ROLLING_STALE_WINDOW_MS : STALE_WINDOW_MS;
+          const staleDate = new Date(fetchedAt.getTime() - staleWindow);
           const expiredRes = await prisma.job.updateMany({
             where: {
               sourceId: source.id,
@@ -286,7 +374,7 @@ export async function runJobIngestion(
           adapterStats.expired = expiredRes.count;
           totalExpired += expiredRes.count;
 
-          // Prune aged expired jobs (>7d) so outdated jobs & empty companies never accumulate
+          // Prune aged expired jobs (>5d) so outdated jobs & empty companies never accumulate
           const pruneCutoff = new Date(fetchedAt.getTime() - EXPIRED_PRUNE_AGE_MS);
           const prunedRes = await prisma.job.deleteMany({
             where: {
@@ -345,6 +433,15 @@ export async function runJobIngestion(
         }
       }).catch(() => ({ count: 0 }));
       totalPruned += legacyPruned.count;
+
+      await Promise.allSettled([
+        prisma.syncRun.deleteMany({
+          where: { startedAt: { lt: new Date(runNow.getTime() - SYNC_RUN_RETENTION_MS) } }
+        }),
+        prisma.rateLimitBucket.deleteMany({
+          where: { resetAt: { lt: new Date(runNow.getTime() - RATE_LIMIT_RETENTION_MS) } }
+        })
+      ]);
     }
 
     return {

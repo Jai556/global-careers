@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
     const candidateJobs = await prisma.job.findMany({
       where: { is_expired: false },
       orderBy: { posted_date: 'desc' },
-      take: 120,
+      take: 80,
       select: {
         job_id: true,
         job_title: true,
