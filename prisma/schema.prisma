@@ -133,6 +133,7 @@ model User {
   linkTokens               TelegramLinkToken[]
   twoFactorChallenges      TwoFactorChallenge[]
   viewedJobs               ViewedJob[]
+  savedSearches            SavedSearch[]
 }
 
 model Account {
@@ -187,7 +188,7 @@ model UserPreference {
   minSalary       Int?
   minStipend      Int?
   openToRelocate  Boolean   @default(true)
-  alertsEnabled   Boolean   @default(true)
+  alertsEnabled   Boolean   @default(false)
   visaOnly        Boolean   @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -350,5 +351,29 @@ model JobAlertDelivery {
   @@unique([userId, jobId, channel])
   @@index([userId, sentAt])
   @@index([channel, status, nextAttemptAt])
+}
+
+model SavedSearch {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  queryParams   Json
+  alertsEnabled Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model FunnelDailyMetric {
+  id        String   @id @default(cuid())
+  day       String
+  step      String
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([day, step])
+  @@index([day])
 }
 

@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { acquireDbLease } from '@/lib/rateLimit';
 import { formatInrPay } from '@/lib/compensation';
+import { formatDisplayLocation } from '@/lib/jobDisplay';
 import { doesJobMatchUserPreferences, type MatchableJob } from './jobMatcher';
 
 export const MAX_DAILY_TELEGRAM_ALERTS = 15;
@@ -36,7 +37,7 @@ export function formatTelegramJobAlertMessage(
   return [
     `New Job Alert: ${job.job_title}`,
     `Company: ${job.company_name}`,
-    `Location: ${job.location} (${job.remote_status})`,
+    `Location: ${formatDisplayLocation(job)} (${job.remote_status})`,
     badges.length > 0 ? `Highlights: ${badges.join(' | ')}` : '',
     `Match: ${matchReason}`,
     `View Details: ${jobDetailUrl}`

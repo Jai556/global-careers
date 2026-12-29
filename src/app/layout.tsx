@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata, Viewport } from 'next';
+import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 import Header from '../components/Header/Header';
 import { UserActivityProvider } from '../context/UserActivityContext';
@@ -16,24 +17,24 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: 'Global Careers',
   title: {
-    default: 'Global Careers | Find High-Paying Jobs Worldwide',
+    default: 'Global Careers | Verified Global & Startup Tech Jobs in INR',
     template: '%s | Global Careers',
   },
   description:
-    'Discover global & startup tech roles with INR salary conversion, visa sponsorship & graduate filters, Telegram alerts, and AI resume readiness.',
+    'For software engineers, graduates, and interns comparing global & remote startup jobs with verified location eligibility, INR pay conversions, saved searches, and opt-in alerts.',
   openGraph: {
     type: 'website',
     siteName: 'Global Careers',
-    title: 'Global Careers | Find High-Paying Jobs Worldwide',
+    title: 'Global Careers | Verified Global & Startup Tech Jobs in INR',
     description:
-      'Verified global & startup tech jobs with INR pay normalization, graduate & visa filters, Telegram alerts, and AI resume readiness.',
+      'For software engineers, graduates, and interns comparing global & remote startup jobs with verified location eligibility, INR pay conversions, and direct source links.',
     url: SITE_URL,
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Global Careers | Find High-Paying Jobs Worldwide',
+    title: 'Global Careers | Verified Global & Startup Tech Jobs in INR',
     description:
-      'Verified global & startup tech jobs with INR pay normalization, graduate & visa filters, and AI resume readiness.',
+      'Verified global & startup tech jobs with source-checked location eligibility, INR pay conversion, saved searches, and opt-in alerts.',
   },
 };
 
@@ -99,6 +100,7 @@ export default function RootLayout({
             </footer>
           </UserActivityProvider>
         </AuthSessionProvider>
+        <Analytics />
       </body>
     </html>
   );

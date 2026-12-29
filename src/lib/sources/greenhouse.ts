@@ -64,7 +64,11 @@ export const GreenhouseAdapter: JobSourceAdapter = {
             for (const rawJob of rawJobs) {
               try {
                 const locationName = rawJob.location?.name || 'Not specified';
-                const { country, countryCode, city } = inferMappedLocation(locationName);
+                const { country, countryCode, city } = inferMappedLocation(
+                  locationName,
+                  null,
+                  rawJob.content || ''
+                );
 
                 const workplaceType = rawJob.metadata?.find(m => m.name === 'Workplace Type')?.value || '';
                 const remoteStatus = inferRemoteStatus(locationName, workplaceType);

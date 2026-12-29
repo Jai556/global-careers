@@ -57,11 +57,11 @@ export const AshbyAdapter: JobSourceAdapter = {
               const boardUrl = `https://jobs.ashbyhq.com/${company.slug}`;
               const applicationUrl = normalizeAshbyApplyUrl(rawJob, boardUrl);
               const locationName = rawJob.location || (rawJob.isRemote ? 'Remote' : 'Not specified');
-              const { country, countryCode, city } = inferMappedLocation(locationName);
+              const description = rawJob.descriptionPlain || rawJob.descriptionHtml || '';
+              const { country, countryCode, city } = inferMappedLocation(locationName, null, description);
               const remoteStatus = inferRemoteStatus(locationName, rawJob.workplaceType, Boolean(rawJob.isRemote));
 
               const sourceJobId = String(rawJob.id || `${company.slug}_${rawJob.title}`);
-              const description = rawJob.descriptionPlain || rawJob.descriptionHtml || '';
 
               localJobs.push(
                 enrichNormalizedJob({

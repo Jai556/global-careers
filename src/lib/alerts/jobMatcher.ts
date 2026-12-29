@@ -77,7 +77,7 @@ export function doesJobMatchUserPreferences(
   if (!prefs) {
     return { matches: false, reason: 'missing_preferences' };
   }
-  if (prefs.alertsEnabled === false) {
+  if (prefs.alertsEnabled !== true) {
     return { matches: false, reason: 'alerts_disabled' };
   }
   if (prefs.visaOnly && !job.visa_sponsorship) {

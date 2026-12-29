@@ -1,33 +1,36 @@
 "use client";
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { MapPin, Briefcase, Clock, CheckCircle2, ArrowUpRight } from 'lucide-react';
 import type { Job } from '../../types/job';
-import { formatPayRange, payPeriodLabel } from '@/lib/compensation';
+import { formatDisclosedCompensation } from '@/lib/compensation';
+import { assessJobLocationTrust, formatUtcShortDate } from '@/lib/jobDisplay';
+import { trackFunnelStep } from '@/lib/analytics/funnelClient';
 import styles from './JobCard.module.css';
 import { useUserActivity } from '../../context/UserActivityContext';
 import QueueAutoApplyButton from '../AutoApplier/QueueAutoApplyButton';
 import CompanyLogo from '../CompanyLogo/CompanyLogo';
 
 interface JobCardProps {
-  job: Omit<Job, 'job_description' | 'education_required' | 'language'>;
+  job: Omit<Job, 'job_description' | 'education_required' | 'language'> & { job_description?: string | null };
   detailHref?: string;
 }
 
 export default function JobCard({ job, detailHref }: JobCardProps) {
   const { addApplied } = useUserActivity();
+  const [renderNowMs] = useState(() => Date.now());
+  const locationTrust = assessJobLocationTrust(job);
   
-  const formattedSalary = job.salary_disclosed ? formatPayRange(job.salary_min, job.salary_max, job.salary_currency) : null;
-  const formattedInr = formattedSalary && job.salary_currency !== 'INR' ? formatPayRange(job.salary_inr_min, job.salary_inr_max, 'INR') : null;
-  const period = payPeriodLabel(job.salary_period);
-  const stale = Date.now() - new Date(job.last_checked).getTime() > 48 * 3_600_000;
+  const { formattedSalary, formattedInr, periodLabel: period, periodUnverified } = formatDisclosedCompensation(job);
+  const stale = renderNowMs - new Date(job.last_checked).getTime() > 48 * 3_600_000;
 
-  const postedDate = new Date(job.posted_date);
-  const now = new Date();
-  const diffDays = Math.max(0, Math.floor((now.getTime() - postedDate.getTime()) / (1000 * 3600 * 24)));
-  const dateString = diffDays === 0 ? 'Today' : diffDays === 1 ? '1 day ago' : `${diffDays} days ago`;
+  const postedMs = new Date(job.posted_date).getTime();
+  const diffDays = Number.isNaN(postedMs) ? 0 : Math.max(0, Math.floor((renderNowMs - postedMs) / (1000 * 3600 * 24)));
+  const dateString = diffDays === 0 ? 'today' : diffDays === 1 ? '1 day ago' : `${diffDays} days ago`;
 
   const handleApplyClick = () => {
+    trackFunnelStep('apply');
     void addApplied({
       companyName: job.company_name,
       companyDomain: (job.company_website || '').replace(/^https?:\/\//, ''),
@@ -63,8 +66,9 @@ export default function JobCard({ job, detailHref }: JobCardProps) {
             rel="noopener noreferrer" 
             className={styles.applyButton}
             onClick={handleApplyClick}
+            title={`Opens original listing on ${job.source_name} in a new tab`}
           >
-            Apply <ArrowUpRight size={16} />
+            Apply on source <ArrowUpRight size={16} />
           </a>
           <QueueAutoApplyButton
             company={job.company_name}
@@ -79,8 +83,13 @@ export default function JobCard({ job, detailHref }: JobCardProps) {
       <div className={styles.detailsGrid}>
         <div className={styles.detailItem}>
           <MapPin size={16} className={styles.icon} />
-          <span>{job.country}, {job.location}</span>
+          <span>{locationTrust.displayLocation}</span>
         </div>
+        {locationTrust.eligibilityNote && (
+          <div style={{ fontSize: '0.78rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', padding: '0.28rem 0.55rem', borderRadius: '6px' }}>
+            {locationTrust.eligibilityNote}
+          </div>
+        )}
         
         <div className={styles.detailItem}>
           <Briefcase size={16} className={styles.icon} />
@@ -90,6 +99,7 @@ export default function JobCard({ job, detailHref }: JobCardProps) {
         <div className={styles.salarySection}>
           <span className={styles.salaryMain}>{formattedSalary || 'Pay undisclosed'}</span>
           {period && formattedSalary && <span className={styles.salaryPeriod}>/ {period}</span>}
+          {periodUnverified && formattedSalary && <span className={styles.salaryPeriod}>(period unverified)</span>}
           {formattedInr && <span className={styles.salaryConverted}>(Approx. {formattedInr})</span>}
         </div>
       </div>
@@ -106,19 +116,21 @@ export default function JobCard({ job, detailHref }: JobCardProps) {
       <div className={styles.footer}>
         <div className={styles.metaData}>
           <Clock size={14} />
-          <span suppressHydrationWarning>Posted {dateString}</span>
+          <span suppressHydrationWarning>
+            Source posted: {formatUtcShortDate(job.posted_date)} ({dateString})
+          </span>
         </div>
         <div className={styles.sourceData}>
           <span className={styles.sourceLabel}>Source: {job.source_name}</span>
           
           {job.source_name === 'Remotive' ? (
             <span className={styles.sourceDisclaimer} title="Data may be delayed by up to 24 hours">
-              Data delayed up to 24h
+              Last seen: {formatUtcShortDate(job.last_checked)} (up to 24h lag)
             </span>
           ) : (
             <span className={styles.verifiedLabel}>
               <CheckCircle2 size={12} className={styles.verifiedIcon} />
-              <span suppressHydrationWarning>{stale ? 'Check source · Last seen ' : 'Seen on source '}{new Date(job.last_checked).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</span>
+              <span suppressHydrationWarning>{stale ? 'Check source · Last seen ' : 'Last seen '}{formatUtcShortDate(job.last_checked)}</span>
             </span>
           )}
         </div>

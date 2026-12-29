@@ -37,7 +37,15 @@ import SearchableMultiSelect from '../SearchableMultiSelect/SearchableMultiSelec
 import TelegramConnectCard from '../Telegram/TelegramConnectCard';
 import ResumeReadinessCard from '../Readiness/ResumeReadinessCard';
 import type { ResumeReadinessReport } from '../../lib/resume/readinessAudit';
-import type { MatchedJobRecommendation, ResumePreferenceRecommendation } from '../../lib/resume/analyzeResume';
+import type {
+  BroadenOptions,
+  MatchedJobRecommendation,
+  MatchingMode,
+  NarrowedOutDiagnostics,
+  ResumePreferenceRecommendation,
+  UserPreferenceCriteria
+} from '../../lib/resume/analyzeResume';
+import ResumeRecommendationsPanel, { type SuggestionApplySelection } from './ResumeRecommendationsPanel';
 import type { ScannedJobItem } from '../../lib/companyScanner';
 import {
   EXPERIENCE_LEVEL_OPTIONS,
@@ -71,7 +79,8 @@ type ParsedSummary = { name?: string | null; phone?: string | null; github?: str
 type ResumeUploadPayload = {
   data?: ParsedSummary;
   resumeParsedText?: string | null;
-  preferences?: ResumePreferenceRecommendation;
+  preferences?: UserPreferences;
+  preferencesPreserved?: boolean;
   recommendation?: ResumePreferenceRecommendation;
   readinessReport?: ResumeReadinessReport;
   matchedJobs?: MatchedJobRecommendation[];
@@ -142,7 +151,7 @@ export default function AutoApplierManager({
   const [experienceLevel, setExperienceLevel] = useState('entry');
   const [minimumSalary, setMinimumSalary] = useState('');
   const [minimumStipend, setMinimumStipend] = useState('');
-  const [alertsEnabled, setAlertsEnabled] = useState(true);
+  const [alertsEnabled, setAlertsEnabled] = useState(false);
   const [visaOnly, setVisaOnly] = useState(false);
 
   // Saved & Target Companies State
@@ -173,6 +182,17 @@ export default function AutoApplierManager({
   const [hasUploadedPdf, setHasUploadedPdf] = useState(false);
   const [analyzingAi, setAnalyzingAi] = useState(false);
   const [aiRecommendation, setAiRecommendation] = useState<ResumePreferenceRecommendation | null>(null);
+  const [pendingSuggestion, setPendingSuggestion] = useState<ResumePreferenceRecommendation | null>(null);
+  const [suggestionSelection, setSuggestionSelection] = useState<SuggestionApplySelection>({
+    targetRoles: true,
+    experienceLevel: true,
+    preferredCities: true,
+    workModes: true
+  });
+  const [matchingMode, setMatchingMode] = useState<MatchingMode>('resume_and_preferences');
+  const [broadenOptions, setBroadenOptions] = useState<BroadenOptions>({});
+  const [recommendationDiagnostics, setRecommendationDiagnostics] = useState<NarrowedOutDiagnostics | null>(null);
+  const [recommendationError, setRecommendationError] = useState<string | null>(null);
   const [readinessReport, setReadinessReport] = useState<ResumeReadinessReport | null>(null);
   const [recommendedJobs, setRecommendedJobs] = useState<MatchedJobRecommendation[]>([]);
 
@@ -228,7 +248,7 @@ export default function AutoApplierManager({
       setExperienceLevel(u.preferences.experienceLevel || 'entry');
       setMinimumSalary(u.preferences.minSalary?.toString() ?? '');
       setMinimumStipend(u.preferences.minStipend?.toString() ?? '');
-      setAlertsEnabled(u.preferences.alertsEnabled !== false);
+      setAlertsEnabled(u.preferences.alertsEnabled === true);
       setVisaOnly(Boolean(u.preferences.visaOnly));
     }
     if (u.targetCompanies) {
@@ -236,37 +256,69 @@ export default function AutoApplierManager({
     }
   }, []);
 
-  const loadRecommendations = useCallback(async (opts?: { textOverride?: string; applyPreferences?: boolean }) => {
+  const buildCurrentPreferencesCriteria = useCallback((): UserPreferenceCriteria => ({
+    targetRoles,
+    preferredCities,
+    workModes,
+    experienceLevel,
+    minSalary: minimumSalary === '' ? null : Number(minimumSalary),
+    minStipend: minimumStipend === '' ? null : Number(minimumStipend),
+    visaOnly
+  }), [targetRoles, preferredCities, workModes, experienceLevel, minimumSalary, minimumStipend, visaOnly]);
+
+  const loadRecommendations = useCallback(async (opts: {
+    textOverride: string;
+    preferencesOverride: UserPreferenceCriteria;
+    matchingModeOverride: MatchingMode;
+    broadenOverride: BroadenOptions;
+    analyzeResumeOverride: boolean;
+    offerSuggestionReview?: boolean;
+    silentError?: boolean;
+  }) => {
     setAnalyzingAi(true);
+    setRecommendationError(null);
+
     try {
       const res = await fetch('/api/user/resume/recommend', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          resumeText: opts?.textOverride,
-          applyPreferences: opts?.applyPreferences
+          resumeText: opts.textOverride,
+          matchingMode: opts.matchingModeOverride,
+          preferences: opts.preferencesOverride,
+          broaden: opts.broadenOverride,
+          analyzeResume: opts.analyzeResumeOverride
         })
       });
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (!opts.silentError) {
+          setRecommendationError(data.error || `Could not search suitable jobs (HTTP ${res.status}).`);
+        }
+        return;
+      }
       if (data.recommendation) {
         setAiRecommendation(data.recommendation);
-        if (opts?.applyPreferences) {
-          setTargetRoles(Array.isArray(data.recommendation.targetRoles) ? data.recommendation.targetRoles : []);
-          setPreferredCities(Array.isArray(data.recommendation.preferredCities) ? data.recommendation.preferredCities : []);
-          setWorkModes(
-            Array.isArray(data.recommendation.workModes) && data.recommendation.workModes.length > 0
-              ? data.recommendation.workModes
-              : ['remote', 'onsite', 'hybrid']
-          );
-          setExperienceLevel(data.recommendation.experienceLevel || 'entry');
+        if (opts.offerSuggestionReview !== false && data.hasUnappliedSuggestions) {
+          setPendingSuggestion(data.recommendation);
+          setSuggestionSelection({
+            targetRoles: true,
+            experienceLevel: true,
+            preferredCities: true,
+            workModes: true
+          });
         }
       }
       if (Array.isArray(data.matchedJobs)) {
         setRecommendedJobs(data.matchedJobs);
       }
-    } catch {
-      // keep silent on initial passive recommendation load
+      if (data.diagnostics) {
+        setRecommendationDiagnostics(data.diagnostics);
+      }
+    } catch (err) {
+      if (!opts.silentError) {
+        setRecommendationError(getErrorMessage(err) || 'Could not reach the matching service right now.');
+      }
     } finally {
       setAnalyzingAi(false);
     }
@@ -283,9 +335,40 @@ export default function AutoApplierManager({
           setReadinessReport(data.readinessReport);
         }
         loadApplications();
-        if (data.user?.resumeParsedText) {
-          void loadRecommendations({ textOverride: data.user.resumeParsedText });
-        }
+        const savedPrefs: UserPreferences | null | undefined = data.user?.preferences;
+        const parsedResume = (data.user?.resumeParsedText || '').trim();
+        const initialMode: MatchingMode = parsedResume ? 'resume_and_preferences' : 'preferences_only';
+        setMatchingMode(initialMode);
+        void loadRecommendations({
+          textOverride: parsedResume,
+          matchingModeOverride: initialMode,
+          preferencesOverride: savedPrefs
+            ? {
+                targetRoles: Array.isArray(savedPrefs.targetRoles) ? savedPrefs.targetRoles : [],
+                preferredCities: Array.isArray(savedPrefs.preferredCities) ? savedPrefs.preferredCities : [],
+                workModes:
+                  Array.isArray(savedPrefs.workModes) && savedPrefs.workModes.length > 0
+                    ? savedPrefs.workModes
+                    : ['remote', 'onsite', 'hybrid'],
+                experienceLevel: savedPrefs.experienceLevel || 'entry',
+                minSalary: savedPrefs.minSalary ?? null,
+                minStipend: savedPrefs.minStipend ?? null,
+                visaOnly: Boolean(savedPrefs.visaOnly)
+              }
+            : {
+                targetRoles: ['Software Engineer', 'SDE', 'Backend Developer'],
+                preferredCities: [],
+                workModes: ['remote', 'onsite', 'hybrid'],
+                experienceLevel: 'entry',
+                minSalary: null,
+                minStipend: null,
+                visaOnly: false
+              },
+          broadenOverride: {},
+          analyzeResumeOverride: false,
+          offerSuggestionReview: false,
+          silentError: true
+        });
       }
     } catch {
       // ignore initial transient error
@@ -344,7 +427,7 @@ export default function AutoApplierManager({
         if (json.resumeParsedText !== undefined) {
           setResumeParsedText(json.resumeParsedText || '');
         }
-        if (json.preferences) {
+        if (json.preferences && !json.preferencesPreserved) {
           setTargetRoles(Array.isArray(json.preferences.targetRoles) ? json.preferences.targetRoles : []);
           setPreferredCities(Array.isArray(json.preferences.preferredCities) ? json.preferences.preferredCities : []);
           setWorkModes(
@@ -353,6 +436,15 @@ export default function AutoApplierManager({
               : ['remote', 'onsite', 'hybrid']
           );
           setExperienceLevel(json.preferences.experienceLevel || 'entry');
+          setPendingSuggestion(null);
+        } else if (json.preferencesPreserved && json.recommendation) {
+          setPendingSuggestion(json.recommendation);
+          setSuggestionSelection({
+            targetRoles: true,
+            experienceLevel: true,
+            preferredCities: true,
+            workModes: true
+          });
         }
         if (json.recommendation) {
           setAiRecommendation(json.recommendation);
@@ -365,6 +457,10 @@ export default function AutoApplierManager({
         }
         setHasUploadedPdf(true);
         setParsedSummary(d);
+        const uploadedResumeText = json.resumeParsedText || resumeParsedText;
+        if (uploadedResumeText.trim() && matchingMode === 'preferences_only') {
+          setMatchingMode('resume_and_preferences');
+        }
 
         const decision = json.emailDecision;
         if (decision) {
@@ -381,7 +477,11 @@ export default function AutoApplierManager({
             });
           } else {
             setMessage({
-              text: json.warning || 'Resume uploaded! Your profile, job preferences, and suitable job matches have been updated automatically.',
+              text:
+                json.warning ||
+                (json.preferencesPreserved
+                  ? 'Resume uploaded! Your existing job preferences were preserved — review suggested updates below if desired.'
+                  : 'Resume uploaded! Your profile, job preferences, and suitable job matches have been updated.'),
               type: 'success'
             });
           }
@@ -491,7 +591,15 @@ export default function AutoApplierManager({
         if (prefData.readinessReport || profData.readinessReport) {
           setReadinessReport(prefData.readinessReport || profData.readinessReport);
         }
-        setMessage({ text: 'Your profile and job preferences have been saved!', type: 'success' });
+        setMessage({ text: 'Your profile and job preferences have been saved! Refreshing matching openings…', type: 'success' });
+        void loadRecommendations({
+          textOverride: resumeParsedText,
+          preferencesOverride: buildCurrentPreferencesCriteria(),
+          matchingModeOverride: matchingMode,
+          broadenOverride: broadenOptions,
+          analyzeResumeOverride: false,
+          offerSuggestionReview: false
+        });
       } else {
         setMessage({
           text: profData.error || prefData.error || 'Could not save your profile. Please check your details.',
@@ -876,9 +984,34 @@ export default function AutoApplierManager({
             )}
           </div>
 
+          {/* Pre-upload Privacy, AI Processing, Retention & Deletion Disclosure */}
+          <div
+            data-testid="resume-privacy-disclosure"
+            style={{
+              marginTop: '1.25rem',
+              padding: '0.95rem 1.05rem',
+              border: '1px solid #bfdbfe',
+              borderRadius: '10px',
+              backgroundColor: '#f8fafc',
+              fontSize: '0.82rem',
+              color: '#334155',
+              lineHeight: 1.5
+            }}
+          >
+            <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '0.4rem' }}>
+              Before you upload: Storage, AI Processing, Retention &amp; Deletion
+            </div>
+            <ul style={{ margin: 0, paddingLeft: '1.15rem', display: 'grid', gap: '0.3rem' }}>
+              <li><strong>Storage:</strong> Your PDF (max 5 MB) is saved privately in Cloudflare R2 (<code>resumes/&lt;your-account&gt;/</code>). Up to 20,000 characters of extracted text and links are stored in PostgreSQL on your profile.</li>
+              <li><strong>AI Processing:</strong> Local PDF extraction does not call external LLMs. Role recommendations and assistant answers happen only when requested (or consented) and send up to 6,000 characters of resume text plus job context to our configured AI provider (Gemini or Hugging Face fallback; deterministic matching otherwise).</li>
+              <li><strong>Retention &amp; Deletion:</strong> Kept until you replace your PDF or permanently delete your account in <Link href="/dashboard?tab=privacy" style={{ color: '#0284c7', fontWeight: 600 }}>Privacy &amp; Account</Link>, which deletes database records and R2 files.</li>
+              <li><strong>Strict Opt-In Alerts:</strong> Job notifications stay <strong>OFF</strong> unless you explicitly enable alerts in preferences or saved searches.</li>
+            </ul>
+          </div>
+
           {/* PDF Resume Upload Banner */}
           <div style={{
-            marginTop: '1.25rem',
+            marginTop: '0.85rem',
             padding: '1.25rem',
             border: '2px dashed #cbd5e1',
             borderRadius: '10px',
@@ -1131,125 +1264,164 @@ export default function AutoApplierManager({
           </div>
 
           <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-            {resumeParsedText.trim() ? (
-              <button
-                type="button"
-                className={styles.secondaryBtn}
-                disabled={analyzingAi}
-                onClick={() => void loadRecommendations({ textOverride: resumeParsedText, applyPreferences: true })}
-              >
-                <Sparkles size={15} style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} />
-                {analyzingAi ? 'Analyzing Resume...' : 'Auto-Fill Preferences & Find Suitable Jobs'}
-              </button>
-            ) : <span />}
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              disabled={analyzingAi}
+              onClick={() =>
+                void loadRecommendations({
+                  preferencesOverride: buildCurrentPreferencesCriteria(),
+                  textOverride: resumeParsedText,
+                  matchingModeOverride: matchingMode,
+                  broadenOverride: broadenOptions,
+                  analyzeResumeOverride: matchingMode !== 'preferences_only' && Boolean(resumeParsedText.trim()),
+                  offerSuggestionReview: true
+                })
+              }
+            >
+              <Sparkles size={15} style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} />
+              {analyzingAi ? 'Finding Suitable Jobs...' : 'Auto-Fill Preferences & Find Suitable Jobs'}
+            </button>
             <button className={styles.primaryBtn} onClick={saveProfileAndPreferences} disabled={loading || profileLoading}>
               <ShieldCheck size={16} /> Save Profile &amp; Preferences
             </button>
           </div>
 
-          {/* AI Resume Suitability & Active Job Matches Ready to Apply */}
-          {(aiRecommendation || recommendedJobs.length > 0) && (
-            <div
-              style={{
-                marginTop: '1.75rem',
-                padding: '1.15rem',
-                borderRadius: '12px',
-                background: '#f8fafc',
-                border: '1px solid #cbd5e1'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
-                <div>
-                  <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Sparkles size={17} color="#0284c7" />
-                    AI Resume Suitability &amp; Recommended Jobs
-                  </h4>
-                  {aiRecommendation && (
-                    <p style={{ margin: '0.35rem 0 0', fontSize: '0.84rem', color: '#334155', lineHeight: 1.45 }}>
-                      {aiRecommendation.summary} <strong>Recommendation:</strong> {aiRecommendation.suitabilityAdvice}
-                    </p>
-                  )}
-                </div>
+          <ResumeRecommendationsPanel
+            hasResumeText={Boolean(resumeParsedText.trim())}
+            analyzing={analyzingAi}
+            error={recommendationError}
+            matchingMode={matchingMode}
+            onChangeMatchingMode={nextMode => {
+              setMatchingMode(nextMode);
+              setBroadenOptions({});
+              void loadRecommendations({
+                preferencesOverride: buildCurrentPreferencesCriteria(),
+                textOverride: resumeParsedText,
+                matchingModeOverride: nextMode,
+                broadenOverride: {},
+                analyzeResumeOverride: nextMode !== 'preferences_only' && Boolean(resumeParsedText.trim()),
+                offerSuggestionReview: false
+              });
+            }}
+            activePreferences={buildCurrentPreferencesCriteria()}
+            broaden={broadenOptions}
+            onToggleBroaden={key => {
+              const nextBroaden = { ...broadenOptions, [key]: !broadenOptions[key] };
+              setBroadenOptions(nextBroaden);
+              void loadRecommendations({
+                preferencesOverride: buildCurrentPreferencesCriteria(),
+                textOverride: resumeParsedText,
+                matchingModeOverride: matchingMode,
+                broadenOverride: nextBroaden,
+                analyzeResumeOverride: false,
+                offerSuggestionReview: false
+              });
+            }}
+            onResetBroaden={() => {
+              setBroadenOptions({});
+              void loadRecommendations({
+                preferencesOverride: buildCurrentPreferencesCriteria(),
+                textOverride: resumeParsedText,
+                matchingModeOverride: matchingMode,
+                broadenOverride: {},
+                analyzeResumeOverride: false,
+                offerSuggestionReview: false
+              });
+            }}
+            aiRecommendation={aiRecommendation}
+            pendingSuggestion={pendingSuggestion}
+            suggestionSelection={suggestionSelection}
+            onToggleSuggestionField={field =>
+              setSuggestionSelection(prev => ({ ...prev, [field]: !prev[field] }))
+            }
+            onApplySelectedSuggestions={() => {
+              if (!pendingSuggestion) return;
+              const nextRoles = suggestionSelection.targetRoles ? pendingSuggestion.targetRoles : targetRoles;
+              const nextLevel = suggestionSelection.experienceLevel ? pendingSuggestion.experienceLevel : experienceLevel;
+              const nextCities =
+                suggestionSelection.preferredCities && pendingSuggestion.preferredCities.length > 0
+                  ? pendingSuggestion.preferredCities
+                  : preferredCities;
+              const nextModes =
+                suggestionSelection.workModes && pendingSuggestion.workModes.length > 0
+                  ? pendingSuggestion.workModes
+                  : workModes;
 
-                {resumeParsedText.trim() && (
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    style={{ padding: '0.42rem 0.85rem', fontSize: '0.8rem' }}
-                    disabled={analyzingAi}
-                    onClick={() => void loadRecommendations({ textOverride: resumeParsedText, applyPreferences: true })}
-                  >
-                    <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: '0.25rem' }} />
-                    {analyzingAi ? 'Analyzing Resume...' : 'Re-Analyze & Auto-Fill'}
-                  </button>
-                )}
-              </div>
+              setTargetRoles(nextRoles);
+              setExperienceLevel(nextLevel);
+              setPreferredCities(nextCities);
+              setWorkModes(nextModes);
+              setPendingSuggestion(null);
 
-              {aiRecommendation && (
-                <div style={{ marginTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', fontSize: '0.78rem' }}>
-                  <span style={{ color: '#475569', fontWeight: 600 }}>Best Roles:</span>
-                  {(aiRecommendation.targetRoles || []).map((role: string) => (
-                    <span key={role} style={{ background: '#e0f2fe', color: '#0369a1', padding: '0.18rem 0.55rem', borderRadius: '14px', fontWeight: 600 }}>
-                      {role}
-                    </span>
-                  ))}
-                  <span style={{ background: '#dcfce7', color: '#15803d', padding: '0.18rem 0.55rem', borderRadius: '14px', fontWeight: 600 }}>
-                    Level: {EXPERIENCE_LEVEL_OPTIONS.find(o => o.value === aiRecommendation.experienceLevel)?.label || aiRecommendation.experienceLevel}
-                  </span>
-                </div>
-              )}
+              const nextCriteria: UserPreferenceCriteria = {
+                targetRoles: nextRoles,
+                preferredCities: nextCities,
+                workModes: nextModes,
+                experienceLevel: nextLevel,
+                minSalary: minimumSalary === '' ? null : Number(minimumSalary),
+                minStipend: minimumStipend === '' ? null : Number(minimumStipend),
+                visaOnly
+              };
 
-              {recommendedJobs.length > 0 && (
-                <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
-                    Top Active Openings Matching Your Resume ({recommendedJobs.length})
-                  </div>
-                {recommendedJobs.slice(0, 6).map((job) => (
-                    <div key={job.job_id} className={styles.scannedJobRow}>
-                      <div style={{ flex: 1, minWidth: '180px' }}>
-                        <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#0f172a' }}>
-                          <Link href={`/jobs/${job.job_id}`} style={{ color: 'inherit', textDecoration: 'underline' }}>
-                            {job.job_title}
-                          </Link>{' '}
-                          <span style={{ fontSize: '0.72rem', background: '#dcfce7', color: '#15803d', padding: '0.12rem 0.45rem', borderRadius: '12px', fontWeight: 700 }}>
-                            {job.matchScore}% Fit
-                          </span>
-                        </div>
-                        <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.15rem' }}>
-                          <strong>{job.company_name}</strong> • {job.location} ({job.remote_status})
-                        </div>
-                        {job.fitReason && (
-                          <div style={{ fontSize: '0.74rem', color: '#0284c7', marginTop: '0.1rem' }}>
-                            {job.fitReason}
-                          </div>
-                        )}
-                      </div>
-                      <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                        <a
-                          href={job.application_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => void handleTrackScannedApply(job.company_name, job.job_title, job.application_url)}
-                          className={styles.primaryBtn}
-                          style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', textDecoration: 'none' }}
-                        >
-                          Apply Now <ExternalLink size={12} />
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => void handleSaveDiscoveredJob(job.company_name, job.job_title, job.application_url)}
-                          className={styles.secondaryBtn}
-                          style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-                        >
-                          <Bookmark size={12} /> Save Job
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+              void fetch('/api/user/preferences', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  targetRoles: nextRoles,
+                  preferredCities: nextCities,
+                  workModes: nextModes,
+                  experienceLevel: nextLevel,
+                  minSalary: nextCriteria.minSalary,
+                  minStipend: nextCriteria.minStipend,
+                  alertsEnabled,
+                  visaOnly
+                })
+              }).then(res => {
+                if (res.ok) {
+                  setMessage({ text: 'Applied selected suggestions and updated matching openings.', type: 'success' });
+                } else {
+                  setMessage({ text: 'Applied in view, but could not persist preference updates. Please retry Save.', type: 'error' });
+                }
+              }).catch(() => {
+                setMessage({ text: 'Applied in view, but network error prevented saving preferences.', type: 'error' });
+              });
+
+              void loadRecommendations({
+                preferencesOverride: nextCriteria,
+                textOverride: resumeParsedText,
+                matchingModeOverride: matchingMode,
+                broadenOverride: broadenOptions,
+                analyzeResumeOverride: false,
+                offerSuggestionReview: false
+              });
+            }}
+            onDismissSuggestions={() => setPendingSuggestion(null)}
+            recommendedJobs={recommendedJobs}
+            diagnostics={recommendationDiagnostics}
+            onRefreshMatches={() =>
+              void loadRecommendations({
+                preferencesOverride: buildCurrentPreferencesCriteria(),
+                textOverride: resumeParsedText,
+                matchingModeOverride: matchingMode,
+                broadenOverride: broadenOptions,
+                analyzeResumeOverride: false,
+                offerSuggestionReview: false
+              })
+            }
+            onAnalyzeResumeSuggestions={() =>
+              void loadRecommendations({
+                preferencesOverride: buildCurrentPreferencesCriteria(),
+                textOverride: resumeParsedText,
+                matchingModeOverride: matchingMode,
+                broadenOverride: broadenOptions,
+                analyzeResumeOverride: true,
+                offerSuggestionReview: true
+              })
+            }
+            onTrackApply={(c, t, u) => void handleTrackScannedApply(c, t, u)}
+            onSaveJob={(c, t, u) => void handleSaveDiscoveredJob(c, t, u)}
+          />
 
           <TelegramConnectCard
             alertsEnabled={alertsEnabled}

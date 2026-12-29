@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { useSession } from 'next-auth/react';
 import { handleStaleUnauthorized } from '@/lib/auth/clearStaleSession';
+import { recordReturnVisitIfNewDay } from '@/lib/analytics/funnelClient';
 import type { ApplicationRecord, Job, TargetCompany } from '@prisma/client';
 
 export interface ActivityRecord {
@@ -47,6 +48,10 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
   const [savedCompanyNames, setSavedCompanyNames] = useState<string[]>([]);
   const [activityOwner, setActivityOwner] = useState<string | null>();
   const activityRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    recordReturnVisitIfNewDay();
+  }, []);
 
   const hydrateFromPostgres = useCallback(async () => {
     const signal = activityRequest.current?.signal;

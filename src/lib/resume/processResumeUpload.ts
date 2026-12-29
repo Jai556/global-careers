@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { parseResumeBuffer } from '@/lib/resume/parseResume';
-import { analyzeResumeAndPreferences, scoreJobForResume, type MatchedJobRecommendation } from '@/lib/resume/analyzeResume';
+import {
+  analyzeResumeAndPreferences,
+  filterAndRankCandidateJobs,
+  type MatchedJobRecommendation
+} from '@/lib/resume/analyzeResume';
 import type { Prisma } from '@prisma/client';
 import { refreshAndPersistUserReadiness } from '@/lib/resume/saveReadinessSnapshot';
 import { requireUserSession } from '@/lib/authGuard';
@@ -201,27 +205,59 @@ export async function handleUserResumeUpload(
       data: updateData
     });
 
-    // Auto-fill and persist job preferences from resume extraction / AI recommendation
-    const savedPrefs = await prisma.userPreference.upsert({
-      where: { userId },
-      update: {
-        targetRoles: recommendation.targetRoles,
-        preferredCities: recommendation.preferredCities,
-        workModes: recommendation.workModes,
-        experienceLevel: recommendation.experienceLevel
-      },
-      create: {
-        userId,
-        targetRoles: recommendation.targetRoles,
-        preferredCities: recommendation.preferredCities,
-        workModes: recommendation.workModes,
-        experienceLevel: recommendation.experienceLevel
-      }
-    });
+    // Preserve existing manually customized preferences on resume upload/replace;
+    // only auto-initialize preferences for brand-new untouched accounts, and keep alerts strictly opt-in (false).
+    const existingPrefs = await prisma.userPreference.findUnique({ where: { userId } });
+    const defaultRolesKey = ['Software Engineer', 'SDE', 'Backend Developer'].join('|');
+    const isUntouchedAutoRow =
+      existingPrefs !== null &&
+      existingPrefs.preferredCities.length === 0 &&
+      existingPrefs.targetRoles.join('|') === defaultRolesKey &&
+      existingPrefs.experienceLevel === 'entry' &&
+      existingPrefs.minSalary === null &&
+      existingPrefs.minStipend === null &&
+      !existingPrefs.visaOnly &&
+      !existingPrefs.alertsEnabled &&
+      Math.abs(existingPrefs.updatedAt.getTime() - existingPrefs.createdAt.getTime()) < 1500;
+
+    let savedPrefs = existingPrefs;
+    let preferencesPreserved = false;
+
+    if (!existingPrefs || isUntouchedAutoRow) {
+      savedPrefs = await prisma.userPreference.upsert({
+        where: { userId },
+        update: {
+          targetRoles: recommendation.targetRoles,
+          preferredCities: recommendation.preferredCities,
+          workModes: recommendation.workModes,
+          experienceLevel: recommendation.experienceLevel
+        },
+        create: {
+          userId,
+          targetRoles: recommendation.targetRoles,
+          preferredCities: recommendation.preferredCities,
+          workModes: recommendation.workModes,
+          experienceLevel: recommendation.experienceLevel,
+          alertsEnabled: false
+        }
+      });
+    } else {
+      preferencesPreserved = true;
+    }
+
+    const activePrefs = savedPrefs || {
+      targetRoles: recommendation.targetRoles,
+      preferredCities: recommendation.preferredCities,
+      workModes: recommendation.workModes,
+      experienceLevel: recommendation.experienceLevel,
+      minSalary: null,
+      minStipend: null,
+      visaOnly: false
+    };
 
     const readinessReport = await refreshAndPersistUserReadiness(userId).catch(() => null);
 
-    // Fetch top active matching jobs to display immediately
+    // Fetch active matching jobs strictly honoring active preferences
     let matchedJobs: MatchedJobRecommendation[] = [];
     if (parsedData.rawText.trim()) {
       const candidateJobs = await prisma.job.findMany({
@@ -235,26 +271,33 @@ export async function handleUserResumeUpload(
           company_website: true,
           company_logo_url: true,
           location: true,
+          locationTextOriginal: true,
+          city: true,
           country: true,
           remote_status: true,
           application_url: true,
           skills: true,
           job_description: true,
-          experience_required: true
+          experience_required: true,
+          job_type: true,
+          visa_sponsorship: true,
+          salary_disclosed: true,
+          salary_min: true,
+          salary_max: true,
+          salary_currency: true,
+          salary_period: true,
+          salary_inr_min: true,
+          salary_inr_max: true
         }
       });
 
-      matchedJobs = candidateJobs
-        .map(j =>
-          scoreJobForResume(
-            j,
-            parsedData.rawText,
-            recommendation.targetRoles,
-            recommendation.preferredCities
-          )
-        )
-        .sort((a, b) => b.matchScore - a.matchScore)
-        .slice(0, 8);
+      const ranked = filterAndRankCandidateJobs(candidateJobs, {
+        resumeText: parsedData.rawText,
+        preferences: activePrefs,
+        matchingMode: 'resume_and_preferences',
+        limit: 8
+      });
+      matchedJobs = ranked.matchedJobs;
     }
 
     return NextResponse.json(
@@ -270,6 +313,7 @@ export async function handleUserResumeUpload(
           github: nextGithub
         },
         preferences: savedPrefs,
+        preferencesPreserved,
         recommendation,
         readinessReport,
         matchedJobs,

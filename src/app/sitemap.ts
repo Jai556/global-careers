@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next';
 import { unstable_cache } from 'next/cache';
 import { prisma } from '@/lib/prisma';
+import { COUNTRIES } from '@/data/countries';
+import { SEO_ROLE_LANDINGS } from '@/lib/jobSearch';
 
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -37,6 +39,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/terms`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
   ];
 
+  const countryRoutes: MetadataRoute.Sitemap = COUNTRIES.map(country => ({
+    url: `${SITE_URL}/jobs/country/${country.slug}`,
+    lastModified: new Date(),
+    changeFrequency: 'daily',
+    priority: 0.85,
+  }));
+
+  const roleRoutes: MetadataRoute.Sitemap = SEO_ROLE_LANDINGS.map(role => ({
+    url: `${SITE_URL}/jobs/role/${role.slug}`,
+    lastModified: new Date(),
+    changeFrequency: 'daily',
+    priority: 0.85,
+  }));
+
   try {
     const recentJobs = await getCachedSitemapJobs();
 
@@ -47,8 +63,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     }));
 
-    return [...staticRoutes, ...jobRoutes];
+    return [...staticRoutes, ...countryRoutes, ...roleRoutes, ...jobRoutes];
   } catch {
-    return staticRoutes;
+    return [...staticRoutes, ...countryRoutes, ...roleRoutes];
   }
 }

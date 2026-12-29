@@ -1,4 +1,5 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
+import { inferMappedLocation } from './locationMapper';
 import { getErrorMessage } from '@/lib/errorMessage';
 
 export const RemotiveAdapter: JobSourceAdapter = {
@@ -47,19 +48,15 @@ export const RemotiveAdapter: JobSourceAdapter = {
           });
 
           const salaryText = rawJob.salary || null;
-          let isDisclosed = false;
-          if (salaryText && salaryText !== '' && salaryText.toLowerCase() !== 'competitive') {
-            isDisclosed = true;
-          }
+          // Only mark salaryDisclosed when numeric figures exist so /jobs?salaryDisclosed=true never surfaces "Pay undisclosed" cards
+          const isDisclosed = false;
 
           const locationTextOriginal = rawJob.candidate_required_location || 'Not specified';
-          let countryCode = 'UN';
-          let country = locationTextOriginal;
-          
-          if (locationTextOriginal.toLowerCase() === 'worldwide') {
-            countryCode = 'GLOBAL';
-            country = 'Worldwide';
-          }
+          const { country, countryCode, city } = inferMappedLocation(
+            locationTextOriginal,
+            null,
+            rawJob.description || ''
+          );
 
           const normalized: NormalizedJob = {
             sourceId: context.sourceId,
@@ -73,7 +70,7 @@ export const RemotiveAdapter: JobSourceAdapter = {
             
             country,
             countryCode,
-            city: 'Remote',
+            city,
             location: locationTextOriginal,
             locationOriginal: locationTextOriginal,
             

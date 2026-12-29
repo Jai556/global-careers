@@ -18,7 +18,7 @@ const job = {
 };
 const recipient = {
   id: 'test-user', telegramChatId: 'test-chat',
-  preferences: { targetRoles: ['Backend'], preferredCities: [], workModes: ['remote'], experienceLevel: 'graduate' }
+  preferences: { targetRoles: ['Backend'], preferredCities: [], workModes: ['remote'], experienceLevel: 'graduate', alertsEnabled: true }
 };
 
 beforeEach(() => {
@@ -63,4 +63,19 @@ it('defers deliveries beyond the confirmed daily cap', async () => {
   expect(mock.update).toHaveBeenCalledWith({ where: { id: 'delivery' }, data: {
     nextAttemptAt: new Date('2026-01-11T00:00:00Z')
   } });
+});
+
+it('does not dispatch alerts unless user explicitly opted in (alertsEnabled === true)', async () => {
+  const fetchImpl = vi.fn<typeof fetch>();
+  mock.users.mockResolvedValue([
+    {
+      id: 'no-opt-in',
+      telegramChatId: 'chat-2',
+      preferences: { targetRoles: ['Backend'], preferredCities: [], workModes: ['remote'], experienceLevel: 'graduate' }
+    }
+  ]);
+  const result = await dispatchTelegramAlertsForJobs([job], { botToken: 'fixture', fetchImpl });
+  expect(result.alertsSent).toBe(0);
+  expect(mock.enqueue).not.toHaveBeenCalled();
+  expect(fetchImpl).not.toHaveBeenCalled();
 });

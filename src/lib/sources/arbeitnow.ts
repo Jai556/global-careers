@@ -1,6 +1,6 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
 import { generateDeterministicId } from '../ingestion/shared';
-import { inferMappedLocation } from './locationMapper';
+import { inferMappedLocation, inferRemoteStatus } from './locationMapper';
 import { enrichNormalizedJob, stripHtml } from '../ingestion/enrichJob';
 import { getErrorMessage } from '@/lib/errorMessage';
 
@@ -47,8 +47,10 @@ export const ArbeitnowAdapter: JobSourceAdapter = {
           
           const isRemote = rawJob.remote === true;
           const locationOriginal = rawJob.location || 'Not specified';
-          const { country, countryCode, city } = inferMappedLocation(locationOriginal, 'Germany');
           const cleanDescription = stripHtml(rawJob.description || '').slice(0, 6000);
+          const { country, countryCode, city } = inferMappedLocation(locationOriginal, null, rawJob.description || '');
+          const jobTypeStr = Array.isArray(rawJob.job_types) ? rawJob.job_types.join(', ') : 'full-time';
+          const remoteStatus = inferRemoteStatus(locationOriginal, jobTypeStr, isRemote);
 
           const normalized: NormalizedJob = enrichNormalizedJob({
             sourceId: context.sourceId,
@@ -66,7 +68,7 @@ export const ArbeitnowAdapter: JobSourceAdapter = {
             location: locationOriginal,
             locationOriginal: locationOriginal,
             
-            remoteStatus: isRemote ? 'remote' : 'on-site',
+            remoteStatus,
             
             salaryDisclosed: false,
             salaryTextOriginal: null,
@@ -78,7 +80,7 @@ export const ArbeitnowAdapter: JobSourceAdapter = {
             experienceRequired: 'Experience Required',
             educationRequired: 'Degree Preferred',
             skills: Array.isArray(rawJob.tags) ? rawJob.tags : [],
-            jobType: Array.isArray(rawJob.job_types) ? rawJob.job_types.join(', ') : 'full-time',
+            jobType: jobTypeStr,
             jobDescription: cleanDescription,
             
             sourceUrl: applicationUrl, // Attribution required

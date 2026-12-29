@@ -9,6 +9,11 @@
 .sidebar {
   width: 280px;
   flex-shrink: 0;
+  position: sticky;
+  top: 88px;
+  align-self: flex-start;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
 }
 
 .mainContent {
@@ -164,7 +169,10 @@
   }
 
   .sidebar {
+    position: static;
     width: 100%;
+    max-height: none;
+    overflow-y: visible;
   }
 
   .companyGrid {

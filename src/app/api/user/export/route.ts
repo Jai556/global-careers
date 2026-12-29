@@ -50,10 +50,21 @@ export async function GET() {
 
     const safeProfile = sanitizeUserForClient(rawProfile);
 
+    let savedSearches: unknown[] = [];
+    try {
+      savedSearches = await prisma.savedSearch.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' }
+      });
+    } catch {
+      savedSearches = [];
+    }
+
     const payload = {
       exportedAt: new Date().toISOString(),
       profile: safeProfile,
       preferences,
+      savedSearches,
       targetCompanies,
       applications,
       viewedJobs

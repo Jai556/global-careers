@@ -25,6 +25,7 @@ const mockPrisma = vi.hoisted(() => ({
 
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
 
+import { JOB_LIST_SELECT, jobSearchWhere } from '@/lib/jobSearch';
 import { enrichNormalizedJob } from '@/lib/ingestion/enrichJob';
 import { upsertJob } from '@/lib/ingestion/upsertJob';
 import { runJobIngestion } from '@/lib/ingestion/syncJobs';
@@ -63,6 +64,14 @@ beforeEach(() => {
 });
 
 describe('Low-egress search and resilient job sync pipeline', () => {
+  it('omits job_description from JOB_LIST_SELECT and keeps skill queries off TOAST blobs', () => {
+    expect('job_description' in JOB_LIST_SELECT).toBe(false);
+    const serialized = JSON.stringify(jobSearchWhere({ skill: 'Python' }));
+    expect(serialized).not.toContain('job_description');
+    expect(serialized).toContain('skills');
+    expect(serialized).toContain('job_title');
+  });
+
   it('marks rolling aggregators separately from full-board ATS snapshots', () => {
     expect(ArbeitnowAdapter.syncStrategy).toBe('rolling');
     expect(AdzunaAdapter.syncStrategy).toBe('rolling');
@@ -217,13 +226,16 @@ describe('Low-egress search and resilient job sync pipeline', () => {
       releaseAdvisoryLock: async () => {}
     });
 
+    // Recovered stuck RUNNING runs older than 20 minutes
     expect(mockPrisma.syncRun.updateMany).toHaveBeenCalledTimes(1);
+    // Unchanged row batched via updateMany; only changed row triggered upsert
     expect(mockPrisma.job.upsert).toHaveBeenCalledTimes(1);
     expect(mockPrisma.job.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { sourceId: 'src_1', sourceJobId: { in: ['unchanged_1'] } }
       })
     );
+    // Rolling feed bypassed 30% floor (2 fetched vs 4200 active!) and ran 5d expiration & 5d prune
     expect(summary.status).toBe('completed');
     expect(summary.sources[0].status).toBe('SUCCESS');
     const expireCall = mockPrisma.job.updateMany.mock.calls.find(

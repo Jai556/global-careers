@@ -96,7 +96,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           targetRoles: ['Software Engineer', 'SDE', 'Backend Developer'],
           preferredCities: [],
           workModes: ['remote', 'onsite', 'hybrid'],
-          experienceLevel: 'entry'
+          experienceLevel: 'entry',
+          alertsEnabled: false
         }
       }).catch(() => {});
     }

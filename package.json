@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:unit": "vitest run tests/authSigninRoute.test.ts tests/clearStaleSession.test.ts tests/companyLogo.test.ts tests/companyScan.test.ts tests/docGenerator.test.ts tests/llmChat.test.ts tests/jobDiscovery.test.ts tests/syncLowEgress.test.ts tests/telegramDelivery.test.ts tests/resumePdf.test.ts",
+    "test:unit": "vitest run tests/authSigninRoute.test.ts tests/clearStaleSession.test.ts tests/companyLogo.test.ts tests/companyScan.test.ts tests/docGenerator.test.ts tests/funnelAndSavedSearches.test.ts tests/llmChat.test.ts tests/jobDiscovery.test.ts tests/syncLowEgress.test.ts tests/telegramDelivery.test.ts tests/resumePdf.test.ts",
     "db:deploy": "prisma migrate deploy",
     "postinstall": "prisma generate"
   },
@@ -20,6 +20,7 @@
     "@google/genai": "^3.6.1",
     "@prisma/client": "^5.22.0",
     "@types/pdf-parse": "^1.1.5",
+    "@vercel/analytics": "^2.0.1",
     "lucide-react": "^1.31.0",
     "next": "16.3.0",
     "next-auth": "^5.0.0-beta.32",

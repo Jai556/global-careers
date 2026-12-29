@@ -56,7 +56,7 @@ export async function PUT(req: NextRequest) {
         minSalary: salary,
         minStipend: stipend,
         openToRelocate: openToRelocate !== undefined ? Boolean(openToRelocate) : true,
-        alertsEnabled: alertsEnabled !== undefined ? Boolean(alertsEnabled) : true,
+        alertsEnabled: alertsEnabled !== undefined ? Boolean(alertsEnabled) : false,
         visaOnly: visaOnly !== undefined ? Boolean(visaOnly) : false
       }
     });

@@ -56,6 +56,65 @@ export function formatPayRange(
   return format.format(min ?? max ?? 0);
 }
 
+/**
+ * Guards against upstream aggregator feeds (e.g., hourly/monthly numbers mistakenly
+ * tagged `annual`) showing implausible `/ year` figures such as `SGD 1,020 / year`.
+ */
+export function isPlausibleAnnualCompensation(amount: number, currency?: string | null): boolean {
+  if (!Number.isFinite(amount) || amount <= 0) return false;
+  const upper = (currency || '').toUpperCase();
+  return upper === 'INR' ? amount >= 50_000 : amount >= 5_000;
+}
+
+export function formatDisclosedCompensation(job: {
+  salary_disclosed?: boolean | null;
+  salary_min?: number | null;
+  salary_max?: number | null;
+  salary_currency?: string | null;
+  salary_inr_min?: number | null;
+  salary_inr_max?: number | null;
+  salary_period?: string | null;
+}) {
+  const formattedSalary = job.salary_disclosed
+    ? formatPayRange(job.salary_min, job.salary_max, job.salary_currency)
+    : null;
+  if (!formattedSalary) {
+    return {
+      formattedSalary: null,
+      formattedInr: null,
+      periodLabel: null,
+      periodUnverified: false
+    };
+  }
+
+  const normalizedPeriod = compensationPeriod(job.salary_period);
+  const representativeAmount = job.salary_max ?? job.salary_min ?? null;
+  const periodUnverified = Boolean(
+    normalizedPeriod === 'annual' &&
+      representativeAmount != null &&
+      !isPlausibleAnnualCompensation(representativeAmount, job.salary_currency)
+  );
+
+  if (periodUnverified) {
+    return {
+      formattedSalary,
+      formattedInr: null,
+      periodLabel: null,
+      periodUnverified: true
+    };
+  }
+
+  return {
+    formattedSalary,
+    formattedInr:
+      job.salary_currency !== 'INR'
+        ? formatPayRange(job.salary_inr_min, job.salary_inr_max, 'INR')
+        : null,
+    periodLabel: payPeriodLabel(job.salary_period),
+    periodUnverified: false
+  };
+}
+
 type ListedCompensation = {
   salaryDisclosed: boolean;
   salaryMin?: number | null;

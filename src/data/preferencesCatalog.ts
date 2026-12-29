@@ -60,7 +60,7 @@ export const TARGET_ROLE_OPTIONS: SelectOption[] = [
   { value: 'UI/UX Designer', label: 'UI/UX & Product Designer', meta: 'Design', keywords: ['figma', 'ux', 'ui', 'design systems'] }
 ];
 
-const COUNTRY_CITY_MAP: Array<{ country: string; aliases: string[]; cities: string[] }> = [
+export const COUNTRY_CITY_MAP: Array<{ country: string; aliases: string[]; cities: string[] }> = [
   {
     country: 'India',
     aliases: ['in', 'bharat'],

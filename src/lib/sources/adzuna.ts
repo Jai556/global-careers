@@ -1,6 +1,7 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
 import { createCombinedSignal } from '../ingestion/shared';
 import { inferRemoteStatus } from './locationMapper';
+import { isPlausibleAnnualCompensation } from '@/lib/compensation';
 import { enrichNormalizedJob } from '../ingestion/enrichJob';
 import { getErrorMessage } from '@/lib/errorMessage';
 
@@ -81,7 +82,10 @@ export const AdzunaAdapter: JobSourceAdapter = {
               salaryMin,
               salaryMax,
               salaryCurrency: region.currency,
-              salaryPeriod: 'annual',
+              salaryPeriod:
+                salaryDisclosed && isPlausibleAnnualCompensation(salaryMax ?? salaryMin ?? 0, region.currency)
+                  ? 'annual'
+                  : 'not_disclosed',
 
               experienceRequired: 'Experience Required',
               educationRequired: 'Degree Preferred',

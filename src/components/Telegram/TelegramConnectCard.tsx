@@ -20,9 +20,9 @@ type TelegramStatus = { isLinked: boolean; botUsername?: string | null; deepLink
 
 export default function TelegramConnectCard({
   title = 'Real-Time Startup Job Alerts via Telegram',
-  subtitle = 'Get instant Telegram pings the moment matching Graduate, Backend, or Visa-Sponsored roles open on Greenhouse, Lever & Ashby startups.',
+  subtitle = 'Opt-in only: alerts stay off until you explicitly enable them. Connect Telegram to receive matching alerts for your saved preferences.',
   showAlertSettings = true,
-  alertsEnabled = true,
+  alertsEnabled = false,
   onToggleAlertsEnabled,
   visaOnly = false,
   onToggleVisaOnly

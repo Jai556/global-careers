@@ -11,6 +11,7 @@ import { formatDaysAgo } from '../../lib/dateUtils';
 import styles from './dashboard.module.css';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import AutoApplierManager, { WorkspaceSection } from '../../components/AutoApplier/AutoApplierManager';
+import SavedSearchesPanel from '../../components/SavedSearches/SavedSearchesPanel';
 import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
 import ContactSupportForm from '../../components/Contact/ContactSupportForm';
 import { inferCompanyWebsiteFromNameOrUrl } from '../../lib/companyLogo';
@@ -323,7 +324,7 @@ function DashboardContent() {
           Saved &amp; Target Companies
         </button>
         <button className={`${styles.tab} ${activeTab === 'applied' ? styles.activeTab : ''}`} onClick={() => setActiveTab('applied')}>
-          Applications
+          Saved &amp; Applications
         </button>
         <button className={`${styles.tab} ${activeTab === 'viewed' ? styles.activeTab : ''}`} onClick={() => setActiveTab('viewed')}>
           Recently Viewed
@@ -350,6 +351,7 @@ function DashboardContent() {
       </div>
 
       <div className={styles.content}>
+        {activeTab === 'applied' && <SavedSearchesPanel />}
         {isWorkspaceSection(activeTab) && (
           <AutoApplierManager
             activeSection={activeTab}

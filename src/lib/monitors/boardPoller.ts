@@ -196,7 +196,11 @@ export async function pollWatchedBoardsBatch(
               const existingUrls = new Set(existing.map(job => job.application_url));
 
               for (const { item, ids } of candidates) {
-                const { country, countryCode, city } = inferMappedLocation(item.location, board.countryHint);
+                const { country, countryCode, city } = inferMappedLocation(
+                  item.location,
+                  board.countryHint,
+                  item.description || ''
+                );
                 const remoteStatus = inferRemoteStatus(item.location, item.workplaceType, item.isRemote);
                 const newListing = !existingIds.has(ids.dbJobId) && !existingUrls.has(item.url);
                 const publishedAt = item.publishedAt ? new Date(item.publishedAt) : now;

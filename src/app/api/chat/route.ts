@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
 
     // Load canonical job details from PostgreSQL when jobId is supplied instead of trusting client context
     const requestedJobId = typeof jobId === 'string' ? jobId : typeof jobContext?.job_id === 'string' ? jobContext.job_id : null;
-    let resolvedJobContext: JobChatContext = {};
+    let resolvedJobContext: JobChatContext & { remote_status?: string; experience_required?: string } = {};
     if (requestedJobId) {
       const dbJob = await prisma.job.findUnique({
         where: { job_id: requestedJobId },
@@ -98,6 +98,8 @@ export async function POST(req: NextRequest) {
           job_title: true,
           location: true,
           country: true,
+          remote_status: true,
+          experience_required: true,
           salary_min: true,
           salary_max: true,
           salary_currency: true,
@@ -146,14 +148,24 @@ export async function POST(req: NextRequest) {
             company_logo_url: null,
             location: resolvedJobContext.location || '',
             country: resolvedJobContext.country || '',
-            remote_status: 'remote',
+            remote_status: resolvedJobContext.remote_status || 'remote',
+            experience_required: resolvedJobContext.experience_required || '',
             application_url: '',
             skills: resolvedJobContext.skills || [],
             job_description: resolvedJobContext.job_description || ''
           },
           candidate.resumeParsedText,
           candidate.preferences?.targetRoles || [],
-          candidate.preferences?.preferredCities || []
+          candidate.preferences?.preferredCities || [],
+          candidate.preferences
+            ? {
+                workModes: candidate.preferences.workModes,
+                experienceLevel: candidate.preferences.experienceLevel,
+                minSalary: candidate.preferences.minSalary,
+                minStipend: candidate.preferences.minStipend,
+                visaOnly: candidate.preferences.visaOnly
+              }
+            : undefined
         );
 
         resumeMatchMeta = {

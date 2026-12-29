@@ -22,6 +22,8 @@ export async function GET(request: NextRequest) {
     const now = Date.now();
     const since24h = new Date(now - 24 * 60 * 60 * 1000);
     const since7d = new Date(now - 7 * 24 * 60 * 60 * 1000);
+    const since7dDay = new Date(now - 6 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const since30dDay = new Date(now - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
     const whereClause = q
       ? {
@@ -100,6 +102,26 @@ export async function GET(request: NextRequest) {
       createdAt: u.createdAt.toISOString()
     }));
 
+    let funnel7d = { search: 0, detail: 0, apply: 0, save: 0, return: 0 };
+    let funnel30d = { search: 0, detail: 0, apply: 0, save: 0, return: 0 };
+    try {
+      const funnelRows = await prisma.funnelDailyMetric.findMany({
+        where: { day: { gte: since30dDay } }
+      });
+      for (const row of funnelRows) {
+        if (row.step in funnel30d) {
+          const stepKey = row.step as keyof typeof funnel30d;
+          funnel30d[stepKey] += row.count;
+          if (row.day >= since7dDay) {
+            funnel7d[stepKey] += row.count;
+          }
+        }
+      }
+    } catch {
+      funnel7d = { search: 0, detail: 0, apply: 0, save: 0, return: 0 };
+      funnel30d = { search: 0, detail: 0, apply: 0, save: 0, return: 0 };
+    }
+
     return NextResponse.json(
       {
         stats: {
@@ -108,6 +130,10 @@ export async function GET(request: NextRequest) {
           newLast7d,
           withResumeCount,
           withTelegramCount
+        },
+        funnelMetrics: {
+          totals7d: funnel7d,
+          totals30d: funnel30d
         },
         users
       },

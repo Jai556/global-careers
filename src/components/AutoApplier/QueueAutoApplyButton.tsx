@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { Bookmark, Check } from 'lucide-react';
+import { trackFunnelStep } from '@/lib/analytics/funnelClient';
 import { queueJobForUser } from '../../lib/autoApplyClient';
 import { useUserActivity } from '../../context/UserActivityContext';
 
@@ -42,6 +43,7 @@ export default function QueueAutoApplyButton({
 
     if (result.ok) {
       setStatus('queued');
+      trackFunnelStep('save');
       await refreshActivity();
     } else if (result.needsAuth) {
       setStatus('idle');

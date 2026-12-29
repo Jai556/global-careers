@@ -1,9 +1,20 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { prisma } from '../../lib/prisma';
-import { getResultsPage, jobSearchWhere, RESULTS_PER_PAGE, type JobSearchParams } from '@/lib/jobSearch';
-import { formatPayRange, payPeriodLabel } from '@/lib/compensation';
+import {
+  getResultsPage,
+  JOB_LIST_SELECT,
+  jobSearchWhere,
+  RESULTS_PER_PAGE,
+  type JobSearchParams
+} from '@/lib/jobSearch';
+import { formatDisclosedCompensation } from '@/lib/compensation';
+import { assessJobLocationTrust, formatUtcShortDate, structureJobDescription } from '@/lib/jobDisplay';
 import JobDetailActions from '@/components/JobDetailActions/JobDetailActions';
 import ResultsPagination from '@/components/Filters/ResultsPagination';
+import { SearchProvider } from '@/components/Filters/SearchContext';
+import JobsResultsHeader from '@/components/Filters/JobsResultsHeader';
+import ResultsContainer from '@/components/Filters/ResultsContainer';
 import JobCard from '../../components/JobCard/JobCard';
 import Filters from '../../components/Filters/Filters';
 import styles from './jobs.module.css';
@@ -23,15 +34,7 @@ export default async function JobsPage({
       orderBy: [{ posted_date: 'desc' }, { job_id: 'asc' }],
       skip: (page - 1) * RESULTS_PER_PAGE,
       take: RESULTS_PER_PAGE,
-      select: {
-        job_id: true, job_title: true, company_name: true, company_website: true,
-        company_logo_url: true, country_code: true, country: true, city: true,
-        location: true, locationTextOriginal: true, remote_status: true, salary_disclosed: true,
-        salary_min: true, salary_max: true, salary_currency: true, salary_period: true,
-        salary_inr_min: true, salary_inr_max: true, experience_required: true, skills: true,
-        job_type: true, source_name: true, application_url: true, posted_date: true,
-        last_checked: true, lastSeenAt: true, visa_sponsorship: true, is_expired: true, is_startup: true
-      }
+      select: JOB_LIST_SELECT
     })
   ]);
 
@@ -42,61 +45,116 @@ export default async function JobsPage({
     lastSeenAt: j.lastSeenAt?.toISOString() || null
   }));
 
-  const selected = filteredJobs.find(job => job.job_id === params.selected) ?? filteredJobs[0];
+  const selectedSummary = filteredJobs.find(job => job.job_id === params.selected) ?? filteredJobs[0];
+  const selectedDescRow = selectedSummary
+    ? await prisma.job.findUnique({
+        where: { job_id: selectedSummary.job_id },
+        select: { job_description: true }
+      })
+    : null;
+  const selected = selectedSummary
+    ? { ...selectedSummary, job_description: selectedDescRow?.job_description ?? null }
+    : undefined;
   const detailQuery = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (key !== 'selected' && typeof value === 'string') detailQuery.set(key, value);
   }
-  const selectedPay = selected?.salary_disclosed
-    ? formatPayRange(selected.salary_min, selected.salary_max, selected.salary_currency)
-    : null;
-  const selectedPeriod = payPeriodLabel(selected?.salary_period);
+  const selectedComp = selected ? formatDisclosedCompensation(selected) : null;
+  const selectedPay = selectedComp?.formattedSalary ?? null;
+  const selectedPeriod = selectedComp?.periodLabel ?? null;
+  const selectedPeriodUnverified = selectedComp?.periodUnverified ?? false;
+  const selectedTrust = selected ? assessJobLocationTrust(selected) : null;
+  const selectedSections = selected ? structureJobDescription(selected.job_description) : [];
+  const selectedBullets = selectedSections.flatMap(s => s.bullets).slice(0, 3);
+  const selectedSnippet =
+    selectedSections.flatMap(s => s.paragraphs).find(p => p.length > 30)?.slice(0, 220) || null;
 
   return (
-    <div className={`container ${styles.pageLayout}`}>
-      <aside className={styles.sidebar}>
-        <Filters />
-      </aside>
-      
-      <main className={styles.mainContent}>
-        <div className={styles.resultsHeader}>
-          <h1 className={styles.resultsTitle}>
-            {count} {count === 1 ? 'Job' : 'Jobs'}{typeof params.company === 'string' ? ' at ' + params.company : ' Found'}
-          </h1>
+    <Suspense fallback={<div className="container" style={{ padding: '2rem 1rem' }}>Loading jobs...</div>}>
+      <SearchProvider>
+        <div className={`container ${styles.pageLayout}`}>
+          <aside className={styles.sidebar}>
+            <Filters />
+          </aside>
+
+          <main className={styles.mainContent}>
+            <JobsResultsHeader count={count} params={params} basePath="/jobs" showSaveSearch />
+
+            <ResultsContainer>
+              {filteredJobs.length === 0 ? (
+                <div className={styles.emptyState}>
+                  <h2>No jobs match your criteria</h2>
+                  <p>Try adjusting your keyword search or filter selections.</p>
+                  <Link href="/jobs" className={styles.clearLink}>Clear all filters</Link>
+                </div>
+              ) : (
+                <div className={styles.discovery}>
+                  <div className={styles.jobList}>
+                    {filteredJobs.map(job => {
+                      const query = new URLSearchParams(detailQuery);
+                      query.set('selected', job.job_id);
+                      return <JobCard key={job.job_id} job={job} detailHref={'/jobs?' + query.toString() + '#job-preview'} />;
+                    })}
+                  </div>
+                  {selected && selectedTrust && (
+                    <aside className={styles.preview} id="job-preview" aria-label="Job preview">
+                      <p className={styles.source}>
+                        {selected.source_name} · Posted {formatUtcShortDate(selected.posted_date)} UTC · Last seen {formatUtcShortDate(selected.last_checked)} UTC
+                      </p>
+                      <h2>{selected.job_title}</h2>
+                      <p>{selected.company_name} · {selectedTrust.displayLocation}</p>
+                      {selectedTrust.eligibilityNote && (
+                        <p
+                          style={{
+                            fontSize: '0.82rem',
+                            color: '#92400e',
+                            background: '#fffbeb',
+                            border: '1px solid #fde68a',
+                            padding: '0.45rem 0.65rem',
+                            borderRadius: '6px',
+                            margin: '0.5rem 0'
+                          }}
+                        >
+                          <strong>Eligibility:</strong> {selectedTrust.eligibilityNote}
+                        </p>
+                      )}
+                      <p style={{ margin: '0.5rem 0' }}>
+                        <strong>{selectedPay ?? 'Pay undisclosed'}</strong>
+                        {selectedPay && selectedPeriod && ' / ' + selectedPeriod}
+                        {selectedPay && selectedPeriodUnverified && ' (period unverified by source)'}
+                      </p>
+                      {selectedBullets.length > 0 ? (
+                        <ul style={{ paddingLeft: '1.1rem', margin: '0.65rem 0', fontSize: '0.86rem', color: '#475569', display: 'grid', gap: '0.3rem' }}>
+                          {selectedBullets.map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                          ))}
+                        </ul>
+                      ) : selectedSnippet ? (
+                        <p style={{ fontSize: '0.86rem', color: '#475569', margin: '0.65rem 0' }}>
+                          {selectedSnippet}{selectedSnippet.length >= 220 ? '…' : ''}
+                        </p>
+                      ) : null}
+                      <JobDetailActions
+                        key={selected.job_id}
+                        jobId={selected.job_id}
+                        companyName={selected.company_name}
+                        companyWebsite={selected.company_website}
+                        jobTitle={selected.job_title}
+                        applicationUrl={selected.application_url}
+                        sourceName={selected.source_name}
+                      />
+                      <Link href={'/jobs/' + encodeURIComponent(selected.job_id)} className={styles.clearLink}>
+                        Read full scannable job details →
+                      </Link>
+                    </aside>
+                  )}
+                </div>
+              )}
+              <ResultsPagination path="/jobs" params={params} page={page} hasMore={count > page * RESULTS_PER_PAGE} />
+            </ResultsContainer>
+          </main>
         </div>
-        
-        {filteredJobs.length === 0 ? (
-          <div className={styles.emptyState}>
-            <h2>No jobs match your criteria</h2>
-            <p>Try adjusting your filters or search terms.</p>
-            <Link href="/jobs" className={styles.clearLink}>Clear all filters</Link>
-          </div>
-        ) : (
-          <div className={styles.discovery}>
-            <div className={styles.jobList}>
-              {filteredJobs.map(job => {
-                const query = new URLSearchParams(detailQuery);
-                query.set('selected', job.job_id);
-                return <JobCard key={job.job_id} job={job} detailHref={'/jobs?' + query.toString() + '#job-preview'} />;
-              })}
-            </div>
-            {selected && <aside className={styles.preview} id="job-preview" aria-label="Job preview">
-              <p className={styles.source}>{selected.source_name} · Last seen {new Date(selected.last_checked).toLocaleDateString('en-GB', { timeZone: 'UTC' })}</p>
-              <h2>{selected.job_title}</h2>
-              <p>{selected.company_name} · {selected.location}</p>
-              <p><strong>{selectedPay ?? 'Pay undisclosed'}</strong>{selectedPay && selectedPeriod && ' / ' + selectedPeriod}</p>
-              <JobDetailActions
-                key={selected.job_id} jobId={selected.job_id} companyName={selected.company_name}
-                companyWebsite={selected.company_website} jobTitle={selected.job_title} applicationUrl={selected.application_url}
-              />
-              <Link href={'/jobs/' + encodeURIComponent(selected.job_id)} className={styles.clearLink}>
-                Read full job description
-              </Link>
-            </aside>}
-          </div>
-        )}
-        <ResultsPagination path="/jobs" params={params} page={page} hasMore={count > page * RESULTS_PER_PAGE} />
-      </main>
-    </div>
+      </SearchProvider>
+    </Suspense>
   );
 }

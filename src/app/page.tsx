@@ -4,41 +4,11 @@ import { Search } from 'lucide-react';
 import CountryGrid from '../components/CountryGrid/CountryGrid';
 import JobCard from '../components/JobCard/JobCard';
 import { prisma } from '../lib/prisma';
+import { JOB_LIST_SELECT, SEO_ROLE_LANDINGS } from '@/lib/jobSearch';
+import { COUNTRIES } from '@/data/countries';
 import styles from './page.module.css';
 
 export const dynamic = 'force-dynamic';
-
-const HOME_JOB_LIST_SELECT = {
-  job_id: true,
-  job_title: true,
-  company_name: true,
-  company_website: true,
-  company_logo_url: true,
-  country_code: true,
-  country: true,
-  city: true,
-  location: true,
-  locationTextOriginal: true,
-  remote_status: true,
-  salary_disclosed: true,
-  salary_min: true,
-  salary_max: true,
-  salary_currency: true,
-  salary_period: true,
-  salary_inr_min: true,
-  salary_inr_max: true,
-  experience_required: true,
-  skills: true,
-  job_type: true,
-  source_name: true,
-  application_url: true,
-  posted_date: true,
-  last_checked: true,
-  lastSeenAt: true,
-  visa_sponsorship: true,
-  is_expired: true,
-  is_startup: true
-} as const;
 
 const getCachedHomeJobs = unstable_cache(
   async () => {
@@ -47,7 +17,7 @@ const getCachedHomeJobs = unstable_cache(
         where: { is_expired: false },
         orderBy: { posted_date: 'desc' },
         take: 3,
-        select: HOME_JOB_LIST_SELECT
+        select: JOB_LIST_SELECT
       }),
       prisma.job.findMany({
         where: {
@@ -58,7 +28,7 @@ const getCachedHomeJobs = unstable_cache(
         },
         orderBy: [{ salary_inr_max: 'desc' }, { job_id: 'asc' }],
         take: 3,
-        select: HOME_JOB_LIST_SELECT
+        select: JOB_LIST_SELECT
       })
     ]);
 
@@ -87,19 +57,19 @@ export default async function Home() {
       {/* Hero Section */}
       <section className={styles.hero}>
         <div className={styles.heroContent}>
-          <h1 className={styles.heroTitle}>Find Your Next Global Career</h1>
+          <h1 className={styles.heroTitle}>Global &amp; Startup Tech Jobs — Verified &amp; Clear in INR</h1>
           <p className={styles.heroSubtitle}>
-            Discover top-tier roles from the world&apos;s most innovative companies.
-            Relocate or work remotely.
+            Built for software engineers, graduates, and interns in India and worldwide comparing verified remote,
+            visa-friendly, and relocation roles — with source-checked location eligibility, INR pay conversions, and direct employer apply links.
           </p>
-          
+
           <div className={styles.searchContainer}>
             <form action="/jobs" className={styles.searchForm}>
               <Search className={styles.searchIcon} size={20} />
-              <input 
-                type="text" 
-                name="skill" 
-                placeholder="Job title, skill, or company..." 
+              <input
+                type="text"
+                name="skill"
+                placeholder="Job title, skill (e.g. Python, React), or company..."
                 className={styles.searchInput}
               />
               <button type="submit" className={styles.searchButton}>
@@ -107,22 +77,64 @@ export default async function Home() {
               </button>
             </form>
           </div>
-          
+
           <div className={styles.popularTags}>
-            <span>Popular:</span>
-            <Link href="/jobs?experience=graduate">Graduate / Fresher</Link>
-            <Link href="/jobs?visa=true">Visa Sponsored</Link>
-            <Link href="/jobs?startup=true">Startups</Link>
-            <Link href="/jobs?remote=remote">Remote</Link>
-            <Link href="/jobs?country=Germany">Germany</Link>
-            <Link href="/jobs?country=Japan">Japan</Link>
+            <span>Browse live tracks:</span>
+            <Link href="/jobs/role/python-backend-engineer">Python Backend</Link>
+            <Link href="/jobs/role/graduate-fresher-software-jobs">Graduate / Fresher</Link>
+            <Link href="/jobs/role/visa-sponsorship-tech-jobs">Visa Sponsored</Link>
+            <Link href="/jobs/role/startup-software-jobs">Startups</Link>
+            <Link href="/jobs/role/remote-software-jobs">Remote Only</Link>
+            <Link href="/jobs/country/germany">Germany</Link>
+            <Link href="/jobs/country/japan">Japan</Link>
           </div>
         </div>
       </section>
 
-
-
       <CountryGrid />
+
+      <section className={styles.jobSection} aria-label="Explore by role and hiring country">
+        <div className={styles.sectionHeader}>
+          <h2 className={styles.sectionTitle}>Explore Live Role &amp; Country Tracks</h2>
+          <Link href="/jobs" className={styles.viewAll}>All filters →</Link>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
+          {SEO_ROLE_LANDINGS.map(role => (
+            <Link
+              key={role.slug}
+              href={`/jobs/role/${role.slug}`}
+              style={{
+                background: '#ffffff',
+                border: '1px solid #cbd5e1',
+                borderRadius: '999px',
+                padding: '0.42rem 0.85rem',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                color: '#0f172a'
+              }}
+            >
+              {role.title}
+            </Link>
+          ))}
+          {COUNTRIES.map(c => (
+            <Link
+              key={c.slug}
+              href={`/jobs/country/${c.slug}`}
+              style={{
+                background: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                borderRadius: '999px',
+                padding: '0.42rem 0.85rem',
+                fontSize: '0.85rem',
+                fontWeight: 500,
+                color: '#334155'
+              }}
+            >
+              {c.name} Jobs
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <section className={styles.jobSection}>
         <div className={styles.sectionHeader}>

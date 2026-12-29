@@ -44,7 +44,8 @@ export const LeverAdapter: JobSourceAdapter = {
         for (const rawJob of rawJobs) {
           try {
             const locationStr = rawJob.categories?.location || rawJob.categories?.allLocations?.[0] || 'Not specified';
-            const { country, countryCode, city } = inferMappedLocation(locationStr);
+            const rawDescription = rawJob.descriptionPlain || rawJob.description || '';
+            const { country, countryCode, city } = inferMappedLocation(locationStr, null, rawDescription);
             const commitment = (rawJob.categories?.commitment || '').toLowerCase();
             const remoteStatus = inferRemoteStatus(locationStr, commitment);
             const applicationUrl = rawJob.hostedUrl || rawJob.applyUrl;

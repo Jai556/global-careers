@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from 'react';
+import { trackFunnelStep } from '@/lib/analytics/funnelClient';
 import { useUserActivity } from '../../context/UserActivityContext';
 import { Job } from '../../types/job';
 
@@ -8,6 +9,7 @@ export default function ViewTracker({ job }: { job: Job }) {
   const { addViewed } = useUserActivity();
 
   useEffect(() => {
+    trackFunnelStep('detail', job.job_id);
     addViewed({
       companyName: job.company_name,
       companyDomain: job.company_website?.replace(/^https?:\/\//, '') || '',

@@ -3,6 +3,71 @@ import { parsePayThreshold } from './compensation';
 
 export type JobSearchParams = Record<string, string | string[] | undefined>;
 export const RESULTS_PER_PAGE = 24;
+
+export interface ActiveFilterChip {
+  key: string;
+  label: string;
+  valueLabel: string;
+}
+
+export interface RoleLandingDefinition {
+  slug: string;
+  title: string;
+  description: string;
+  filterParams: Record<string, string>;
+}
+
+export const SEO_ROLE_LANDINGS: RoleLandingDefinition[] = [
+  {
+    slug: 'python-backend-engineer',
+    title: 'Python Backend Engineer Jobs',
+    description: 'Live Python, Django, FastAPI, and backend engineering roles with clear location eligibility, INR pay estimates, and direct source links.',
+    filterParams: { skill: 'Python' }
+  },
+  {
+    slug: 'remote-software-jobs',
+    title: 'Remote Software Engineering Jobs',
+    description: 'Source-checked remote engineering jobs with verified regional restrictions, posted vs last-seen UTC dates, and transparent compensation.',
+    filterParams: { remote: 'remote' }
+  },
+  {
+    slug: 'frontend-react-engineer',
+    title: 'React & Frontend Engineer Jobs',
+    description: 'Frontend, React, TypeScript, and UI engineering roles across global tech teams and startups.',
+    filterParams: { skill: 'React' }
+  },
+  {
+    slug: 'full-stack-engineer',
+    title: 'Full Stack Software Engineer Jobs',
+    description: 'Full-stack product engineering positions across modern web stacks with upfront experience and location expectations.',
+    filterParams: { skill: 'Full Stack' }
+  },
+  {
+    slug: 'graduate-fresher-software-jobs',
+    title: 'Graduate & Entry-Level Tech Jobs',
+    description: 'Junior, graduate, and early-career software engineering opportunities filtered from live company boards.',
+    filterParams: { experience: 'graduate' }
+  },
+  {
+    slug: 'software-internships',
+    title: 'Software Engineering Internships',
+    description: 'Live software and technical internships with monthly stipend disclosures converted into INR.',
+    filterParams: { experience: 'intern' }
+  },
+  {
+    slug: 'visa-sponsorship-tech-jobs',
+    title: 'Tech Jobs Mentioning Visa Sponsorship',
+    description: 'International engineering roles that mention visa sponsorship or relocation assistance in the source listing.',
+    filterParams: { visa: 'true' }
+  },
+  {
+    slug: 'startup-software-jobs',
+    title: 'Startup Engineering & Product Jobs',
+    description: 'Open roles directly from tracked startup career boards on Greenhouse, Lever, and Ashby.',
+    filterParams: { startup: 'true' }
+  }
+];
+
 const intern: Prisma.JobWhereInput = {
   OR: [
     { job_type: { in: ['intern', 'internship', 'co-op'] } },
@@ -36,20 +101,37 @@ function payRange(minimum: number, periods: string[]): Prisma.JobWhereInput {
   };
 }
 
+function buildSkillVariants(rawSkill: string): string[] {
+  const trimmed = rawSkill.trim();
+  const titleCased = trimmed
+    .split(/\s+/)
+    .map(w => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
+    .join(' ');
+  return Array.from(new Set([trimmed, trimmed.toLowerCase(), trimmed.toUpperCase(), titleCased].filter(Boolean)));
+}
+
 export function jobSearchWhere(params: JobSearchParams): Prisma.JobWhereInput {
   const where: Prisma.JobWhereInput = { is_expired: false };
   const criteria: Prisma.JobWhereInput[] = [];
   const annual = parsePayThreshold(params.minSalary);
   const monthly = parsePayThreshold(params.minStipend);
-  const country = typeof params.country === 'string' ? params.country : '';
-  const remote = typeof params.remote === 'string' ? params.remote.toLowerCase() : '';
-  const skill = typeof params.skill === 'string' ? params.skill.trim().toLowerCase().slice(0, 120) : '';
+  const country = typeof params.country === 'string' ? params.country.trim() : '';
+  const remote = typeof params.remote === 'string' ? params.remote.toLowerCase().trim() : '';
+  const rawSkill = typeof params.skill === 'string' ? params.skill.trim().slice(0, 120) : '';
   if (country) where.country = country;
   if (typeof params.company === 'string' && params.company) where.company_name = params.company.slice(0, 200);
   if (remote) where.remote_status = ['onsite', 'on-site'].includes(remote) ? { in: ['onsite', 'on-site'] } : remote;
   if (params.startup === 'true') where.is_startup = true;
   if (params.visa === 'true') where.visa_sponsorship = true;
-  if (params.salaryDisclosed === 'true') where.salary_disclosed = true;
+  if (params.salaryDisclosed === 'true') {
+    where.salary_disclosed = true;
+    criteria.push({
+      OR: [
+        { salary_min: { not: null } },
+        { salary_max: { not: null } }
+      ]
+    });
+  }
   if (params.experience === 'intern') criteria.push(intern);
   if (params.experience === 'graduate' || params.experience === 'fresher') criteria.push(graduate);
   if (params.experience === 'entry') {
@@ -69,11 +151,17 @@ export function jobSearchWhere(params: JobSearchParams): Prisma.JobWhereInput {
     ] });
   }
   if (monthly) criteria.push(intern, payRange(monthly, ['month', 'monthly']));
-  if (skill) criteria.push({ OR: [
-    { company_name: { contains: skill, mode: 'insensitive' } },
-    { job_title: { contains: skill, mode: 'insensitive' } },
-    { skills: { has: skill } }
-  ] });
+  if (rawSkill) {
+    const skillVariants = buildSkillVariants(rawSkill);
+    criteria.push({
+      OR: [
+        { company_name: { contains: rawSkill, mode: 'insensitive' } },
+        { job_title: { contains: rawSkill, mode: 'insensitive' } },
+        { skills: { hasSome: skillVariants } },
+        ...(rawSkill.length >= 2 ? [{ location: { contains: rawSkill, mode: 'insensitive' as const } }] : [])
+      ]
+    });
+  }
   if (criteria.length) where.AND = criteria;
   return where;
 }
@@ -81,4 +169,92 @@ export function jobSearchWhere(params: JobSearchParams): Prisma.JobWhereInput {
 export function getResultsPage(value: unknown) {
   const page = Number(value);
   return Number.isInteger(page) && page > 0 ? Math.min(page, 100_000) : 1;
+}
+
+export const JOB_LIST_SELECT = {
+  job_id: true,
+  job_title: true,
+  company_name: true,
+  company_website: true,
+  company_logo_url: true,
+  country_code: true,
+  country: true,
+  city: true,
+  location: true,
+  locationTextOriginal: true,
+  remote_status: true,
+  salary_disclosed: true,
+  salary_min: true,
+  salary_max: true,
+  salary_currency: true,
+  salary_period: true,
+  salary_inr_min: true,
+  salary_inr_max: true,
+  experience_required: true,
+  skills: true,
+  job_type: true,
+  source_name: true,
+  application_url: true,
+  posted_date: true,
+  last_checked: true,
+  lastSeenAt: true,
+  visa_sponsorship: true,
+  is_expired: true,
+  is_startup: true
+} as const satisfies Prisma.JobSelect;
+
+const EXPERIENCE_LABELS: Record<string, string> = {
+  intern: 'Internship',
+  graduate: 'Graduate / Fresher',
+  fresher: 'Fresher',
+  entry: 'Entry Level (0-2 yrs)',
+  experienced: 'Experienced (2+ yrs)'
+};
+
+const REMOTE_LABELS: Record<string, string> = {
+  remote: 'Remote Only',
+  hybrid: 'Hybrid',
+  'on-site': 'On-site',
+  onsite: 'On-site'
+};
+
+export function buildActiveFilterChips(params: URLSearchParams | JobSearchParams): ActiveFilterChip[] {
+  const get = (key: string): string => {
+    if (params instanceof URLSearchParams) return params.get(key) || '';
+    const v = params[key];
+    return typeof v === 'string' ? v : '';
+  };
+
+  const chips: ActiveFilterChip[] = [];
+  const skill = get('skill').trim();
+  const country = get('country').trim();
+  const remote = get('remote').trim();
+  const minSalary = get('minSalary').trim();
+  const minStipend = get('minStipend').trim();
+  const experience = get('experience').trim();
+  const company = get('company').trim();
+
+  if (skill) chips.push({ key: 'skill', label: 'Keyword', valueLabel: skill });
+  if (company) chips.push({ key: 'company', label: 'Company', valueLabel: company });
+  if (country) chips.push({ key: 'country', label: 'Country', valueLabel: country });
+  if (remote) chips.push({ key: 'remote', label: 'Work Model', valueLabel: REMOTE_LABELS[remote.toLowerCase()] || remote });
+  if (minSalary) chips.push({ key: 'minSalary', label: 'Min Pay', valueLabel: `₹${Math.round(Number(minSalary) / 100000)}L+ / yr` });
+  if (minStipend) chips.push({ key: 'minStipend', label: 'Min Stipend', valueLabel: `₹${Number(minStipend).toLocaleString('en-IN')}+ / mo` });
+  if (experience) chips.push({ key: 'experience', label: 'Experience', valueLabel: EXPERIENCE_LABELS[experience] || experience });
+  if (get('startup') === 'true') chips.push({ key: 'startup', label: 'Type', valueLabel: 'Startups Only' });
+  if (get('visa') === 'true') chips.push({ key: 'visa', label: 'Visa', valueLabel: 'Visa / Relocation' });
+  if (get('salaryDisclosed') === 'true') chips.push({ key: 'salaryDisclosed', label: 'Pay', valueLabel: 'Disclosed Salary' });
+
+  return chips;
+}
+
+export function buildJobsUrl(filters: Record<string, string | undefined | null>, basePath = '/jobs'): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters)) {
+    if (typeof v === 'string' && v.trim()) {
+      qs.set(k, v.trim());
+    }
+  }
+  const str = qs.toString();
+  return str ? `${basePath}?${str}` : basePath;
 }

@@ -33,6 +33,19 @@ interface AdminStats {
   withTelegramCount: number;
 }
 
+interface FunnelTotals {
+  search: number;
+  detail: number;
+  apply: number;
+  save: number;
+  return: number;
+}
+
+interface FunnelMetrics {
+  totals7d: FunnelTotals;
+  totals30d: FunnelTotals;
+}
+
 interface SupportRow {
   id: string;
   senderName: string;
@@ -47,6 +60,7 @@ interface SupportRow {
 
 export default function AdminOverviewPanel() {
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [funnelMetrics, setFunnelMetrics] = useState<FunnelMetrics | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [supportMessages, setSupportMessages] = useState<SupportRow[]>([]);
   const [query, setQuery] = useState('');
@@ -63,6 +77,7 @@ export default function AdminOverviewPanel() {
         const usersData = await usersRes.json();
         if (signal?.aborted) return;
         setStats(usersData.stats || null);
+        setFunnelMetrics(usersData.funnelMetrics || null);
         setUsers(Array.isArray(usersData.users) ? usersData.users : []);
       } else {
         const errData = await usersRes.json().catch(() => ({}));
@@ -147,6 +162,43 @@ export default function AdminOverviewPanel() {
             <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
               <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#7c3aed' }}>{stats.withTelegramCount}</div>
               <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>Telegram Linked</div>
+            </div>
+          </div>
+        )}
+
+        {funnelMetrics && (
+          <div
+            style={{
+              marginTop: '1rem',
+              padding: '0.9rem 1rem',
+              borderRadius: '10px',
+              border: '1px solid #e2e8f0',
+              background: '#f8fafc'
+            }}
+          >
+            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', marginBottom: '0.45rem' }}>
+              Privacy-Conscious Discovery Funnel (Last 7d / 30d Aggregate UTC Counts)
+            </div>
+            <div style={{ fontSize: '0.78rem', color: '#64748b', marginBottom: '0.65rem' }}>
+              No cookies, IP addresses, user IDs, or personal queries. Honors browser DNT and Global Privacy Control.
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: '0.55rem' }}>
+              {(
+                [
+                  ['Searches', 'search'],
+                  ['Job Details', 'detail'],
+                  ['Source Applies', 'apply'],
+                  ['Saves / Searches', 'save'],
+                  ['Return Days', 'return']
+                ] as const
+              ).map(([label, key]) => (
+                <div key={key} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.55rem 0.7rem' }}>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>
+                    {funnelMetrics.totals7d[key]} <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>/ {funnelMetrics.totals30d[key]}</span>
+                  </div>
+                  <div style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 600 }}>{label}</div>
+                </div>
+              ))}
             </div>
           </div>
         )}
