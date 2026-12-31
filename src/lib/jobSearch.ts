@@ -1,5 +1,12 @@
 import type { Prisma } from '@prisma/client';
 import { parsePayThreshold } from './compensation';
+import {
+  convertInrToTargetCurrency,
+  FALLBACK_RATES_TO_INR,
+  formatCompactCurrencyAmount,
+  getCurrencySymbol,
+  type DisplayCurrency
+} from './currency';
 
 export type JobSearchParams = Record<string, string | string[] | undefined>;
 export const RESULTS_PER_PAGE = 24;
@@ -218,13 +225,18 @@ const REMOTE_LABELS: Record<string, string> = {
   onsite: 'On-site'
 };
 
-export function buildActiveFilterChips(params: URLSearchParams | JobSearchParams): ActiveFilterChip[] {
+export function buildActiveFilterChips(
+  params: URLSearchParams | JobSearchParams,
+  currency: DisplayCurrency = 'INR',
+  ratesToInr: Record<string, number> = FALLBACK_RATES_TO_INR
+): ActiveFilterChip[] {
   const get = (key: string): string => {
     if (params instanceof URLSearchParams) return params.get(key) || '';
     const v = params[key];
     return typeof v === 'string' ? v : '';
   };
 
+  const effectiveCurrency = currency === 'ORIGINAL' ? 'USD' : currency;
   const chips: ActiveFilterChip[] = [];
   const skill = get('skill').trim();
   const country = get('country').trim();
@@ -238,8 +250,28 @@ export function buildActiveFilterChips(params: URLSearchParams | JobSearchParams
   if (company) chips.push({ key: 'company', label: 'Company', valueLabel: company });
   if (country) chips.push({ key: 'country', label: 'Country', valueLabel: country });
   if (remote) chips.push({ key: 'remote', label: 'Work Model', valueLabel: REMOTE_LABELS[remote.toLowerCase()] || remote });
-  if (minSalary) chips.push({ key: 'minSalary', label: 'Min Pay', valueLabel: `₹${Math.round(Number(minSalary) / 100000)}L+ / yr` });
-  if (minStipend) chips.push({ key: 'minStipend', label: 'Min Stipend', valueLabel: `₹${Number(minStipend).toLocaleString('en-IN')}+ / mo` });
+  if (minSalary) {
+    const inrVal = Number(minSalary);
+    const localVal =
+      effectiveCurrency === 'INR'
+        ? inrVal
+        : convertInrToTargetCurrency(inrVal, effectiveCurrency, ratesToInr) ?? inrVal;
+    const formatted = formatCompactCurrencyAmount(localVal, effectiveCurrency);
+    chips.push({ key: 'minSalary', label: 'Min Pay', valueLabel: `${formatted} / yr` });
+  }
+  if (minStipend) {
+    const inrVal = Number(minStipend);
+    const localVal =
+      effectiveCurrency === 'INR'
+        ? inrVal
+        : convertInrToTargetCurrency(inrVal, effectiveCurrency, ratesToInr) ?? inrVal;
+    const symbol = getCurrencySymbol(effectiveCurrency);
+    chips.push({
+      key: 'minStipend',
+      label: 'Min Stipend',
+      valueLabel: `${symbol}${localVal.toLocaleString(effectiveCurrency === 'INR' ? 'en-IN' : 'en-US')}+ / mo`
+    });
+  }
   if (experience) chips.push({ key: 'experience', label: 'Experience', valueLabel: EXPERIENCE_LABELS[experience] || experience });
   if (get('startup') === 'true') chips.push({ key: 'startup', label: 'Type', valueLabel: 'Startups Only' });
   if (get('visa') === 'true') chips.push({ key: 'visa', label: 'Visa', valueLabel: 'Visa / Relocation' });

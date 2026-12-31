@@ -1,6 +1,11 @@
 import NextAuth from 'next-auth';
 import { NextResponse } from 'next/server';
 import authConfig from '@/auth.config';
+import {
+  countryCodeToDisplayCurrency,
+  CURRENCY_COOKIE_NAME,
+  isValidDisplayCurrency
+} from '@/lib/currency';
 
 const { auth } = NextAuth(authConfig);
 
@@ -19,7 +24,30 @@ export const proxy = auth((req) => {
     return applySecurityHeaders(NextResponse.redirect(signInUrl));
   }
 
-  return applySecurityHeaders(NextResponse.next());
+  const cookieCurrency = req.cookies.get(CURRENCY_COOKIE_NAME)?.value;
+  if (isValidDisplayCurrency(cookieCurrency)) {
+    return applySecurityHeaders(NextResponse.next());
+  }
+
+  const detectedCurrency = countryCodeToDisplayCurrency(
+    req.headers.get('x-vercel-ip-country') || req.headers.get('cf-ipcountry')
+  );
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set('x-gc-currency', detectedCurrency);
+
+  const response = NextResponse.next({
+    request: { headers: requestHeaders }
+  });
+
+  if (req.method === 'GET' && !req.nextUrl.pathname.startsWith('/api/')) {
+    response.cookies.set(CURRENCY_COOKIE_NAME, detectedCurrency, {
+      path: '/',
+      maxAge: 2592000,
+      sameSite: 'lax'
+    });
+  }
+
+  return applySecurityHeaders(response);
 });
 
 export const config = {

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { COUNTRIES } from '@/data/countries';
 import { prisma } from '@/lib/prisma';
 import { getResultsPage, JOB_LIST_SELECT, jobSearchWhere, RESULTS_PER_PAGE, type JobSearchParams } from '@/lib/jobSearch';
+import { getRequestCurrencyContext } from '@/lib/currencyServer';
 import LandingResultsView from '@/components/Seo/LandingResultsView';
 
 export const dynamic = 'force-dynamic';
@@ -74,18 +75,23 @@ export default async function CountryJobsPage({
   if (!country) notFound();
 
   const page = getResultsPage(query.page);
-  const { count, jobs } = await getCachedCountryJobs(country.name, page);
+  const [{ count, jobs }, { currency, ratesToInr }] = await Promise.all([
+    getCachedCountryJobs(country.name, page),
+    getRequestCurrencyContext()
+  ]);
 
   return (
     <LandingResultsView
       heading={`${country.name} Tech & Engineering Jobs`}
-      description={`Live engineering, startup, and graduate jobs verified for ${country.name}, complete with INR pay conversions and direct source application links.`}
+      description={`Live engineering, startup, and graduate jobs verified for ${country.name}, complete with local-currency pay conversions and direct source application links.`}
       canonicalPath={`/jobs/country/${country.slug}`}
       filterParams={{ country: country.name }}
       count={count}
       page={page}
       jobs={jobs}
       searchParamsForPagination={query}
+      displayCurrency={currency}
+      ratesToInr={ratesToInr}
     />
   );
 }

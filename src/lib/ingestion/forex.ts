@@ -8,23 +8,14 @@
 
 import { prisma } from '../prisma';
 import { getErrorMessage } from '@/lib/errorMessage';
+import { FALLBACK_RATES_TO_INR } from '../currency';
+
+export { FALLBACK_RATES_TO_INR };
 
 export const FRANKFURTER_ECB_INR_URL =
   'https://api.frankfurter.dev/v2/providers/ecb/rates?base=INR';
 
 export const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-
-export const FALLBACK_RATES_TO_INR: Record<string, number> = {
-  USD: 84.5,
-  EUR: 91.8,
-  GBP: 108.2,
-  CAD: 62.4,
-  AUD: 55.2,
-  SGD: 63.8,
-  JPY: 0.55,
-  CHF: 96.0,
-  INR: 1.0
-};
 
 export interface ForexRatesSnapshot {
   rates: Record<string, number>;

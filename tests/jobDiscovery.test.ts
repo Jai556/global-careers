@@ -11,7 +11,16 @@ import {
 import { stripHtml } from '@/lib/ingestion/enrichJob';
 import { doesJobMatchUserPreferences, type MatchableJob } from '@/lib/alerts/jobMatcher';
 import { fetchAtsBoardJobs } from '@/lib/companyScanner';
-import { getResultsPage, jobSearchWhere } from '@/lib/jobSearch';
+import {
+  buildActiveFilterChips,
+  getResultsPage,
+  jobSearchWhere
+} from '@/lib/jobSearch';
+import {
+  countryCodeToDisplayCurrency,
+  convertInrToTargetCurrency,
+  getSalaryFilterTiers
+} from '@/lib/currency';
 import { inferMappedLocation, inferRemoteStatus } from '@/lib/sources/locationMapper';
 import {
   assessJobLocationTrust,
@@ -318,5 +327,58 @@ describe('Job discovery release', () => {
     expect(validHourlyEur.periodLabel).toBe('hour');
 
     expect(stripHtml('&lt;p&gt;Build &lt;strong&gt;Python&lt;/strong&gt; APIs&lt;/p&gt;')).toBe('Build Python APIs');
+  });
+
+  it('auto-detects regional currencies, converts disclosed compensation cleanly, and formats filter tiers globally', () => {
+    expect(countryCodeToDisplayCurrency('IN')).toBe('INR');
+    expect(countryCodeToDisplayCurrency('SG')).toBe('SGD');
+    expect(countryCodeToDisplayCurrency('US')).toBe('USD');
+    expect(countryCodeToDisplayCurrency('DE')).toBe('EUR');
+    expect(countryCodeToDisplayCurrency('GB')).toBe('GBP');
+    expect(countryCodeToDisplayCurrency('BD')).toBe('USD');
+    expect(countryCodeToDisplayCurrency(null)).toBe('USD');
+
+    const eurJob = {
+      salary_disclosed: true,
+      salary_min: 66_000,
+      salary_max: 66_000,
+      salary_currency: 'EUR',
+      salary_inr_min: 6_543_724,
+      salary_inr_max: 6_543_724,
+      salary_period: 'annual'
+    };
+
+    const forUsVisitor = formatDisclosedCompensation(eurJob, 'USD');
+    expect(forUsVisitor.formattedSalary).toBe('€66,000');
+    expect(forUsVisitor.formattedEquivalent).toBe('$77,441');
+    expect(forUsVisitor.periodLabel).toBe('year');
+
+    const forSgVisitor = formatDisclosedCompensation(eurJob, 'SGD');
+    expect(forSgVisitor.formattedEquivalent).toContain('SGD');
+
+    const forOriginalOnly = formatDisclosedCompensation(eurJob, 'ORIGINAL');
+    expect(forOriginalOnly.formattedEquivalent).toBeNull();
+
+    const sgdOwnJob = formatDisclosedCompensation(
+      {
+        salary_disclosed: true,
+        salary_min: 8_000,
+        salary_max: 10_000,
+        salary_currency: 'SGD',
+        salary_inr_min: 510_400,
+        salary_inr_max: 638_000,
+        salary_period: 'monthly'
+      },
+      'SGD'
+    );
+    expect(sgdOwnJob.formattedEquivalent).toBeNull();
+
+    expect(convertInrToTargetCurrency(845_000, 'USD')).toBe(10_000);
+    expect(convertInrToTargetCurrency(845_000, 'ORIGINAL')).toBeNull();
+
+    const usdTiers = getSalaryFilterTiers('USD');
+    expect(usdTiers.annual[0].label).toBe('$40k+');
+    const chips = buildActiveFilterChips({ minSalary: usdTiers.annual[0].inrValue }, 'USD');
+    expect(chips[0].valueLabel).toBe('$40k+ / yr');
   });
 });

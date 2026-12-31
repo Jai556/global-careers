@@ -3,8 +3,10 @@ import { unstable_cache } from 'next/cache';
 import { Search } from 'lucide-react';
 import CountryGrid from '../components/CountryGrid/CountryGrid';
 import JobCard from '../components/JobCard/JobCard';
+import CurrencySync from '@/components/Currency/CurrencySync';
 import { prisma } from '../lib/prisma';
 import { JOB_LIST_SELECT, SEO_ROLE_LANDINGS } from '@/lib/jobSearch';
+import { getRequestCurrencyContext } from '@/lib/currencyServer';
 import { COUNTRIES } from '@/data/countries';
 import styles from './page.module.css';
 
@@ -50,17 +52,25 @@ const getCachedHomeJobs = unstable_cache(
 );
 
 export default async function Home() {
-  const { recentJobs, highPayingJobs } = await getCachedHomeJobs();
+  const [{ recentJobs, highPayingJobs }, { currency, ratesToInr }] = await Promise.all([
+    getCachedHomeJobs(),
+    getRequestCurrencyContext()
+  ]);
+  const highPayHeading =
+    currency === 'INR'
+      ? 'High-Paying Roles (₹30 LPA+)'
+      : 'High-Paying Disclosed Roles';
 
   return (
     <div className="container">
+      <CurrencySync initialCurrency={currency} ratesToInr={ratesToInr} />
       {/* Hero Section */}
       <section className={styles.hero}>
         <div className={styles.heroContent}>
-          <h1 className={styles.heroTitle}>Global &amp; Startup Tech Jobs — Verified &amp; Clear in INR</h1>
+          <h1 className={styles.heroTitle}>Global &amp; Startup Tech Jobs — Verified in Your Currency</h1>
           <p className={styles.heroSubtitle}>
-            Built for software engineers, graduates, and interns in India and worldwide comparing verified remote,
-            visa-friendly, and relocation roles — with source-checked location eligibility, INR pay conversions, and direct employer apply links.
+            Built for software engineers, graduates, and interns worldwide comparing verified remote,
+            visa-friendly, and relocation roles — with source-checked location eligibility, automatic local-currency pay conversions, and direct employer apply links.
           </p>
 
           <div className={styles.searchContainer}>
@@ -143,19 +153,29 @@ export default async function Home() {
         </div>
         <div className={styles.jobList}>
           {recentJobs.map(job => (
-            <JobCard key={`recent-${job.job_id}`} job={job} />
+            <JobCard
+              key={`recent-${job.job_id}`}
+              job={job}
+              displayCurrency={currency}
+              ratesToInr={ratesToInr}
+            />
           ))}
         </div>
       </section>
 
       <section className={styles.jobSection}>
         <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Premium Roles (₹30 LPA+)</h2>
+          <h2 className={styles.sectionTitle}>{highPayHeading}</h2>
           <Link href="/jobs?minSalary=3000000" className={styles.viewAll}>View all →</Link>
         </div>
         <div className={styles.jobList}>
           {highPayingJobs.map(job => (
-            <JobCard key={`high-${job.job_id}`} job={job} />
+            <JobCard
+              key={`high-${job.job_id}`}
+              job={job}
+              displayCurrency={currency}
+              ratesToInr={ratesToInr}
+            />
           ))}
         </div>
       </section>

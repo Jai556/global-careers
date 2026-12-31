@@ -8,8 +8,10 @@ import {
   RESULTS_PER_PAGE,
   type JobSearchParams
 } from '@/lib/jobSearch';
-import { formatDisclosedCompensation } from '@/lib/compensation';
 import { assessJobLocationTrust, formatUtcShortDate, structureJobDescription } from '@/lib/jobDisplay';
+import { getRequestCurrencyContext } from '@/lib/currencyServer';
+import CurrencySync from '@/components/Currency/CurrencySync';
+import { JobsPreviewPay } from '@/components/Compensation/CompensationDisplay';
 import JobDetailActions from '@/components/JobDetailActions/JobDetailActions';
 import ResultsPagination from '@/components/Filters/ResultsPagination';
 import { SearchProvider } from '@/components/Filters/SearchContext';
@@ -27,15 +29,18 @@ export default async function JobsPage({
   const params = await searchParams;
   const page = getResultsPage(params.page);
   const where = jobSearchWhere(params);
-  const [count, filteredJobsRaw] = await Promise.all([
-    prisma.job.count({ where }),
-    prisma.job.findMany({
-      where,
-      orderBy: [{ posted_date: 'desc' }, { job_id: 'asc' }],
-      skip: (page - 1) * RESULTS_PER_PAGE,
-      take: RESULTS_PER_PAGE,
-      select: JOB_LIST_SELECT
-    })
+  const [{ currency, ratesToInr }, [count, filteredJobsRaw]] = await Promise.all([
+    getRequestCurrencyContext(),
+    Promise.all([
+      prisma.job.count({ where }),
+      prisma.job.findMany({
+        where,
+        orderBy: [{ posted_date: 'desc' }, { job_id: 'asc' }],
+        skip: (page - 1) * RESULTS_PER_PAGE,
+        take: RESULTS_PER_PAGE,
+        select: JOB_LIST_SELECT
+      })
+    ])
   ]);
 
   const filteredJobs = filteredJobsRaw.map(j => ({
@@ -59,10 +64,6 @@ export default async function JobsPage({
   for (const [key, value] of Object.entries(params)) {
     if (key !== 'selected' && typeof value === 'string') detailQuery.set(key, value);
   }
-  const selectedComp = selected ? formatDisclosedCompensation(selected) : null;
-  const selectedPay = selectedComp?.formattedSalary ?? null;
-  const selectedPeriod = selectedComp?.periodLabel ?? null;
-  const selectedPeriodUnverified = selectedComp?.periodUnverified ?? false;
   const selectedTrust = selected ? assessJobLocationTrust(selected) : null;
   const selectedSections = selected ? structureJobDescription(selected.job_description) : [];
   const selectedBullets = selectedSections.flatMap(s => s.bullets).slice(0, 3);
@@ -72,13 +73,21 @@ export default async function JobsPage({
   return (
     <Suspense fallback={<div className="container" style={{ padding: '2rem 1rem' }}>Loading jobs...</div>}>
       <SearchProvider>
+        <CurrencySync initialCurrency={currency} ratesToInr={ratesToInr} />
         <div className={`container ${styles.pageLayout}`}>
           <aside className={styles.sidebar}>
-            <Filters />
+            <Filters displayCurrency={currency} ratesToInr={ratesToInr} />
           </aside>
 
           <main className={styles.mainContent}>
-            <JobsResultsHeader count={count} params={params} basePath="/jobs" showSaveSearch />
+            <JobsResultsHeader
+              count={count}
+              params={params}
+              basePath="/jobs"
+              showSaveSearch
+              displayCurrency={currency}
+              ratesToInr={ratesToInr}
+            />
 
             <ResultsContainer>
               {filteredJobs.length === 0 ? (
@@ -93,7 +102,15 @@ export default async function JobsPage({
                     {filteredJobs.map(job => {
                       const query = new URLSearchParams(detailQuery);
                       query.set('selected', job.job_id);
-                      return <JobCard key={job.job_id} job={job} detailHref={'/jobs?' + query.toString() + '#job-preview'} />;
+                      return (
+                        <JobCard
+                          key={job.job_id}
+                          job={job}
+                          detailHref={'/jobs?' + query.toString() + '#job-preview'}
+                          displayCurrency={currency}
+                          ratesToInr={ratesToInr}
+                        />
+                      );
                     })}
                   </div>
                   {selected && selectedTrust && (
@@ -118,11 +135,7 @@ export default async function JobsPage({
                           <strong>Eligibility:</strong> {selectedTrust.eligibilityNote}
                         </p>
                       )}
-                      <p style={{ margin: '0.5rem 0' }}>
-                        <strong>{selectedPay ?? 'Pay undisclosed'}</strong>
-                        {selectedPay && selectedPeriod && ' / ' + selectedPeriod}
-                        {selectedPay && selectedPeriodUnverified && ' (period unverified by source)'}
-                      </p>
+                      <JobsPreviewPay job={selected} displayCurrency={currency} ratesToInr={ratesToInr} />
                       {selectedBullets.length > 0 ? (
                         <ul style={{ paddingLeft: '1.1rem', margin: '0.65rem 0', fontSize: '0.86rem', color: '#475569', display: 'grid', gap: '0.3rem' }}>
                           {selectedBullets.map((item, idx) => (

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { handleStaleUnauthorized } from '@/lib/auth/clearStaleSession';
+import { useCurrency } from '@/context/CurrencyContext';
+import { DISPLAY_CURRENCY_OPTIONS, type DisplayCurrency } from '@/lib/currency';
 import styles from './Header.module.css';
 import BrandLogoMark from '../Brand/BrandLogoMark';
 import {
@@ -27,6 +29,7 @@ export default function Header() {
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const { data: session, status } = useSession();
+  const { currency, setCurrency } = useCurrency();
   const email = session?.user?.email;
   const isAdmin = status === 'authenticated' && Boolean(email) && adminEmail === email;
 
@@ -64,7 +67,7 @@ export default function Header() {
         </div>
 
         <nav className={styles.nav}>
-          <Link href="/companies" className={styles.navLink}>
+          <Link href="/companies" className={`${styles.navLink} ${styles.companiesNavLink}`}>
             <Building size={18} />
             <span>Companies</span>
           </Link>
@@ -76,6 +79,20 @@ export default function Header() {
             <BarChart2 size={18} />
             <span>Dashboard</span>
           </Link>
+
+          <select
+            aria-label="Display currency"
+            title="Choose display currency for salary conversions"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as DisplayCurrency)}
+            className={styles.currencySelect}
+          >
+            {DISPLAY_CURRENCY_OPTIONS.map(opt => (
+              <option key={opt.code} value={opt.code}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
 
           {status === 'authenticated' && session?.user ? (
             <div className={styles.authGroup}>

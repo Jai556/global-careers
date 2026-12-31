@@ -10,6 +10,9 @@ import {
   formatUtcShortDate,
   structureJobDescription
 } from '@/lib/jobDisplay';
+import { getRequestCurrencyContext } from '@/lib/currencyServer';
+import CurrencySync from '@/components/Currency/CurrencySync';
+import { JobDetailHighlightPay, JobDetailScanPaySubtext } from '@/components/Compensation/CompensationDisplay';
 import { prisma } from '../../../lib/prisma';
 import styles from './job-detail.module.css';
 import ViewTracker from '../../../components/ViewTracker/ViewTracker';
@@ -26,9 +29,12 @@ export default async function JobDetailPage({
   await connection();
   const { job_id } = await params;
 
-  const jobRaw = await prisma.job.findUnique({
-    where: { job_id }
-  });
+  const [{ currency, ratesToInr }, jobRaw] = await Promise.all([
+    getRequestCurrencyContext(),
+    prisma.job.findUnique({
+      where: { job_id }
+    })
+  ]);
 
   if (!jobRaw) {
     notFound();
@@ -41,7 +47,7 @@ export default async function JobDetailPage({
     lastSeenAt: jobRaw.lastSeenAt?.toISOString() || null
   };
 
-  const { formattedSalary, formattedInr, periodLabel: period, periodUnverified } = formatDisclosedCompensation(job);
+  const { formattedSalary, periodLabel: period } = formatDisclosedCompensation(job, currency, ratesToInr);
   const stale = daysSince(jobRaw.last_checked) >= 2;
   const postedDate = formatUtcShortDate(job.posted_date);
   const verifiedDate = formatUtcShortDate(job.last_checked);
@@ -52,6 +58,7 @@ export default async function JobDetailPage({
 
   return (
     <div className={`container ${styles.detailContainer}`}>
+      <CurrencySync initialCurrency={currency} ratesToInr={ratesToInr} />
       <ViewTracker job={job} />
       <AIBot job={job} />
       <Link href="/jobs" className={styles.backLink}>
@@ -105,11 +112,7 @@ export default async function JobDetailPage({
                   {period && formattedSalary ? ` / ${period}` : ''}
                 </span>
                 <span className={styles.scanCardSub}>
-                  {periodUnverified
-                    ? 'Pay period unverified by source'
-                    : formattedInr
-                    ? `Approx. ${formattedInr}`
-                    : 'Direct employer rate'}
+                  <JobDetailScanPaySubtext job={job} displayCurrency={currency} ratesToInr={ratesToInr} />
                 </span>
               </div>
               <div className={styles.scanCard}>
@@ -121,12 +124,12 @@ export default async function JobDetailPage({
               </div>
             </div>
 
-            <div className={styles.salaryHighlight}>
-              <span className={styles.salaryBig}>{formattedSalary || 'Pay undisclosed'}</span>
-              {period && formattedSalary && <span className={styles.salaryPeriod}>per {period}</span>}
-              {periodUnverified && formattedSalary && <span className={styles.salaryPeriod}>(period unverified by source)</span>}
-              {formattedInr && <span className={styles.salaryConverted}>(Approx. {formattedInr})</span>}
-            </div>
+            <JobDetailHighlightPay
+              job={job}
+              displayCurrency={currency}
+              ratesToInr={ratesToInr}
+              styles={styles}
+            />
 
             <div className={styles.applyWrapper}>
               {job.is_expired ? (

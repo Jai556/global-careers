@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import JobCard from '@/components/JobCard/JobCard';
 import ResultsPagination from '@/components/Filters/ResultsPagination';
+import CurrencySync from '@/components/Currency/CurrencySync';
 import { buildJobsUrl, RESULTS_PER_PAGE, SEO_ROLE_LANDINGS, type JobSearchParams } from '@/lib/jobSearch';
+import type { DisplayCurrency } from '@/lib/currency';
 import { COUNTRIES } from '@/data/countries';
 import type { Job } from '@/types/job';
 
@@ -24,6 +26,8 @@ interface LandingResultsViewProps {
   page: number;
   jobs: ListJob[];
   searchParamsForPagination: JobSearchParams;
+  displayCurrency?: DisplayCurrency;
+  ratesToInr?: Record<string, number>;
 }
 
 export default function LandingResultsView({
@@ -34,7 +38,9 @@ export default function LandingResultsView({
   count,
   page,
   jobs,
-  searchParamsForPagination
+  searchParamsForPagination,
+  displayCurrency,
+  ratesToInr
 }: LandingResultsViewProps) {
   const interactiveSearchHref = buildJobsUrl(filterParams);
   const breadcrumbJsonLd = {
@@ -49,6 +55,9 @@ export default function LandingResultsView({
 
   return (
     <div className="container" style={{ paddingTop: '2rem', paddingBottom: '4rem' }}>
+      {displayCurrency && ratesToInr && (
+        <CurrencySync initialCurrency={displayCurrency} ratesToInr={ratesToInr} />
+      )}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
@@ -110,7 +119,13 @@ export default function LandingResultsView({
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
           {jobs.map(job => (
-            <JobCard key={job.job_id} job={job} detailHref={`/jobs/${encodeURIComponent(job.job_id)}`} />
+            <JobCard
+              key={job.job_id}
+              job={job}
+              detailHref={`/jobs/${encodeURIComponent(job.job_id)}`}
+              displayCurrency={displayCurrency}
+              ratesToInr={ratesToInr}
+            />
           ))}
         </div>
       )}

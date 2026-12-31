@@ -1,3 +1,10 @@
+import {
+  convertAmountBetweenCurrencies,
+  convertInrToTargetCurrency,
+  FALLBACK_RATES_TO_INR,
+  type DisplayCurrency
+} from './currency';
+
 const periods = {
   annual: 'annual', year: 'annual', yearly: 'annual',
   monthly: 'monthly', month: 'monthly',
@@ -66,15 +73,19 @@ export function isPlausibleAnnualCompensation(amount: number, currency?: string 
   return upper === 'INR' ? amount >= 50_000 : amount >= 5_000;
 }
 
-export function formatDisclosedCompensation(job: {
-  salary_disclosed?: boolean | null;
-  salary_min?: number | null;
-  salary_max?: number | null;
-  salary_currency?: string | null;
-  salary_inr_min?: number | null;
-  salary_inr_max?: number | null;
-  salary_period?: string | null;
-}) {
+export function formatDisclosedCompensation(
+  job: {
+    salary_disclosed?: boolean | null;
+    salary_min?: number | null;
+    salary_max?: number | null;
+    salary_currency?: string | null;
+    salary_inr_min?: number | null;
+    salary_inr_max?: number | null;
+    salary_period?: string | null;
+  },
+  targetCurrency: DisplayCurrency = 'INR',
+  ratesToInr: Record<string, number> = FALLBACK_RATES_TO_INR
+) {
   const formattedSalary = job.salary_disclosed
     ? formatPayRange(job.salary_min, job.salary_max, job.salary_currency)
     : null;
@@ -82,6 +93,8 @@ export function formatDisclosedCompensation(job: {
     return {
       formattedSalary: null,
       formattedInr: null,
+      formattedEquivalent: null,
+      targetCurrency,
       periodLabel: null,
       periodUnverified: false
     };
@@ -99,17 +112,39 @@ export function formatDisclosedCompensation(job: {
     return {
       formattedSalary,
       formattedInr: null,
+      formattedEquivalent: null,
+      targetCurrency,
       periodLabel: null,
       periodUnverified: true
     };
   }
 
+  const sourceCurrency = (job.salary_currency || '').trim().toUpperCase();
+  const formattedInr =
+    sourceCurrency !== 'INR'
+      ? formatPayRange(job.salary_inr_min, job.salary_inr_max, 'INR')
+      : null;
+
+  let formattedEquivalent: string | null = null;
+  if (targetCurrency !== 'ORIGINAL' && sourceCurrency !== targetCurrency) {
+    if (targetCurrency === 'INR') {
+      formattedEquivalent = formattedInr;
+    } else {
+      const convertedMin =
+        convertInrToTargetCurrency(job.salary_inr_min, targetCurrency, ratesToInr) ??
+        convertAmountBetweenCurrencies(job.salary_min, sourceCurrency, targetCurrency, ratesToInr);
+      const convertedMax =
+        convertInrToTargetCurrency(job.salary_inr_max, targetCurrency, ratesToInr) ??
+        convertAmountBetweenCurrencies(job.salary_max, sourceCurrency, targetCurrency, ratesToInr);
+      formattedEquivalent = formatPayRange(convertedMin, convertedMax, targetCurrency);
+    }
+  }
+
   return {
     formattedSalary,
-    formattedInr:
-      job.salary_currency !== 'INR'
-        ? formatPayRange(job.salary_inr_min, job.salary_inr_max, 'INR')
-        : null,
+    formattedInr,
+    formattedEquivalent,
+    targetCurrency,
     periodLabel: payPeriodLabel(job.salary_period),
     periodUnverified: false
   };

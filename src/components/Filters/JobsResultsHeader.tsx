@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Bookmark, Loader2, X } from 'lucide-react';
 import { buildActiveFilterChips, type JobSearchParams } from '@/lib/jobSearch';
+import { useEffectiveCurrency } from '@/context/CurrencyContext';
+import type { DisplayCurrency } from '@/lib/currency';
 import { useSearchNavigation } from './SearchContext';
 import SaveSearchButton from './SaveSearchButton';
 import SavedSearchesPanel from '../SavedSearches/SavedSearchesPanel';
@@ -15,6 +17,8 @@ interface JobsResultsHeaderProps {
   params: JobSearchParams;
   basePath?: string;
   showSaveSearch?: boolean;
+  displayCurrency?: DisplayCurrency;
+  ratesToInr?: Record<string, number>;
 }
 
 export default function JobsResultsHeader({
@@ -22,15 +26,18 @@ export default function JobsResultsHeader({
   titleOverride,
   params,
   basePath,
-  showSaveSearch = false
+  showSaveSearch = false,
+  displayCurrency,
+  ratesToInr
 }: JobsResultsHeaderProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const searchNav = useSearchNavigation();
   const [savedDrawerOpen, setSavedDrawerOpen] = useState(false);
+  const { currency, ratesToInr: activeRates } = useEffectiveCurrency(displayCurrency, ratesToInr);
 
   const targetPath = basePath || pathname;
-  const chips = buildActiveFilterChips(searchParams.size > 0 ? searchParams : params);
+  const chips = buildActiveFilterChips(searchParams.size > 0 ? searchParams : params, currency, activeRates);
   const company = typeof params.company === 'string' ? params.company : '';
   const isSearching = searchNav?.isSearching ?? false;
 

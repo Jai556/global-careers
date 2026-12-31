@@ -7,6 +7,8 @@ import type { Job } from '../../types/job';
 import { formatDisclosedCompensation } from '@/lib/compensation';
 import { assessJobLocationTrust, formatUtcShortDate } from '@/lib/jobDisplay';
 import { trackFunnelStep } from '@/lib/analytics/funnelClient';
+import { useEffectiveCurrency } from '@/context/CurrencyContext';
+import type { DisplayCurrency } from '@/lib/currency';
 import styles from './JobCard.module.css';
 import { useUserActivity } from '../../context/UserActivityContext';
 import QueueAutoApplyButton from '../AutoApplier/QueueAutoApplyButton';
@@ -15,14 +17,22 @@ import CompanyLogo from '../CompanyLogo/CompanyLogo';
 interface JobCardProps {
   job: Omit<Job, 'job_description' | 'education_required' | 'language'> & { job_description?: string | null };
   detailHref?: string;
+  displayCurrency?: DisplayCurrency;
+  ratesToInr?: Record<string, number>;
 }
 
-export default function JobCard({ job, detailHref }: JobCardProps) {
+export default function JobCard({ job, detailHref, displayCurrency, ratesToInr }: JobCardProps) {
   const { addApplied } = useUserActivity();
   const [renderNowMs] = useState(() => Date.now());
+  const { currency, ratesToInr: activeRates } = useEffectiveCurrency(displayCurrency, ratesToInr);
   const locationTrust = assessJobLocationTrust(job);
   
-  const { formattedSalary, formattedInr, periodLabel: period, periodUnverified } = formatDisclosedCompensation(job);
+  const {
+    formattedSalary,
+    formattedEquivalent,
+    periodLabel: period,
+    periodUnverified
+  } = formatDisclosedCompensation(job, currency, activeRates);
   const stale = renderNowMs - new Date(job.last_checked).getTime() > 48 * 3_600_000;
 
   const postedMs = new Date(job.posted_date).getTime();
@@ -100,7 +110,7 @@ export default function JobCard({ job, detailHref }: JobCardProps) {
           <span className={styles.salaryMain}>{formattedSalary || 'Pay undisclosed'}</span>
           {period && formattedSalary && <span className={styles.salaryPeriod}>/ {period}</span>}
           {periodUnverified && formattedSalary && <span className={styles.salaryPeriod}>(period unverified)</span>}
-          {formattedInr && <span className={styles.salaryConverted}>(Approx. {formattedInr})</span>}
+          {formattedEquivalent && <span className={styles.salaryConverted}>(Approx. {formattedEquivalent})</span>}
         </div>
       </div>
 

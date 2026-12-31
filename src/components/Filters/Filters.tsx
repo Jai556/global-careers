@@ -5,14 +5,31 @@ import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { Loader2, Search, X } from 'lucide-react';
 import { COUNTRIES } from '../../data/countries';
 import { JOB_FILTER_EXPERIENCE_OPTIONS } from '../../data/preferencesCatalog';
+import {
+  convertInrToTargetCurrency,
+  formatCompactCurrencyAmount,
+  getCurrencySymbol,
+  getSalaryFilterTiers,
+  type DisplayCurrency
+} from '@/lib/currency';
+import { useEffectiveCurrency } from '@/context/CurrencyContext';
 import { useSearchNavigation } from './SearchContext';
 import styles from './Filters.module.css';
 
-export default function Filters() {
+export default function Filters({
+  displayCurrency,
+  ratesToInr
+}: {
+  displayCurrency?: DisplayCurrency;
+  ratesToInr?: Record<string, number>;
+} = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const searchNav = useSearchNavigation();
+  const { currency, ratesToInr: activeRates } = useEffectiveCurrency(displayCurrency, ratesToInr);
+  const salaryTiers = getSalaryFilterTiers(currency, activeRates);
+  const effectiveCurrencyLabel = currency === 'ORIGINAL' ? 'USD' : currency;
 
   const currentCountry = searchParams.get('country') || '';
   const currentRemote = searchParams.get('remote') || '';
@@ -214,7 +231,9 @@ export default function Filters() {
       </div>
 
       <div className={styles.filterGroup}>
-        <label className={styles.label} htmlFor="filter-min-salary">Minimum Salary (₹ per year)</label>
+        <label className={styles.label} htmlFor="filter-min-salary">
+          Minimum Annual Pay ({effectiveCurrencyLabel})
+        </label>
         <select
           id="filter-min-salary"
           className={styles.select}
@@ -222,16 +241,28 @@ export default function Filters() {
           onChange={(e) => applyFilter('minSalary', e.target.value)}
         >
           <option value="">Any annual salary</option>
-          <option value="600000">Junior SDE (₹6L+)</option>
-          <option value="1500000">₹15L+</option>
-          <option value="3000000">₹30L+</option>
-          <option value="5000000">₹50L+</option>
-          <option value="10000000">₹1Cr+</option>
+          {currentMinSalary && !salaryTiers.annual.some(t => t.inrValue === currentMinSalary) && (
+            <option value={currentMinSalary}>
+              Active threshold ({formatCompactCurrencyAmount(
+                currency === 'INR'
+                  ? Number(currentMinSalary)
+                  : (convertInrToTargetCurrency(Number(currentMinSalary), effectiveCurrencyLabel, activeRates) ?? Number(currentMinSalary)),
+                effectiveCurrencyLabel
+              )})
+            </option>
+          )}
+          {salaryTiers.annual.map(tier => (
+            <option key={tier.inrValue} value={tier.inrValue}>
+              {tier.label}
+            </option>
+          ))}
         </select>
       </div>
 
       <div className={styles.filterGroup}>
-        <label className={styles.label} htmlFor="min-stipend">Internship stipend (₹ per month)</label>
+        <label className={styles.label} htmlFor="min-stipend">
+          Internship Stipend ({effectiveCurrencyLabel} / month)
+        </label>
         <select
           id="min-stipend"
           className={styles.select}
@@ -239,9 +270,20 @@ export default function Filters() {
           onChange={(e) => applyFilter('minStipend', e.target.value)}
         >
           <option value="">Any monthly stipend</option>
-          <option value="15000">₹15,000+</option>
-          <option value="25000">₹25,000+</option>
-          <option value="50000">₹50,000+</option>
+          {currentMinStipend && !salaryTiers.monthlyStipend.some(t => t.inrValue === currentMinStipend) && (
+            <option value={currentMinStipend}>
+              Active stipend ({getCurrencySymbol(effectiveCurrencyLabel)}{(
+                currency === 'INR'
+                  ? Number(currentMinStipend)
+                  : (convertInrToTargetCurrency(Number(currentMinStipend), effectiveCurrencyLabel, activeRates) ?? Number(currentMinStipend))
+              ).toLocaleString(effectiveCurrencyLabel === 'INR' ? 'en-IN' : 'en-US')}+)
+            </option>
+          )}
+          {salaryTiers.monthlyStipend.map(tier => (
+            <option key={tier.inrValue} value={tier.inrValue}>
+              {tier.label}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -288,7 +330,7 @@ export default function Filters() {
             checked={currentSalaryDisclosed}
             onChange={(e) => applyFilter('salaryDisclosed', e.target.checked ? 'true' : '')}
           />
-          Disclosed Salary (INR Eq)
+          Disclosed Salary ({effectiveCurrencyLabel} Eq.)
         </label>
       </div>
 
