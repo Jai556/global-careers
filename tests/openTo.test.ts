@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { countriesNamed, openTo, openToLabel, openToWithNote } from '@/lib/openTo';
 import { placesToWhere } from '@/lib/openToServer';
+import { inferMappedLocation } from '@/lib/sources/locationMapper';
 
 const job = (location: string, country_code: string, remote_status = 'remote', country = '') => ({ location, country_code, remote_status, country });
 
@@ -60,5 +61,28 @@ describe('open to your country', () => {
     });
     // No matching place must find no jobs, not every job.
     expect(placesToWhere([], () => true, 'IN')).toEqual({ job_id: { in: [] } });
+  });
+});
+
+describe('a saved country that clashes with the listed place', () => {
+  const at = (location: string, country_code: string, remote_status = 'on-site') => ({ country: '', country_code, location, remote_status });
+
+  it('trusts the place the listing names', () => {
+    expect(openTo(at('Gouda, Zuid-Holland, Nederland', 'US'), 'US')).toBe('unknown');
+    expect(openTo(at('Gouda, Zuid-Holland, Nederland', 'US'), 'NL')).toBe('open');
+    expect(openTo(at('Brazil', 'US', 'remote'), 'US')).toBe('closed');
+    expect(openTo(at('Toronto, ON, CA', 'US'), 'US')).toBe('unknown');
+    expect(openTo(at('Toronto, ON, CA', 'US'), 'CA')).toBe('open');
+  });
+
+  it('keeps the saved country when the place supports it or names nothing else', () => {
+    for (const [place, code] of [['Chicago, IL; Toronto, Canada', 'US'], ['Jersey City, NJ', 'US'], ['San Francisco, CA', 'US'], ['Poland OR Romania OR Dublin', 'IE'], ['Angers, Maine-et-Loire', 'FR'], ['Hybrid', 'US']]) {
+      expect(openTo(at(place, code), code), place).toBe('open');
+    }
+  });
+
+  it('does not read small words in other languages as US states', () => {
+    expect(inferMappedLocation('Gouda', null, 'Als student, ga je onderzoek doen.').countryCode).not.toBe('US');
+    expect(inferMappedLocation('Atlanta, GA').countryCode).toBe('US');
   });
 });

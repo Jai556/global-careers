@@ -18,7 +18,7 @@ const COUNTRY_MATCHERS: Array<{
   {
     country: 'United States',
     code: 'US',
-    patterns: [/\bunited states\b/i, /\bu\.s\.a?\.?\b/i, /\busa\b/i, /\bsan francisco\b/i, /\bnew york\b/i, /\bseattle\b/i, /\baustin\b/i, /\bboston\b/i, /\blos angeles\b/i, /\bchicago\b/i, /\bpalo alto\b/i, /\bmountain view\b/i, /,\s*(ca|ny|wa|tx|ma|il|co|ga)\b/i]
+    patterns: [/\bunited states\b/i, /\bu\.s\.a?\.?\b/i, /\busa\b/i, /\bsan francisco\b/i, /\bnew york\b/i, /\bseattle\b/i, /\baustin\b/i, /\bboston\b/i, /\blos angeles\b/i, /\bchicago\b/i, /\bpalo alto\b/i, /\bmountain view\b/i, /,\s*(CA|NY|WA|TX|MA|IL|CO|GA)\b/]
   },
   {
     country: 'United Kingdom',

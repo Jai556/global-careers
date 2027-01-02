@@ -1,4 +1,5 @@
 import { WORLD_COUNTRIES } from '@/data/worldCountries';
+import { inferMappedLocation } from '@/lib/sources/locationMapper';
 
 /** Whether someone living in a country can apply, using only what the listing says. */
 export type OpenTo = 'open' | 'closed' | 'unknown';
@@ -48,7 +49,7 @@ const REGIONS: Array<[RegExp, string[]]> = [
 ];
 
 const US_STATES =
-  'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming';
+  'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine(?!-)|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming';
 /** Other ways listings write a country. Checked before the plain names, so "New Jersey" never reads as Jersey. */
 const ALIASES: Array<[string, RegExp]> = [
   ['US', new RegExp(String.raw`\b(?:USA?|U\.S\.(?:A\.)?|United States(?: of America)?|${US_STATES})(?![\w])`)],
@@ -117,15 +118,26 @@ export interface OpenToInput {
   remote_status: string;
 }
 
+/** In "Toronto, ON, CA" the last part is Canada, not California. */
+const listedPlace = (job: OpenToInput) => (job.location || '').replace(/,\s*(?:ON|BC|QC|AB|MB|SK|NS|NB|NL|PE),\s*(?:CA|CAN)\b/g, ', Canada');
+
+/** Whether the listed place itself points to a country, by name or by a well-known city. */
+const placedIn = (place: string, code: string) =>
+  inferMappedLocation(place).countryCode === code || CITIES.some(([c, pattern]) => c === code && pattern.test(place));
+
 const readPlaces = (job: OpenToInput) => {
   const stored = (job.country_code || '').toUpperCase();
-  return { stored, named: countriesNamed(`${job.location || ''} ; ${stored === 'UN' ? job.country : ''}`, { storedCode: stored }) };
+  const text = listedPlace(job);
+  const named = countriesNamed(`${text} ; ${stored === 'UN' ? job.country : ''}`, { storedCode: stored });
+  // The saved country is sometimes guessed from the description. When the listed place names another country, that place wins.
+  const clashes = isCountryCode(stored) && named.size > 0 && !named.has(stored);
+  return { stored: clashes && !placedIn(text, stored) ? '' : stored, named };
 };
 
 /** True when the job itself is in the country, as opposed to remote work that is open to it. */
 export function isInCountry(job: OpenToInput, code: string): boolean {
   const { stored, named } = readPlaces(job);
-  return stored === code || named.has(code) || (!isCountryCode(stored) && CITIES.some(([c, pattern]) => c === code && pattern.test(job.location || '')));
+  return stored === code || named.has(code) || (!isCountryCode(stored) && CITIES.some(([c, pattern]) => c === code && pattern.test(listedPlace(job))));
 }
 
 /** Decides from the location fields alone, so lists, filters and the job page always agree. */
