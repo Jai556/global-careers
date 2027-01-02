@@ -1,3 +1,6 @@
+import { experienceLabel, jobTypeLabel } from '@/lib/jobFacts';
+import { listedPayRanges } from '@/lib/ingestion/listedPay';
+import { approvedSkills } from '@/lib/skills';
 import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -76,10 +79,13 @@ export default async function JobDetailPage({
   const sections = structureJobDescription(job.job_description);
   const preservedSourceText = decodeSourceMarkupToText(job.job_description);
 
+  const skills = approvedSkills(job.skills);
+  const payRanges = listedPayRanges(job.salaryTextOriginal);
+
   const facts = [
-    ['Experience', job.experience_required === 'Experience Required' ? 'Not stated' : job.experience_required],
+    ['Experience', experienceLabel(job.experience_required)],
     ['Education', job.education_required],
-    ['Job type', job.job_type.replace('-', ' ')],
+    ['Job type', jobTypeLabel(job.job_type)],
     ['Work model', locationTrust.workMode.label],
     ['Eligibility', locationTrust.trustBadge],
     ['Visa sponsorship', job.visa_sponsorship ? 'Mentioned in the listing' : 'Not stated'],
@@ -114,6 +120,11 @@ export default async function JobDetailPage({
             </span>
           </div>
           <JobDetailHighlightPay job={job} displayCurrency={currency} ratesToInr={ratesToInr} styles={styles} />
+          {job.salary_disclosed && payRanges.length > 0 && (
+            <ul className={styles.payRanges} aria-label="Pay by location">
+              {payRanges.map(range => <li key={range}>{range}</li>)}
+            </ul>
+          )}
           {job.is_expired ? (
             <p className={styles.closed}>This listing has closed. <Link href="/jobs">Browse open jobs</Link></p>
           ) : (
@@ -189,15 +200,15 @@ export default async function JobDetailPage({
             {job.source_name === 'Remotive' && <p className={styles.delay}>Remotive data can be up to 24 hours old.</p>}
           </section>
 
-          {job.skills.length > 0 && (
+          {skills.length > 0 && (
             <section className={styles.infoCard}>
               <h2>Skills</h2>
               <div className={styles.skillsList}>
-                {job.skills.map(skill => (
+                {skills.map(skill => (
                   <Link key={skill} href={`/jobs?skill=${encodeURIComponent(skill)}`} className={styles.skillTag}>{skill}</Link>
                 ))}
               </div>
-              <JobSkillGapBanner jobSkills={job.skills} jobDescription={job.job_description} />
+              <JobSkillGapBanner jobSkills={skills} jobDescription={job.job_description} />
             </section>
           )}
         </aside>

@@ -76,7 +76,7 @@ export default function Header() {
           </Link>
         </div>
 
-        <nav className={styles.nav}>
+        <nav className={`${styles.nav} ${status === 'authenticated' ? styles.signedIn : ''}`}>
           <Link href="/companies" aria-current={current('/companies')} className={`${styles.navLink} ${styles.companiesNavLink}`}>
             <Building size={18} />
             <span>Companies</span>
@@ -85,7 +85,7 @@ export default function Header() {
             <Search size={18} />
             <span>Find Jobs</span>
           </Link>
-          <Link href="/dashboard" aria-current={current('/dashboard')} className={styles.navLink}>
+          <Link href="/dashboard" aria-current={current('/dashboard')} className={`${styles.navLink} ${styles.dashboardNavLink}`}>
             <BarChart2 size={18} />
             <span>Dashboard</span>
           </Link>
@@ -161,6 +161,9 @@ export default function Header() {
                   <Search size={16} /> Find Jobs
                 </Link>
                 <div style={{ height: '1px', background: 'var(--color-border)', margin: '4px 0' }}></div>
+                <Link href="/dashboard" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
+                  <BarChart2 size={16} /> Dashboard
+                </Link>
                 <Link href="/dashboard?tab=profile" className={styles.dropdownItem} onClick={() => setMenuOpen(false)}>
                   <User size={16} /> Profile &amp; Resume
                 </Link>

@@ -260,7 +260,6 @@ export async function runJobIngestion(
         adapterStats.warnings.push(...warnings);
         if (warnings.length) adapterStats.status = 'PARTIAL';
         const unsavedIds: string[] = [];
-        let outOfTime = false;
 
         // Deduplicate by sourceJobId within a single feed batch
         const uniqueMap = new Map<string, NormalizedJob>();
@@ -324,6 +323,10 @@ export async function runJobIngestion(
             }
           }
 
+          // New jobs matter most if time runs out.
+          fullUpsertJobs.sort((a, b) =>
+            Number(existingBySourceId.has(String(a.sourceJobId))) - Number(existingBySourceId.has(String(b.sourceJobId))));
+
           for (let i = 0; i < touchOnlyIds.length; i += TOUCH_CHUNK_SIZE) {
             const idChunk = touchOnlyIds.slice(i, i + TOUCH_CHUNK_SIZE);
             try {
@@ -345,8 +348,10 @@ export async function runJobIngestion(
 
           for (let i = 0; i < fullUpsertJobs.length; i += UPSERT_CHUNK_SIZE) {
             if (Date.now() >= deadline) {
-              const left = fullUpsertJobs.length - i;
-              outOfTime = true;
+              const waiting = fullUpsertJobs.slice(i).map(job => String(job.sourceJobId));
+              const left = waiting.length;
+              // They are still listed, so keep them open until a later sync can update them.
+              unsavedIds.push(...waiting);
               adapterStats.skipped += left;
               totalSkipped += left;
               adapterStats.warnings.push(
@@ -399,7 +404,7 @@ export async function runJobIngestion(
           adapterStats.warnings.push(
             `Circuit breaker triggered: fetched ${adapterStats.fetched} < 30% floor (${minExpectedFloor}) of ${previousActiveCount} active jobs; expiration skipped.`
           );
-        } else if (adapterStats.fetched > 0 && !outOfTime && (!warnings.length || missedCompanies)) {
+        } else if (adapterStats.fetched > 0 && (!warnings.length || missedCompanies)) {
           const staleWindow = isRollingFeed ? ROLLING_STALE_WINDOW_MS : STALE_WINDOW_MS;
           const staleDate = new Date(fetchedAt.getTime() - staleWindow);
           const expiredRes = await prisma.job.updateMany({

@@ -3,7 +3,6 @@ import { prisma } from '@/lib/prisma';
 import { STARTUP_BOARDS_SEED } from '@/data/startupBoardsSeed';
 import { fetchAtsBoardJobs, type ScannedJobItem } from '@/lib/companyScanner';
 import { inferMappedLocation, inferRemoteStatus } from '@/lib/sources/locationMapper';
-import { stripHtml } from '@/lib/ingestion/enrichJob';
 import { upsertJob } from '@/lib/ingestion/upsertJob';
 import { getExchangeRatesToInr } from '@/lib/ingestion/forex';
 import { dispatchTelegramAlertsForJobs, type DispatchAlertsSummary } from '@/lib/alerts/dispatchTelegramAlerts';
@@ -222,8 +221,8 @@ export async function pollWatchedBoardsBatch(
                   experienceRequired: 'Experience Required',
                   educationRequired: 'Degree Preferred',
                   skills: [],
-                  jobType: /\bintern(?:ship)?\b/i.test(item.employmentType || '') ? 'internship' : 'full-time',
-                  jobDescription: stripHtml(item.description || '').slice(0, 6000),
+                  jobType: item.employmentType || '',
+                  jobDescription: item.description || '',
                   sourceUrl: item.url,
                   applicationUrl: item.url,
                   postedDate: Number.isNaN(publishedAt.getTime()) ? now : publishedAt,

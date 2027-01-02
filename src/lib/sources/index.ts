@@ -9,8 +9,9 @@ import { AshbyAdapter } from './ashby';
 export const adapters: JobSourceAdapter[] = [
   RemotiveAdapter,
   ArbeitnowAdapter,
-  GreenhouseAdapter,
   LeverAdapter,
   AshbyAdapter,
   AdzunaAdapter,
+  // Largest source, so it takes whatever time is left.
+  GreenhouseAdapter,
 ];

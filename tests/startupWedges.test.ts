@@ -1,3 +1,4 @@
+import { readExperience } from '@/lib/jobFacts';
 import crypto from 'crypto';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -14,7 +15,6 @@ import { prisma } from '@/lib/prisma';
 import {
   detectVisaSponsorship,
   enrichNormalizedJob,
-  inferExperienceRequirement
 } from '@/lib/ingestion/enrichJob';
 import { inferMappedLocation, inferRemoteStatus } from '@/lib/sources/locationMapper';
 import { doesJobMatchUserPreferences } from '@/lib/alerts/jobMatcher';
@@ -122,9 +122,9 @@ describe('Startup Pillars: Enrichment, Board Monitor + Telegram Alerts, and Camp
     expect(detectVisaSponsorship('Backend Engineer', 'We offer full visa sponsorship & relocation package to Tokyo.')).toBe(true);
     expect(detectVisaSponsorship('Backend Engineer', 'Must be authorized to work without visa sponsorship; citizens only.')).toBe(false);
 
-    expect(inferExperienceRequirement('Graduate Software Engineer', '0-1 years building APIs')).toBe('0 years (Graduate / Fresher)');
-    expect(inferExperienceRequirement('Software Engineering Intern', 'Summer internship')).toBe('0 years (Intern / Co-Op)');
-    expect(inferExperienceRequirement('Senior Staff Engineer', 'Architect distributed systems')).toBe('5+ years (Senior)');
+    expect(readExperience('Graduate Software Engineer', '0-1 years building APIs')).toBe('0 years (Graduate / Fresher)');
+    expect(readExperience('Software Engineering Intern', 'Summer internship')).toBe('0 years (Intern / Co-Op)');
+    expect(readExperience('Senior Staff Engineer', 'Architect distributed systems')).toBe('Senior level');
 
     const enriched = enrichNormalizedJob({
       sourceId: 'src_1',

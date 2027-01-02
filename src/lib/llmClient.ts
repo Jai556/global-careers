@@ -63,12 +63,12 @@ You are answering questions about the following company and job:
 Company: ${jobContext.company_name || 'Unknown'}
 Role: ${jobContext.job_title || 'Unknown'}
 Location: ${jobContext.location || 'Unknown'} (${jobContext.country || 'Unknown'})
-Salary: ${jobContext.salary_min ?? 'N/A'} to ${jobContext.salary_max ?? 'N/A'} ${jobContext.salary_currency || ''}
+Salary: ${jobContext.salary_min || jobContext.salary_max ? `${jobContext.salary_min ?? 'not stated'} to ${jobContext.salary_max ?? 'not stated'} ${jobContext.salary_currency || ''}` : 'Not stated in the listing'}
 Required Skills: ${(jobContext.skills || []).join(', ')}
-Visa Sponsorship: ${jobContext.visa_sponsorship ? 'Yes' : 'No'}
+Visa Sponsorship: ${jobContext.visa_sponsorship ? 'Mentioned in the listing' : 'Not stated, unless the description says so'}
 Description: ${jobContext.job_description || ''}${resumeSection}
 
-Answer the user's questions accurately based ONLY on this context. Be concise and professional. If you don't know the answer based on the context, say so gracefully.`;
+Answer the user's questions accurately based ONLY on this context. Be concise and professional. If you don't know the answer based on the context, say so gracefully. Never guess about visas or pay: if the listing does not state them, say you do not know and suggest asking the employer.`;
 }
 
 /**

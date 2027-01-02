@@ -58,7 +58,7 @@ export const AshbyAdapter: JobSourceAdapter = {
               const boardUrl = `https://jobs.ashbyhq.com/${company.slug}`;
               const applicationUrl = normalizeAshbyApplyUrl(rawJob, boardUrl);
               const locationName = rawJob.location || (rawJob.isRemote ? 'Remote' : 'Not specified');
-              const description = rawJob.descriptionPlain || rawJob.descriptionHtml || '';
+              const description = rawJob.descriptionHtml || rawJob.descriptionPlain || '';
               const { country, countryCode, city } = inferMappedLocation(locationName, null, description);
               const remoteStatus = inferRemoteStatus(locationName, rawJob.workplaceType, Boolean(rawJob.isRemote));
 
@@ -83,7 +83,7 @@ export const AshbyAdapter: JobSourceAdapter = {
                   experienceRequired: 'Experience Required',
                   educationRequired: 'Degree Preferred',
                   skills: [],
-                  jobType: rawJob.employmentType === 'Intern' ? 'internship' : 'full-time',
+                  jobType: rawJob.employmentType || '',
                   jobDescription: description,
                   sourceUrl: applicationUrl,
                   applicationUrl,

@@ -7,6 +7,8 @@ import { MapPin, Briefcase, Clock, CheckCircle2, ArrowUpRight } from 'lucide-rea
 import type { Job } from '../../types/job';
 import { formatDisclosedCompensation } from '@/lib/compensation';
 import { assessJobLocationTrust, formatUtcShortDate } from '@/lib/jobDisplay';
+import { experienceLabel, jobTypeLabel } from '@/lib/jobFacts';
+import { approvedSkills } from '@/lib/skills';
 import { trackFunnelStep } from '@/lib/analytics/funnelClient';
 import { useEffectiveCurrency } from '@/context/CurrencyContext';
 import type { DisplayCurrency } from '@/lib/currency';
@@ -31,6 +33,7 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr }
   const { addApplied } = useUserActivity();
   const [renderNowMs] = useState(() => Date.now());
   const { currency, ratesToInr: activeRates } = useEffectiveCurrency(displayCurrency, ratesToInr);
+  const skills = approvedSkills(job.skills);
   const locationTrust = assessJobLocationTrust(job);
   
   const {
@@ -83,19 +86,19 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr }
             />
             <span className={styles.companyName}>{job.company_name}</span>
           </div>
-          <div className={styles.tagsContainer}>
-            {job.skills.slice(0, MAX_SKILLS).map(skill => (
+          {(skills.length > 0 || job.visa_sponsorship) && <div className={styles.tagsContainer}>
+            {skills.slice(0, MAX_SKILLS).map(skill => (
               <span key={skill} className={styles.tag}>{skill}</span>
             ))}
-            {job.skills.length > MAX_SKILLS && (
-              <span className={styles.moreSkills} title={job.skills.slice(MAX_SKILLS).join(', ')}>
-                +{job.skills.length - MAX_SKILLS} more
+            {skills.length > MAX_SKILLS && (
+              <span className={styles.moreSkills} title={skills.slice(MAX_SKILLS).join(', ')}>
+                +{skills.length - MAX_SKILLS} more
               </span>
             )}
             {job.visa_sponsorship && (
               <span className={`${styles.tag} ${styles.visaTag}`}>Visa sponsorship</span>
             )}
-          </div>
+          </div>}
         </div>
         <div className={styles.applyAction}>
           <a 
@@ -130,7 +133,7 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr }
         
         <div className={styles.detailItem}>
           <Briefcase size={16} className={styles.icon} />
-          <span>{[job.experience_required === 'Experience Required' ? 'Experience not stated' : job.experience_required, job.job_type.replace('-', ' ')].filter(Boolean).join(' • ')}</span>
+          <span>{experienceLabel(job.experience_required, 'Experience not stated')} • {jobTypeLabel(job.job_type) === 'Not stated' ? 'Job type not stated' : jobTypeLabel(job.job_type)}</span>
         </div>
 
         <div className={styles.salarySection}>

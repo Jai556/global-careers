@@ -1,3 +1,4 @@
+import { SOFTWARE_TITLE_RULE } from './jobFacts';
 import type { Prisma } from '@prisma/client';
 import { parsePayThreshold } from './compensation';
 import {
@@ -28,50 +29,50 @@ export const SEO_ROLE_LANDINGS: RoleLandingDefinition[] = [
   {
     slug: 'python-backend-engineer',
     title: 'Python Backend Engineer Jobs',
-    description: 'Live Python, Django, FastAPI, and backend engineering roles with clear location eligibility, pay shown in your currency, and direct source links.',
-    filterParams: { skill: 'Python' }
+    description: 'Live Python, Django, FastAPI, and backend engineering roles with a link to the original listing, and pay when the employer shares it.',
+    filterParams: { skill: 'Python', tech: 'true' }
   },
   {
     slug: 'remote-software-jobs',
     title: 'Remote Software Engineering Jobs',
-    description: 'Source-checked remote engineering jobs with verified regional restrictions, posted vs last-seen UTC dates, and transparent compensation.',
-    filterParams: { remote: 'remote' }
+    description: 'Remote software jobs with a link to the original listing, the dates it was posted and last seen, and pay when the employer shares it.',
+    filterParams: { remote: 'remote', tech: 'true' }
   },
   {
     slug: 'frontend-react-engineer',
     title: 'React & Frontend Engineer Jobs',
     description: 'Frontend, React, TypeScript, and UI engineering roles across global tech teams and startups.',
-    filterParams: { skill: 'React' }
+    filterParams: { skill: 'React', tech: 'true' }
   },
   {
     slug: 'full-stack-engineer',
     title: 'Full Stack Software Engineer Jobs',
-    description: 'Full-stack product engineering positions across modern web stacks with upfront experience and location expectations.',
-    filterParams: { skill: 'Full Stack' }
+    description: 'Full-stack product engineering positions across modern web stacks, with experience and location shown when the employer states them.',
+    filterParams: { skill: 'Full Stack', tech: 'true' }
   },
   {
     slug: 'graduate-fresher-software-jobs',
     title: 'Graduate & Entry-Level Tech Jobs',
     description: 'Junior, graduate, and early-career software engineering opportunities filtered from live company boards.',
-    filterParams: { experience: 'graduate' }
+    filterParams: { experience: 'graduate', tech: 'true' }
   },
   {
     slug: 'software-internships',
     title: 'Software Engineering Internships',
     description: 'Live software and technical internships with monthly pay shown in your currency where disclosed.',
-    filterParams: { experience: 'intern' }
+    filterParams: { experience: 'intern', tech: 'true' }
   },
   {
     slug: 'visa-sponsorship-tech-jobs',
     title: 'Tech Jobs Mentioning Visa Sponsorship',
     description: 'International engineering roles that mention visa sponsorship or relocation assistance in the source listing.',
-    filterParams: { visa: 'true' }
+    filterParams: { visa: 'true', tech: 'true' }
   },
   {
     slug: 'startup-software-jobs',
-    title: 'Startup Engineering & Product Jobs',
+    title: 'Startup Engineering Jobs',
     description: 'Open roles directly from tracked startup career boards on Greenhouse, Lever, and Ashby.',
-    filterParams: { startup: 'true' }
+    filterParams: { startup: 'true', tech: 'true' }
   }
 ];
 
@@ -100,6 +101,16 @@ const graduate: Prisma.JobWhereInput = {
     ...['graduate', 'fresher', 'new grad'].map(value => ({
       job_title: { contains: value, mode: 'insensitive' as const }
     }))
+  ]
+};
+
+const titleHas = (words: string[]) => words.map(word => ({ job_title: { contains: word, mode: 'insensitive' as const } }));
+/** Database form of `isSoftwareTitle`, so it also covers jobs saved before the rule existed. */
+const softwareOnly: Prisma.JobWhereInput = {
+  NOT: { OR: titleHas(SOFTWARE_TITLE_RULE.never) },
+  OR: [
+    ...titleHas(SOFTWARE_TITLE_RULE.always),
+    { AND: [{ OR: titleHas(SOFTWARE_TITLE_RULE.words) }, { NOT: { OR: titleHas(SOFTWARE_TITLE_RULE.except) } }] }
   ]
 };
 
@@ -135,6 +146,7 @@ export function jobSearchWhere(params: JobSearchParams): Prisma.JobWhereInput {
   if (typeof params.company === 'string' && params.company) where.company_name = params.company.slice(0, 200);
   if (remote) where.remote_status = ['onsite', 'on-site'].includes(remote) ? { in: ['onsite', 'on-site'] } : remote;
   if (params.startup === 'true') where.is_startup = true;
+  if (params.tech === 'true') criteria.push(softwareOnly);
   if (params.visa === 'true') where.visa_sponsorship = true;
   if (params.salaryDisclosed === 'true') {
     where.salary_disclosed = true;
@@ -150,7 +162,7 @@ export function jobSearchWhere(params: JobSearchParams): Prisma.JobWhereInput {
   if (params.experience === 'entry') {
     criteria.push({ OR: [
       graduate,
-      ...['1 year', '0-2'].flatMap(experienceStartsWith),
+      ...['1 year', '1+', '1-2', '0-2'].flatMap(experienceStartsWith),
       ...['entry', 'junior'].map(value => ({
         experience_required: { contains: value, mode: 'insensitive' as const }
       })),
@@ -281,6 +293,7 @@ export function buildActiveFilterChips(
   }
   if (experience) chips.push({ key: 'experience', label: 'Experience', valueLabel: EXPERIENCE_LABELS[experience] || experience });
   if (get('startup') === 'true') chips.push({ key: 'startup', label: 'Type', valueLabel: 'Startups Only' });
+  if (get('tech') === 'true') chips.push({ key: 'tech', label: 'Roles', valueLabel: 'Software jobs' });
   if (get('visa') === 'true') chips.push({ key: 'visa', label: 'Visa', valueLabel: 'Visa / Relocation' });
   if (get('salaryDisclosed') === 'true') chips.push({ key: 'salaryDisclosed', label: 'Pay', valueLabel: 'Disclosed Salary' });
 

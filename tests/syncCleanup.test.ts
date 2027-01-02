@@ -109,23 +109,23 @@ describe('job sync clean-up, time limits and reasons', () => {
     expect(await s.stillOpen()).toEqual(['old']);
   });
 
-  it('stops saving at the time limit and closes nothing', async () => {
-    const s = await seed('Slow', [['old', 'GoodCo', 48]]);
+  it('at the time limit, closes jobs that are gone and keeps jobs still waiting to be saved', async () => {
+    const s = await seed('Slow', [['gone', 'GoodCo', 48], ['waiting', 'GoodCo', 48]]);
     const realNow = Date.now;
     try {
       const summary = await runJobIngestion({
         ...lock, ratesSnapshot: rates, timeBudgetMs: 60_000,
         adapters: [s.adapter(sourceId => {
           Date.now = () => realNow() + 61_000;
-          return { jobs: [listing(s.name, 'new', 'GoodCo', { sourceId })], warnings: [], missedCompanies: [] };
+          return { jobs: ['new', 'waiting'].map(id => listing(s.name, id, 'GoodCo', { sourceId, jobTitle: 'New title' })), warnings: [], missedCompanies: [] };
         })]
       });
-      expect(summary.sources[0]).toMatchObject({ status: 'PARTIAL', skipped: 1, expired: 0 });
-      expect(summary.sources[0].warnings[0]).toContain('1 of 1 jobs were not saved');
+      expect(summary.sources[0]).toMatchObject({ status: 'PARTIAL', skipped: 2, expired: 1 });
+      expect(summary.sources[0].warnings[0]).toContain('2 of 2 jobs were not saved');
     } finally {
       Date.now = realNow;
     }
-    expect(await s.stillOpen()).toEqual(['old']);
+    expect(await s.stillOpen()).toEqual(['waiting']);
   });
 
   it('never stores half an emoji at the description limit', () => {

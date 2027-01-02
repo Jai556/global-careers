@@ -1,5 +1,6 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
 import { inferMappedLocation } from './locationMapper';
+import { enrichNormalizedJob } from '../ingestion/enrichJob';
 import { getErrorMessage } from '@/lib/errorMessage';
 
 export const RemotiveAdapter: JobSourceAdapter = {
@@ -34,19 +35,8 @@ export const RemotiveAdapter: JobSourceAdapter = {
         throw new Error('Invalid format from Remotive API: missing jobs array');
       }
 
-      const skillsToLookFor = ['Python', 'JavaScript', 'React', 'AWS', 'Docker', 'SQL', 'Node', 'TypeScript', 'Java', 'Go', 'Ruby', 'PHP', 'Kubernetes', 'Vue', 'Angular', 'C++'];
-
       for (const rawJob of data.jobs) {
         try {
-          const extractedSkills: string[] = [];
-          const desc = (rawJob.description || '').toLowerCase();
-          
-          skillsToLookFor.forEach(skill => {
-            if (desc.includes(skill.toLowerCase())) {
-              extractedSkills.push(skill);
-            }
-          });
-
           const salaryText = rawJob.salary || null;
           // Only mark salaryDisclosed when numeric figures exist so /jobs?salaryDisclosed=true never surfaces "Pay undisclosed" cards
           const isDisclosed = false;
@@ -58,7 +48,7 @@ export const RemotiveAdapter: JobSourceAdapter = {
             rawJob.description || ''
           );
 
-          const normalized: NormalizedJob = {
+          const normalized = enrichNormalizedJob({
             sourceId: context.sourceId,
             sourceName: this.name,
             sourceJobId: String(rawJob.id), // Remotive provides a stable ID
@@ -85,8 +75,8 @@ export const RemotiveAdapter: JobSourceAdapter = {
             
             experienceRequired: 'Experience Required',
             educationRequired: 'Degree Preferred',
-            skills: extractedSkills,
-            jobType: rawJob.job_type || 'full-time',
+            skills: Array.isArray(rawJob.tags) ? rawJob.tags : [],
+            jobType: rawJob.job_type || '',
             jobDescription: rawJob.description || '',
             
             sourceUrl: rawJob.url, // Attribution required by Remotive
@@ -100,7 +90,7 @@ export const RemotiveAdapter: JobSourceAdapter = {
             visaSponsorship: false,
             isStartup: false,
             isExpired: false
-          };
+          });
 
           jobs.push(normalized);
         } catch (jobErr) {

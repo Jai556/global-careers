@@ -14,6 +14,7 @@ const ALLOWED_FILTER_KEYS = [
   'minStipend',
   'experience',
   'startup',
+  'tech',
   'visa',
   'salaryDisclosed',
   'company'

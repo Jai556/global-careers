@@ -1,7 +1,8 @@
 import { JobSourceAdapter, NormalizedJob, SourceContext, AdapterResult } from './types';
 import { createCombinedSignal } from '../ingestion/shared';
 import { inferMappedLocation, inferRemoteStatus } from './locationMapper';
-import { enrichNormalizedJob, stripHtml } from '../ingestion/enrichJob';
+import { enrichNormalizedJob } from '../ingestion/enrichJob';
+import { greenhousePay } from '../ingestion/listedPay';
 import { getErrorMessage } from '@/lib/errorMessage';
 import type { GreenhouseBoardJob } from '@/lib/companyScanner';
 
@@ -49,7 +50,7 @@ export const GreenhouseAdapter: JobSourceAdapter = {
           const { signal, cleanup } = createCombinedSignal(context.signal, 15000);
           try {
             const response = await fetch(
-              `${this.baseUrl}/${company.boardToken}/jobs?content=true`,
+              `${this.baseUrl}/${company.boardToken}/jobs?content=true&pay_transparency=true`,
               { signal }
             );
             cleanup();
@@ -76,7 +77,6 @@ export const GreenhouseAdapter: JobSourceAdapter = {
                 const remoteStatus = inferRemoteStatus(locationName, workplaceType);
 
                 const applicationUrl = rawJob.absolute_url;
-                const plainDescription = stripHtml(rawJob.content || '').slice(0, 6000);
 
                 localJobs.push(
                   enrichNormalizedJob({
@@ -99,11 +99,12 @@ export const GreenhouseAdapter: JobSourceAdapter = {
                     salaryMax: null,
                     salaryCurrency: null,
                     salaryPeriod: 'not_disclosed',
+                    ...greenhousePay(rawJob.pay_input_ranges, countryCode),
                     experienceRequired: 'Experience Required',
                     educationRequired: 'Degree Preferred',
                     skills: [],
-                    jobType: 'full-time',
-                    jobDescription: plainDescription,
+                    jobType: rawJob.metadata?.find(m => /^(?:employment|time|job) type$/i.test(m.name))?.value || '',
+                    jobDescription: rawJob.content || '',
                     sourceUrl: applicationUrl,
                     applicationUrl,
                     postedDate: rawJob.first_published ? new Date(rawJob.first_published) : context.fetchedAt,

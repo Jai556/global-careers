@@ -1,3 +1,4 @@
+import { COMPANY_NOT_STATED } from '@/lib/jobFacts';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Link from 'next/link';
@@ -56,7 +57,7 @@ export default async function CompaniesPage({
   const page = getResultsPage(params.page);
   const groups = await prisma.job.groupBy({
     by: ['company_name'],
-    where: jobSearchWhere(params),
+    where: { AND: [jobSearchWhere(params), { company_name: { notIn: [COMPANY_NOT_STATED, 'Unknown Company'] } }] },
     _count: { _all: true },
     _min: { company_website: true, application_url: true, country: true, job_title: true },
     orderBy: { company_name: 'asc' },

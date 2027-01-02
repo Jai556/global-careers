@@ -1,3 +1,4 @@
+import { approvedSkills } from '../skills';
 import { GoogleGenAI } from '@google/genai';
 import { inferExperienceLevelFromText, inferRolesFromResume, type ParsedResumeResult } from './parseResume';
 import { getErrorMessage } from '@/lib/errorMessage';
@@ -254,7 +255,7 @@ export function extractJobSeniority(job: {
   }
 
   if (/\b(staff|principal|senior|sr\.?|lead|architect|manager|director|vp|head of)\b/i.test(titleLower) || /\bsenior\b/i.test(expLower)) {
-    return { tier: 'senior', minYears: 5, maxYears: null, label: expText && expText !== 'Experience Required' ? `${expText} (Senior title)` : 'Senior (5+ years expected)', isExplicit: true };
+    return { tier: 'senior', minYears: 5, maxYears: null, label: expText && expText !== 'Experience Required' ? (/senior/i.test(expText) ? expText : `${expText} (Senior title)`) : 'Senior (5+ years expected)', isExplicit: true };
   }
 
   if (/\bmid[- ]?level\b/i.test(titleLower) || /\bmid\b/i.test(expLower)) {
@@ -690,7 +691,7 @@ function evaluateRoleAlignment(
 }
 
 function extractDocumentedJobSkills(job: MatchableCandidateJob): string[] {
-  const fromExplicit = (job.skills || []).map(s => s.trim()).filter(Boolean);
+  const fromExplicit = approvedSkills(job.skills);
   const desc = stripHtml(job.job_description || '').slice(0, 3000);
   const fromText = extractResumeKeywords(`${job.job_title || ''} ${desc}`);
   const merged: string[] = [];
@@ -698,7 +699,6 @@ function extractDocumentedJobSkills(job: MatchableCandidateJob): string[] {
   for (const s of [...fromExplicit, ...fromText]) {
     const clean = s.trim();
     const key = clean.toLowerCase();
-    // Skip non-technical category tags sometimes imported by boards (e.g. "Travel Tech", "Tech & Data")
     if (!clean || seen.has(key)) continue;
     seen.add(key);
     merged.push(clean);

@@ -49,6 +49,16 @@
   color: var(--ink-2);
 }
 
+.payRanges {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0 1.25rem;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
 .closed {
   color: var(--warn);
 }

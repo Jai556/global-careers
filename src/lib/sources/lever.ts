@@ -46,7 +46,12 @@ export const LeverAdapter: JobSourceAdapter = {
         for (const rawJob of rawJobs) {
           try {
             const locationStr = rawJob.categories?.location || rawJob.categories?.allLocations?.[0] || 'Not specified';
-            const rawDescription = rawJob.descriptionPlain || rawJob.description || '';
+            // Lever keeps requirements and duties in separate lists beside the introduction.
+            const rawDescription = [
+              rawJob.description || rawJob.descriptionPlain,
+              ...(rawJob.lists || []).map((list: { text?: string; content?: string }) => `<h3>${list.text || ''}</h3><ul>${list.content || ''}</ul>`),
+              rawJob.additional || rawJob.additionalPlain
+            ].filter(Boolean).join('\n');
             const { country, countryCode, city } = inferMappedLocation(locationStr, null, rawDescription);
             const commitment = (rawJob.categories?.commitment || '').toLowerCase();
             const remoteStatus = inferRemoteStatus(locationStr, commitment);
@@ -69,8 +74,8 @@ export const LeverAdapter: JobSourceAdapter = {
                 experienceRequired: 'Experience Required',
                 educationRequired: 'Degree Preferred',
                 skills: [],
-                jobType: commitment || 'full-time',
-                jobDescription: rawJob.descriptionPlain || rawJob.description || '',
+                jobType: commitment,
+                jobDescription: rawDescription,
                 sourceUrl: applicationUrl,
                 applicationUrl,
                 postedDate: rawJob.createdAt ? new Date(rawJob.createdAt) : context.fetchedAt,

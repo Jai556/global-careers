@@ -40,6 +40,8 @@ export type NormalizedJob = {
   visaSponsorship: boolean;
   isStartup: boolean;
   isExpired: boolean;
+  /** Set once the listing has been read in full, so a shortened copy is never read again. */
+  isEnriched?: boolean;
 };
 
 export type AdapterResult = {

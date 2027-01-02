@@ -1,3 +1,4 @@
+import { greenhousePay, type GreenhousePayInput } from './ingestion/listedPay';
 import { ashbyCompensation, leverCompensation } from './compensation';
 import { detectAtsFromUrl } from '@/lib/security/urlValidator';
 
@@ -12,7 +13,7 @@ export interface ScannedJobItem {
   employmentType?: string;
   isRemote?: boolean;
   publishedAt?: string;
-  compensation?: ReturnType<typeof leverCompensation>;
+  compensation?: ReturnType<typeof leverCompensation> | NonNullable<ReturnType<typeof greenhousePay>>;
 }
 
 export interface GreenhouseBoardJob {
@@ -22,6 +23,7 @@ export interface GreenhouseBoardJob {
   location?: { name?: string };
   content?: string;
   metadata?: { name: string; value: string | null }[];
+  pay_input_ranges?: GreenhousePayInput[];
   first_published?: string;
   updated_at?: string;
   language?: string;
@@ -143,7 +145,7 @@ export async function fetchAtsBoardJobs(
   if (atsType === 'greenhouse') {
     const token = extractGreenhouseToken(boardUrl);
     if (!token) return unavailable();
-    const contentQuery = options.includeContent ? '?content=true' : '';
+    const contentQuery = options.includeContent ? '?content=true&pay_transparency=true' : '';
     const res = await fetchImpl(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(token)}/jobs${contentQuery}`, {
       headers: { Accept: 'application/json' },
       redirect: 'error',
@@ -162,6 +164,7 @@ export async function fetchAtsBoardJobs(
       atsType: 'greenhouse',
       description: typeof j.content === 'string' ? j.content : '',
       workplaceType: j.metadata?.find(m => m.name === 'Workplace Type')?.value || '',
+      compensation: greenhousePay(j.pay_input_ranges) ?? undefined,
       publishedAt: j.first_published || undefined
     }));
   }

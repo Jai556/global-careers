@@ -16,6 +16,7 @@ const ALLOWED_KEYS = [
   'minStipend',
   'experience',
   'startup',
+  'tech',
   'visa',
   'salaryDisclosed',
   'company'
