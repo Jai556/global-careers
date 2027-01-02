@@ -10,7 +10,7 @@ export default function PrivacyPolicyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated={<>Effective Date: December 2026 • Policy Version: 2026-12-v2 • Aligned with India DPDP Act 2023 / Rules 2025 &amp; EU GDPR</>}
+      updated={<>Effective Date: January 2027 • Policy Version: 2027-01-v1 • Aligned with India DPDP Act 2023 / Rules 2025 &amp; EU GDPR</>}
       other={<Link href="/terms">Terms of service</Link>}
     >
       <section>
@@ -30,6 +30,7 @@ export default function PrivacyPolicyPage() {
           <li><strong>AI Processing (On Request / Consent):</strong> When you explicitly request role fit recommendations or ask the AI Career Assistant questions about a posting, up to 6,000 characters of your extracted resume text and relevant job details are processed by our configured AI provider (Google Gemini or Hugging Face fallback, or deterministic local matching if AI providers are unavailable).</li>
           <li><strong>Anonymous Aggregate Funnel Counts &amp; Web Analytics:</strong> To measure search quality without user profiling, we record aggregate daily UTC counts of funnel steps (<code>search</code>, <code>detail</code>, <code>apply</code>, <code>save</code>, <code>return</code>) without cookies, IP addresses, user IDs, or personal search terms (honoring <code>DNT</code> and <code>GPC</code>), alongside cookieless Vercel Web Analytics for aggregate pageview and referral traffic counts.</li>
           <li><strong>Functional Display Currency Preference:</strong> To show estimated salary conversions in your region’s currency (detected from CDN country headers or your chosen switcher setting), an optional non-tracking cookie (<code>gc_currency</code>) stores only your currency code (e.g. <code>USD</code>, <code>INR</code>, <code>SGD</code>).</li>
+          <li><strong>Country Preference:</strong> To show which jobs are open to people where you live, we read the country from your connection on each visit. If you choose another country, a non-tracking cookie (<code>gc_country</code>) stores only that country code for a year.</li>
           <li><strong>Retention Schedule:</strong> Resume PDFs, parsed text, saved searches, and tracked applications remain until you replace your resume, remove saved items, or delete your account.</li>
         </ul>
       </section>
@@ -37,7 +38,7 @@ export default function PrivacyPolicyPage() {
       <section>
         <h2>3. Opt-In Alerts &amp; Consent Controls</h2>
         <p>
-          Job notifications and saved-search alerts are strictly opt-in and stay disabled by default (<code>alertsEnabled = false</code>) until you explicitly enable them in your preferences or saved searches. You also manage AI Assistant and automation consent inside <Link href="/dashboard?tab=privacy">Account &amp; Data settings</Link> and can withdraw consent at any time.
+          Job notifications and saved-search alerts are strictly opt-in and stay disabled by default (<code>alertsEnabled = false</code>) until you explicitly enable them in your preferences or saved searches. If you turn on email alerts, we send your Google account email address and the matching job listings to our email provider, Resend, to deliver at most one email a day. Every email has a one-click unsubscribe link. You also manage AI Assistant and automation consent inside <Link href="/dashboard?tab=privacy">Account &amp; Data settings</Link> and can withdraw consent at any time.
         </p>
       </section>
 

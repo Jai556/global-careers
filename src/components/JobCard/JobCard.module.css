@@ -113,6 +113,21 @@
   color: var(--ink-3);
 }
 
+/* Whether people in the visitor's country can apply. */
+.open,
+.open .icon {
+  color: var(--ok);
+}
+
+.unknown {
+  color: var(--ink-3);
+}
+
+.closed,
+.closed .icon {
+  color: var(--warn);
+}
+
 /* Pay leads when the employer disclosed it. */
 .salarySection {
   display: flex;

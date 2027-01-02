@@ -11,6 +11,8 @@ import {
   type JobSearchParams
 } from '@/lib/jobSearch';
 import { assessJobLocationTrust, formatUtcShortDate, structureJobDescription } from '@/lib/jobDisplay';
+import { isCountryCode } from '@/lib/openTo';
+import { getViewerCountry, openToWhere } from '@/lib/openToServer';
 import { getRequestCurrencyContext } from '@/lib/currencyServer';
 import CurrencySync from '@/components/Currency/CurrencySync';
 import { JobsPreviewPay } from '@/components/Compensation/CompensationDisplay';
@@ -39,9 +41,11 @@ export default async function JobsPage({
 }) {
   const params = await searchParams;
   const page = getResultsPage(params.page);
-  const where = jobSearchWhere(params);
-  const [{ currency, ratesToInr }, [count, filteredJobsRaw]] = await Promise.all([
+  const openCode = typeof params.open === 'string' ? params.open.toUpperCase() : '';
+  const where = isCountryCode(openCode) ? { AND: [jobSearchWhere(params), await openToWhere(openCode)] } : jobSearchWhere(params);
+  const [{ currency, ratesToInr }, viewerCountry, [count, filteredJobsRaw]] = await Promise.all([
     getRequestCurrencyContext(),
+    getViewerCountry(),
     Promise.all([
       prisma.job.count({ where }),
       prisma.job.findMany({
@@ -99,7 +103,7 @@ export default async function JobsPage({
         <CurrencySync initialCurrency={currency} ratesToInr={ratesToInr} />
         <div className={styles.pageLayout}>
           <aside className={styles.sidebar}>
-            <Filters displayCurrency={currency} ratesToInr={ratesToInr} />
+            <Filters displayCurrency={currency} ratesToInr={ratesToInr} viewerCountry={viewerCountry} />
           </aside>
 
           <div className={styles.mainContent}>
@@ -131,6 +135,7 @@ export default async function JobsPage({
                           job={job}
                           detailHref={'/jobs?' + query.toString() + '#job-preview'}
                           displayCurrency={currency}
+                          viewerCountry={isCountryCode(openCode) ? openCode : viewerCountry}
                           ratesToInr={ratesToInr}
                         />
                       );

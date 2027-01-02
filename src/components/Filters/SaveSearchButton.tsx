@@ -19,7 +19,8 @@ const ALLOWED_KEYS = [
   'tech',
   'visa',
   'salaryDisclosed',
-  'company'
+  'company',
+  'open'
 ] as const;
 
 const GUEST_STORAGE_KEY = 'savedSearches_guest';

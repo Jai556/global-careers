@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireUserSession } from '@/lib/authGuard';
 import { buildActiveFilterChips, type JobSearchParams } from '@/lib/jobSearch';
+import { emailAlertSender } from '@/lib/alerts/emailSettings';
 import { getErrorMessage } from '@/lib/errorMessage';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,8 @@ const ALLOWED_FILTER_KEYS = [
   'tech',
   'visa',
   'salaryDisclosed',
-  'company'
+  'company',
+  'open'
 ] as const;
 
 function sanitizeQueryParams(raw: unknown): Record<string, string> {
@@ -60,7 +62,7 @@ export async function GET() {
       orderBy: { createdAt: 'desc' },
       take: 25
     });
-    return NextResponse.json({ savedSearches, persisted: true });
+    return NextResponse.json({ savedSearches, persisted: true, emailAlerts: Boolean(emailAlertSender()) });
   } catch (err) {
     if (isMissingSavedSearchTable(err)) {
       return NextResponse.json({ savedSearches: [], persisted: false });

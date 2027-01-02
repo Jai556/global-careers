@@ -1,3 +1,4 @@
+import { countryInText, isCountryCode } from './openTo';
 import { SOFTWARE_TITLE_RULE } from './jobFacts';
 import type { Prisma } from '@prisma/client';
 import { parsePayThreshold } from './compensation';
@@ -104,20 +105,17 @@ const graduate: Prisma.JobWhereInput = {
   ]
 };
 
-export const FRESHER_VIEWS = { all: 'All', india: 'India', remote: 'Remote', interns: 'Internships' } as const;
-export type FresherView = keyof typeof FRESHER_VIEWS;
+export const FRESHER_VIEWS = ['all', 'local', 'remote', 'interns'] as const;
+export type FresherView = (typeof FRESHER_VIEWS)[number];
 
 export function getFresherView(value: unknown): FresherView {
-  return typeof value === 'string' && Object.hasOwn(FRESHER_VIEWS, value) ? (value as FresherView) : 'all';
+  return FRESHER_VIEWS.find(view => view === value) ?? 'all';
 }
 
-/** Jobs in India or remote that accept no experience: graduate roles, internships and ranges that start at 0. */
+/** Open jobs that accept no experience: graduate roles, internships and ranges that start at 0. */
 export function fresherWhere(view: FresherView): Prisma.JobWhereInput {
-  const india: Prisma.JobWhereInput = { country: 'India' };
-  const remote: Prisma.JobWhereInput = { remote_status: 'remote' };
-  const place = view === 'india' ? india : view === 'remote' ? remote : { OR: [india, remote] };
   const level = view === 'interns' ? intern : { OR: [graduate, intern, ...experienceStartsWith('0-')] };
-  return { is_expired: false, AND: [place, level] };
+  return { is_expired: false, ...(view === 'remote' ? { remote_status: 'remote' } : {}), AND: [level] };
 }
 
 /** Companies often post one opening several times. Keeps the first of each, so pass newest first. */
@@ -317,6 +315,8 @@ export function buildActiveFilterChips(
     });
   }
   if (experience) chips.push({ key: 'experience', label: 'Experience', valueLabel: EXPERIENCE_LABELS[experience] || experience });
+  const open = get('open').toUpperCase();
+  if (isCountryCode(open)) chips.push({ key: 'open', label: 'Who can apply', valueLabel: `Open to ${countryInText(open)}` });
   if (get('startup') === 'true') chips.push({ key: 'startup', label: 'Type', valueLabel: 'Startups Only' });
   if (get('tech') === 'true') chips.push({ key: 'tech', label: 'Roles', valueLabel: 'Software jobs' });
   if (get('visa') === 'true') chips.push({ key: 'visa', label: 'Visa', valueLabel: 'Visa / Relocation' });

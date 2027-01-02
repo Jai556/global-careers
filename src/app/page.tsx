@@ -9,6 +9,7 @@ import JobCard from '../components/JobCard/JobCard';
 import CurrencySync from '@/components/Currency/CurrencySync';
 import { prisma } from '../lib/prisma';
 import { JOB_LIST_SELECT, SEO_ROLE_LANDINGS } from '@/lib/jobSearch';
+import { getViewerCountry } from '@/lib/openToServer';
 import { getRequestCurrencyContext } from '@/lib/currencyServer';
 import { COUNTRIES } from '@/data/countries';
 import styles from './page.module.css';
@@ -124,11 +125,12 @@ function buildPins(jobs: PinJob[]): OrbitPin[] {
 }
 
 export default async function Home() {
-  const [{ recentJobs, highPayingJobs }, countryJobs, { currency, ratesToInr }] = await Promise.all([
+  const [{ recentJobs, highPayingJobs }, countryJobs, { currency, ratesToInr }, viewerCountry] = await Promise.all([
     getCachedHomeJobs(),
     // The globe still works without pins, so a failed lookup must not take the page down.
     getCachedCountryJobs().catch(() => []),
-    getRequestCurrencyContext()
+    getRequestCurrencyContext(),
+    getViewerCountry()
   ]);
   const pins = buildPins([...highPayingJobs, ...countryJobs]);
   const highPayHeading =
@@ -161,7 +163,7 @@ export default async function Home() {
           <Link href="/jobs">View all jobs</Link>
         </div>
         {recentJobs.map(job => (
-          <JobCard key={`recent-${job.job_id}`} job={job} displayCurrency={currency} ratesToInr={ratesToInr} />
+          <JobCard key={`recent-${job.job_id}`} job={job} displayCurrency={currency} ratesToInr={ratesToInr} viewerCountry={viewerCountry} />
         ))}
       </section>
 
@@ -171,7 +173,7 @@ export default async function Home() {
           <Link href="/jobs?minSalary=3000000">View all high-paying</Link>
         </div>
         {highPayingJobs.map(job => (
-          <JobCard key={`high-${job.job_id}`} job={job} displayCurrency={currency} ratesToInr={ratesToInr} />
+          <JobCard key={`high-${job.job_id}`} job={job} displayCurrency={currency} ratesToInr={ratesToInr} viewerCountry={viewerCountry} />
         ))}
       </section>
 

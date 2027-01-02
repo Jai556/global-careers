@@ -5,6 +5,7 @@ import { COUNTRIES } from '@/data/countries';
 import { prisma } from '@/lib/prisma';
 import { getResultsPage, JOB_LIST_SELECT, jobSearchWhere, RESULTS_PER_PAGE, type JobSearchParams } from '@/lib/jobSearch';
 import { getRequestCurrencyContext } from '@/lib/currencyServer';
+import { getViewerCountry } from '@/lib/openToServer';
 import LandingResultsView from '@/components/Seo/LandingResultsView';
 
 export const dynamic = 'force-dynamic';
@@ -75,9 +76,10 @@ export default async function CountryJobsPage({
   if (!country) notFound();
 
   const page = getResultsPage(query.page);
-  const [{ count, jobs }, { currency, ratesToInr }] = await Promise.all([
+  const [{ count, jobs }, { currency, ratesToInr }, viewerCountry] = await Promise.all([
     getCachedCountryJobs(country.name, page),
-    getRequestCurrencyContext()
+    getRequestCurrencyContext(),
+    getViewerCountry()
   ]);
 
   return (
@@ -92,6 +94,7 @@ export default async function CountryJobsPage({
       searchParamsForPagination={query}
       displayCurrency={currency}
       ratesToInr={ratesToInr}
+      viewerCountry={viewerCountry}
     />
   );
 }

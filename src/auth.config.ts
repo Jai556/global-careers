@@ -9,6 +9,7 @@ export const isGoogleOAuthConfigured = Boolean(googleClientId && googleClientSec
 export const authConfig = {
   trustHost: true,
   theme: { colorScheme: 'dark', brandColor: '#ffffff', buttonText: '#050b1d', logo: '/logo-192.png' },
+  pages: { signIn: '/signin', error: '/signin' },
   providers: [
     Google({
       clientId: googleClientId,

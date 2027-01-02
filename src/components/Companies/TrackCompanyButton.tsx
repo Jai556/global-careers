@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from 'react';
-import { useSession, signIn } from 'next-auth/react';
+import { useSession } from 'next-auth/react';
+import { openSignInPage } from '@/lib/auth/startSignIn';
 import { Bookmark, Check } from 'lucide-react';
 import { useUserActivity } from '../../context/UserActivityContext';
 
@@ -28,7 +29,7 @@ export default function TrackCompanyButton({
   const handleTrack = async () => {
     if (saving || alreadyTracked) return;
     if (sessionStatus !== 'authenticated') {
-      signIn('google');
+      openSignInPage();
       return;
     }
     setSaving(true);
@@ -44,7 +45,7 @@ export default function TrackCompanyButton({
         })
       });
       if (res.status === 401) {
-        signIn('google');
+        openSignInPage();
         return;
       }
       if (res.ok) {

@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useRef, useEffect } from 'react';
-import { useSession, signIn, signOut } from 'next-auth/react';
+import { useSession, signOut } from 'next-auth/react';
 import { handleStaleUnauthorized } from '@/lib/auth/clearStaleSession';
 import { useCurrency } from '@/context/CurrencyContext';
 import { DISPLAY_CURRENCY_OPTIONS, type DisplayCurrency } from '@/lib/currency';
+import { startSignIn } from '@/lib/auth/startSignIn';
 import styles from './Header.module.css';
 import BrandLogoMark from '../Brand/BrandLogoMark';
 import {
@@ -124,7 +125,7 @@ export default function Header() {
           ) : (
             <button
               type="button"
-              onClick={() => signIn('google')}
+              onClick={startSignIn}
               className={`${styles.userBadge} ${styles.signInBtn}`}
             >
               <LogIn size={14} style={{ flexShrink: 0 }} />
@@ -215,7 +216,7 @@ export default function Header() {
                       className={styles.dropdownItem}
                       onClick={() => {
                         setMenuOpen(false);
-                        signIn('google');
+                        startSignIn();
                       }}
                     >
                       <LogIn size={16} /> Sign in with Google

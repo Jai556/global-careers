@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
 import { COUNTRIES } from '../../data/countries';
+import { WORLD_COUNTRIES } from '@/data/worldCountries';
+import { saveCountry } from '@/components/Country/CountryPicker';
+import { countryName, isCountryCode } from '@/lib/openTo';
 import { JOB_FILTER_EXPERIENCE_OPTIONS } from '../../data/preferencesCatalog';
 import {
   convertInrToTargetCurrency,
@@ -18,10 +21,12 @@ import styles from './Filters.module.css';
 
 export default function Filters({
   displayCurrency,
-  ratesToInr
+  ratesToInr,
+  viewerCountry
 }: {
   displayCurrency?: DisplayCurrency;
   ratesToInr?: Record<string, number>;
+  viewerCountry?: string;
 } = {}) {
   const router = useRouter();
   const pathname = usePathname();
@@ -39,6 +44,7 @@ export default function Filters({
   const currentStartup = searchParams.get('startup') === 'true';
   const currentVisa = searchParams.get('visa') === 'true';
   const currentSalaryDisclosed = searchParams.get('salaryDisclosed') === 'true';
+  const currentOpen = (searchParams.get('open') || '').toUpperCase();
   const currentExp = searchParams.get('experience') || '';
 
   const [fallbackDraft, setFallbackDraft] = React.useState(currentSkill);
@@ -47,7 +53,7 @@ export default function Filters({
   const isSearching = searchNav?.isSearching ?? false;
 
   const [open, setOpen] = React.useState(false);
-  const activeCount = ['country', 'remote', 'minSalary', 'minStipend', 'experience', 'startup', 'visa', 'salaryDisclosed'].filter(key => searchParams.get(key)).length;
+  const activeCount = ['country', 'open', 'remote', 'minSalary', 'minStipend', 'experience', 'startup', 'visa', 'salaryDisclosed'].filter(key => searchParams.get(key)).length;
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSubmittedSkillRef = useRef(currentSkill);
@@ -220,6 +226,27 @@ export default function Filters({
           ))}
           <option value="Regional Remote">Regional Remote (Multi-country)</option>
           <option value="Worldwide">Worldwide (source-stated)</option>
+        </select>
+      </div>
+
+      <div className={styles.filterGroup}>
+        <label className={styles.label} htmlFor="filter-open">Open to people in</label>
+        <select
+          id="filter-open"
+          className={styles.select}
+          value={currentOpen}
+          onChange={(e) => {
+            if (e.target.value) saveCountry(e.target.value);
+            applyFilter('open', e.target.value);
+          }}
+        >
+          <option value="">Any country</option>
+          {isCountryCode(viewerCountry) && (
+            <option value={viewerCountry}>{countryName(viewerCountry)}</option>
+          )}
+          {WORLD_COUNTRIES.filter(([code]) => code !== viewerCountry).map(([code, name]) => (
+            <option key={code} value={code}>{name}</option>
+          ))}
         </select>
       </div>
 

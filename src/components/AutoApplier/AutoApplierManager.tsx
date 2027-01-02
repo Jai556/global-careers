@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useSession, signIn, signOut } from 'next-auth/react';
+import { useSession, signOut } from 'next-auth/react';
+import { startSignIn } from '@/lib/auth/startSignIn';
 import type { ApplicationRecord, TargetCompany, User, UserPreference } from '@prisma/client';
 import { handleStaleUnauthorized } from '@/lib/auth/clearStaleSession';
 import styles from './AutoApplierManager.module.css';
@@ -933,7 +934,7 @@ export default function AutoApplierManager({
 
         <button
           type="button"
-          onClick={() => signIn('google')}
+          onClick={startSignIn}
           className={styles.primaryBtn}
           style={{ margin: '1.25rem auto 0', padding: '0.8rem 1.5rem', fontSize: '0.9375rem' }}
         >

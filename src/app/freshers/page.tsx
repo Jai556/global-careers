@@ -5,6 +5,9 @@ import CurrencySync from '@/components/Currency/CurrencySync';
 import ResultsPagination from '@/components/Filters/ResultsPagination';
 import JobCard from '@/components/JobCard/JobCard';
 import Sky from '@/components/Sky/Sky';
+import CountryPicker from '@/components/Country/CountryPicker';
+import { ALL_COUNTRIES, countryInText, countryName, isCountryCode, isInCountry } from '@/lib/openTo';
+import { getViewerCountry, openToWhere } from '@/lib/openToServer';
 import { getRequestCurrencyContext } from '@/lib/currencyServer';
 import {
   FRESHER_VIEWS,
@@ -24,13 +27,20 @@ export const dynamic = 'force-dynamic';
 
 const PATH = '/freshers';
 const TITLE = 'Jobs for freshers and interns';
-const DESCRIPTION = 'Fresher jobs and internships in India and remote, newest first. Apply on the original listing.';
-/** Repeats are removed after loading, so this caps the list. There are about 50 matching jobs today. */
+const DESCRIPTION = 'Fresher jobs and internships for your country, newest first. Apply on the original listing.';
+/** Repeats are removed after loading, so this caps the list. */
 const MAX_JOBS = 500;
 
 const getCachedFresherJobs = unstable_cache(
-  async (view: FresherView, page: number) => {
-    const where = fresherWhere(view);
+  async (view: FresherView, page: number, code: string) => {
+    // Jobs the person can apply to, plus remote ones that do not say. Jobs for other places stay out.
+    const place = code
+      ? await openToWhere(
+          code,
+          (job, status) => view === 'local' ? isInCountry(job, code) : status === 'open' || (status === 'unknown' && job.remote_status === 'remote')
+        )
+      : {};
+    const where = { AND: [fresherWhere(view), place] };
     const orderBy = [{ posted_date: 'desc' as const }, { job_id: 'asc' as const }];
     const openings = withoutRepeats(
       await prisma.job.findMany({
@@ -68,12 +78,16 @@ export const metadata: Metadata = {
 
 export default async function FreshersPage({ searchParams }: { searchParams: Promise<JobSearchParams> }) {
   const query = await searchParams;
-  const view = getFresherView(query.show);
+  const viewerCountry = await getViewerCountry();
+  const code = isCountryCode(viewerCountry) ? viewerCountry : '';
+  const requested = getFresherView(query.show);
+  const view = requested === 'local' && !code ? 'all' : requested;
   const page = getResultsPage(query.page);
   const [{ count, jobs }, { currency, ratesToInr }] = await Promise.all([
-    getCachedFresherJobs(view, page),
+    getCachedFresherJobs(view, page, code),
     getRequestCurrencyContext()
   ]);
+  const labels: Record<FresherView, string> = { all: 'All', local: `In ${countryInText(code)}`, remote: 'Remote', interns: 'Internships' };
   const viewPath = (key: FresherView) => (key === 'all' ? PATH : `${PATH}?show=${key}`);
 
   return (
@@ -81,11 +95,14 @@ export default async function FreshersPage({ searchParams }: { searchParams: Pro
       title={TITLE}
       intro={
         <>
-          <p>In India and remote, newest first.</p>
+          <p>{code ? 'For people in your country, newest first.' : 'From every country, newest first.'}</p>
+          <div className={styles.country}>
+            <CountryPicker value={code || ALL_COUNTRIES} label="Your country" allowAll />
+          </div>
           <nav className={styles.views} aria-label="Choose jobs">
-            {(Object.keys(FRESHER_VIEWS) as FresherView[]).map(key => (
+            {FRESHER_VIEWS.filter(key => code || key !== 'local').map(key => (
               <Link key={key} href={viewPath(key)} scroll={false} aria-current={key === view ? 'page' : undefined}>
-                {FRESHER_VIEWS[key]}
+                {labels[key]}
               </Link>
             ))}
           </nav>
@@ -96,18 +113,22 @@ export default async function FreshersPage({ searchParams }: { searchParams: Pro
       {count > 0 && (
         <p className={styles.note}>
           <strong>{count.toLocaleString('en-US')} {count === 1 ? 'job' : 'jobs'}</strong>
-          {view !== 'india' && ' Some remote jobs only hire in one country, so check the location before you apply.'}
+          {code && view !== 'local' && ' Remote jobs that do not say who can apply are included, so check before you apply.'}
         </p>
       )}
       {jobs.length === 0 ? (
         <div className={styles.empty}>
-          <h2>{count > 0 ? 'There are no more jobs on this page' : 'No open jobs here right now'}</h2>
-          <Link href={count > 0 ? viewPath(view) : view === 'all' ? '/jobs' : PATH}>
-            {count > 0 ? 'Back to the first page' : view === 'all' ? 'Browse all open jobs' : 'See all fresher jobs'}
-          </Link>
+          <h2>{count > 0 ? 'There are no more jobs on this page' : `No fresher jobs here right now${code ? ` for ${countryName(code)}` : ''}`}</h2>
+          {count > 0 ? (
+            <Link href={viewPath(view)}>Back to the first page</Link>
+          ) : view !== 'all' ? (
+            <Link href={PATH}>See all fresher jobs</Link>
+          ) : (
+            <p>Choose “All countries” above, or <Link href="/jobs">browse every open job</Link>.</p>
+          )}
         </div>
       ) : (
-        jobs.map(job => <JobCard key={job.job_id} job={job} displayCurrency={currency} ratesToInr={ratesToInr} />)
+        jobs.map(job => <JobCard key={job.job_id} job={job} displayCurrency={currency} ratesToInr={ratesToInr} viewerCountry={code} />)
       )}
       {jobs.length > 0 && (
         <ResultsPagination

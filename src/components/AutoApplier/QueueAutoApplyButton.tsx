@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { signIn } from 'next-auth/react';
+import { openSignInPage } from '@/lib/auth/startSignIn';
 import { Bookmark, Check } from 'lucide-react';
 import { trackFunnelStep } from '@/lib/analytics/funnelClient';
 import { queueJobForUser } from '../../lib/autoApplyClient';
@@ -52,7 +52,7 @@ export default function QueueAutoApplyButton({
       await refreshActivity();
     } else if (result.needsAuth) {
       setStatus('idle');
-      signIn('google');
+      openSignInPage();
     } else {
       setStatus('error');
       setErrorMsg(result.error || 'Could not save job right now.');

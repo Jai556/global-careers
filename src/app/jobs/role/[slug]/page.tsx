@@ -11,6 +11,7 @@ import {
   type JobSearchParams
 } from '@/lib/jobSearch';
 import { getRequestCurrencyContext } from '@/lib/currencyServer';
+import { getViewerCountry } from '@/lib/openToServer';
 import LandingResultsView from '@/components/Seo/LandingResultsView';
 
 export const dynamic = 'force-dynamic';
@@ -82,9 +83,10 @@ export default async function RoleJobsPage({
   if (!role) notFound();
 
   const page = getResultsPage(query.page);
-  const [{ count, jobs }, { currency, ratesToInr }] = await Promise.all([
+  const [{ count, jobs }, { currency, ratesToInr }, viewerCountry] = await Promise.all([
     getCachedRoleJobs(role.slug, page),
-    getRequestCurrencyContext()
+    getRequestCurrencyContext(),
+    getViewerCountry()
   ]);
 
   return (
@@ -99,6 +101,7 @@ export default async function RoleJobsPage({
       searchParamsForPagination={query}
       displayCurrency={currency}
       ratesToInr={ratesToInr}
+      viewerCountry={viewerCountry}
     />
   );
 }

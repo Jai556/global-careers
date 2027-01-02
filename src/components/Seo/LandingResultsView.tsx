@@ -30,6 +30,7 @@ interface LandingResultsViewProps {
   searchParamsForPagination: JobSearchParams;
   displayCurrency?: DisplayCurrency;
   ratesToInr?: Record<string, number>;
+  viewerCountry?: string;
 }
 
 export default function LandingResultsView({
@@ -42,7 +43,8 @@ export default function LandingResultsView({
   jobs,
   searchParamsForPagination,
   displayCurrency,
-  ratesToInr
+  ratesToInr,
+  viewerCountry
 }: LandingResultsViewProps) {
   const interactiveSearchHref = buildJobsUrl(filterParams);
   const breadcrumbJsonLd = {
@@ -88,7 +90,7 @@ export default function LandingResultsView({
         </div>
       ) : (
         jobs.map(job => (
-          <JobCard key={job.job_id} job={job} displayCurrency={displayCurrency} ratesToInr={ratesToInr} />
+          <JobCard key={job.job_id} job={job} displayCurrency={displayCurrency} ratesToInr={ratesToInr} viewerCountry={viewerCountry} />
         ))
       )}
 

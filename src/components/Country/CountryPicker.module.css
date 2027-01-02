@@ -1,0 +1,29 @@
+.picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  max-width: 100%;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.picker select {
+  min-height: 44px;
+  width: 13rem;
+  max-width: 100%;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  /* iPhones zoom the page when a field has smaller text. */
+  font-size: 1rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.picker[aria-busy='true'] {
+  opacity: 0.65;
+}

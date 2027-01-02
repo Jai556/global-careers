@@ -136,12 +136,10 @@ describe('French "stage"', () => {
 });
 
 describe('/freshers', () => {
-  it('always asks for open jobs in the chosen place', () => {
-    for (const view of ['all', 'india', 'remote', 'interns'] as const) expect(fresherWhere(view).is_expired).toBe(false);
-    const place = (view: 'all' | 'india' | 'remote') => (fresherWhere(view).AND as object[])[0];
-    expect(place('india')).toEqual({ country: 'India' });
-    expect(place('remote')).toEqual({ remote_status: 'remote' });
-    expect(place('all')).toEqual({ OR: [{ country: 'India' }, { remote_status: 'remote' }] });
+  it('always asks for open jobs', () => {
+    for (const view of ['all', 'local', 'remote', 'interns'] as const) expect(fresherWhere(view).is_expired).toBe(false);
+    expect(fresherWhere('remote').remote_status).toBe('remote');
+    expect(fresherWhere('all').remote_status).toBeUndefined();
   });
 
   it('never matches a range by the last digit, like 10-12 years', () => {
@@ -149,7 +147,7 @@ describe('/freshers', () => {
   });
 
   it('falls back to all jobs for an unknown choice', () => {
-    expect(getFresherView('india')).toBe('india');
+    expect(getFresherView('local')).toBe('local');
     for (const value of [undefined, 'x', 'toString', ['india']]) expect(getFresherView(value)).toBe('all');
   });
 

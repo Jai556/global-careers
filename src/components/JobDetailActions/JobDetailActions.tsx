@@ -5,6 +5,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { trackFunnelStep } from '@/lib/analytics/funnelClient';
 import { useUserActivity } from '../../context/UserActivityContext';
 import QueueAutoApplyButton from '../AutoApplier/QueueAutoApplyButton';
+import ShareJobButton from '../Share/ShareJobButton';
 import styles from './JobDetailActions.module.css';
 
 interface JobDetailActionsProps {
@@ -50,6 +51,7 @@ export default function JobDetailActions({
         Apply on source <ArrowUpRight size={18} aria-hidden="true" />
       </a>
       <QueueAutoApplyButton company={companyName} title={jobTitle} url={applicationUrl} jobId={jobId} className={styles.save} />
+      <ShareJobButton jobId={jobId} jobTitle={jobTitle} companyName={companyName} className={styles.save} />
     </div>
   );
 }

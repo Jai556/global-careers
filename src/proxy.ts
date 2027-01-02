@@ -19,7 +19,7 @@ export function applySecurityHeaders(response: NextResponse): NextResponse {
 
 export const proxy = auth((req) => {
   if (req.nextUrl.pathname.startsWith('/dashboard') && !req.auth) {
-    const signInUrl = new URL('/api/auth/signin', req.url);
+    const signInUrl = new URL('/signin', req.url);
     signInUrl.searchParams.set('callbackUrl', `${req.nextUrl.pathname}${req.nextUrl.search}`);
     return applySecurityHeaders(NextResponse.redirect(signInUrl));
   }

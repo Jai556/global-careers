@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { signIn, useSession } from 'next-auth/react';
+import { useSession } from 'next-auth/react';
 import { Bell, BellOff, Bookmark, ExternalLink, Trash2 } from 'lucide-react';
+import { startSignIn } from '@/lib/auth/startSignIn';
 import { useCurrency } from '@/context/CurrencyContext';
 import { buildActiveFilterChips, buildJobsUrl, type JobSearchParams } from '@/lib/jobSearch';
 
@@ -24,6 +25,7 @@ export default function SavedSearchesPanel() {
 
   const [items, setItems] = useState<SavedSearchItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [emailReady, setEmailReady] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export default function SavedSearchesPanel() {
         .then(res => (res.ok ? res.json() : Promise.reject(new Error('unavailable'))))
         .then(data => {
           if (request.signal.aborted) return;
+          setEmailReady(data.emailAlerts === true);
           const serverItems: SavedSearchItem[] = Array.isArray(data.savedSearches) ? data.savedSearches : [];
           if (data.persisted === false) {
             try {
@@ -74,7 +77,12 @@ export default function SavedSearchesPanel() {
 
   const handleToggleAlert = async (item: SavedSearchItem) => {
     if (!isAuthenticated || item.id.startsWith('guest_')) {
-      setNotice('Sign in with Google to enable opt-in alerts synced to your account.');
+      setNotice('Sign in with Google to get email alerts.');
+      return;
+    }
+
+    if (!emailReady && !item.alertsEnabled) {
+      setNotice('Email alerts are not available yet. Your search is saved.');
       return;
     }
 
@@ -95,13 +103,13 @@ export default function SavedSearchesPanel() {
         setItems(prev =>
           prev.map(s => (s.id === item.id ? { ...s, alertsEnabled: item.alertsEnabled } : s))
         );
-        setNotice('Could not update alert opt-in preference.');
+        setNotice('Could not change your email alert. Please try again.');
       }
     } catch {
       setItems(prev =>
         prev.map(s => (s.id === item.id ? { ...s, alertsEnabled: item.alertsEnabled } : s))
       );
-      setNotice('Could not update alert opt-in preference.');
+      setNotice('Could not change your email alert. Please try again.');
     }
   };
 
@@ -134,7 +142,7 @@ export default function SavedSearchesPanel() {
 
   return (
     <section
-      aria-label="Saved searches and opt-in alerts"
+      aria-label="Saved searches and email alerts"
       style={{
         background: 'var(--surface)',
         border: '1px solid var(--line)',
@@ -147,10 +155,10 @@ export default function SavedSearchesPanel() {
         <div>
           <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
             <Bookmark size={18} color="var(--link)" />
-            Saved Searches &amp; Opt-In Alerts
+            Saved searches and email alerts
           </h3>
           <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: 'var(--ink-2)' }}>
-            Alerts always start <strong>OFF</strong>. Notifications only send if you explicitly opt in on a saved search or in alert preferences.
+            Email alerts start <strong>off</strong>. Turn one on to get new jobs for that search, at most one email a day. Every email has an unsubscribe link.
           </p>
         </div>
         <Link
@@ -174,10 +182,10 @@ export default function SavedSearchesPanel() {
 
       {!isAuthenticated && (
         <div style={{ marginTop: '0.85rem', padding: '0.75rem 0.9rem', borderRadius: '10px', background: 'var(--surface-2)', border: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.875rem', color: 'var(--ink-2)' }}>
-          <span>Sign in to sync saved searches across devices and opt into Telegram job alerts.</span>
+          <span>Sign in to sync saved searches across devices and get email alerts.</span>
           <button
             type="button"
-            onClick={() => signIn('google')}
+            onClick={startSignIn}
             style={{
               background: 'var(--btn)',
               color: 'var(--on-btn)',
@@ -265,10 +273,10 @@ export default function SavedSearchesPanel() {
                       fontWeight: 600,
                       cursor: 'pointer'
                     }}
-                    title="Opt in or out of notifications for this saved search"
+                    title="Turn email alerts on or off for this saved search"
                   >
                     {optedIn ? <Bell size={14} /> : <BellOff size={14} />}
-                    {optedIn ? 'Alerts: Opted in' : 'Alerts: Off'}
+                    {optedIn ? 'Email alerts: on' : 'Email alerts: off'}
                   </button>
 
                   <Link

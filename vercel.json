@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/sync-jobs/adzuna",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/cron/email-alerts",
+      "schedule": "0 7 * * *"
     }
   ]
 }

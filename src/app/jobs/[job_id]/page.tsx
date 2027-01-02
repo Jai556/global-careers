@@ -15,6 +15,9 @@ import {
   formatUtcShortDate,
   structureJobDescription
 } from '@/lib/jobDisplay';
+import CountryPicker from '@/components/Country/CountryPicker';
+import { isCountryCode, openToLabel, openToWithNote } from '@/lib/openTo';
+import { getViewerCountry } from '@/lib/openToServer';
 import { getRequestCurrencyContext } from '@/lib/currencyServer';
 import CurrencySync from '@/components/Currency/CurrencySync';
 import { JobDetailHighlightPay } from '@/components/Compensation/CompensationDisplay';
@@ -55,8 +58,9 @@ export default async function JobDetailPage({
   await connection();
   const { job_id } = await params;
 
-  const [{ currency, ratesToInr }, jobRaw] = await Promise.all([
+  const [{ currency, ratesToInr }, viewerCountry, jobRaw] = await Promise.all([
     getRequestCurrencyContext(),
+    getViewerCountry(),
     getJob(job_id)
   ]);
 
@@ -95,6 +99,7 @@ export default async function JobDetailPage({
     ['Posted', postedDate],
     ['Last seen', verifiedDate]
   ].filter(([, value]) => Boolean(value));
+  const open = isCountryCode(viewerCountry) ? openToWithNote(job, viewerCountry, locationTrust.eligibilityNote) : null;
   const note = locationTrust.eligibilityNote || locationTrust.workMode.conflictNote;
 
   return (
@@ -119,6 +124,14 @@ export default async function JobDetailPage({
             <span className={styles.location}>
               <MapPin size={17} aria-hidden="true" /> {locationTrust.displayLocation}
             </span>
+          </div>
+          <div className={styles.openTo}>
+            {open && (
+              <p>
+                <strong className={styles[open.status]}>{openToLabel(open.status, viewerCountry)}</strong> {open.reason}
+              </p>
+            )}
+            <CountryPicker value={viewerCountry} label="Your country" />
           </div>
           <JobDetailHighlightPay job={job} displayCurrency={currency} ratesToInr={ratesToInr} styles={styles} />
           {job.salary_disclosed && payRanges.length > 0 && (

@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { MapPin, Briefcase, Clock, CheckCircle2, ArrowUpRight } from 'lucide-react';
+import { MapPin, Globe, Briefcase, Clock, CheckCircle2, ArrowUpRight } from 'lucide-react';
 import type { Job } from '../../types/job';
 import { formatDisclosedCompensation } from '@/lib/compensation';
 import { assessJobLocationTrust, formatUtcShortDate } from '@/lib/jobDisplay';
 import { experienceLabel, jobTypeLabel } from '@/lib/jobFacts';
+import { isCountryCode, openTo, openToLabel } from '@/lib/openTo';
 import { approvedSkills } from '@/lib/skills';
 import { trackFunnelStep } from '@/lib/analytics/funnelClient';
 import { useEffectiveCurrency } from '@/context/CurrencyContext';
@@ -26,15 +27,18 @@ interface JobCardProps {
   detailHref?: string;
   displayCurrency?: DisplayCurrency;
   ratesToInr?: Record<string, number>;
+  /** Shows whether people in this country can apply. */
+  viewerCountry?: string;
 }
 
-export default function JobCard({ job, detailHref, displayCurrency, ratesToInr }: JobCardProps) {
+export default function JobCard({ job, detailHref, displayCurrency, ratesToInr, viewerCountry }: JobCardProps) {
   const router = useRouter();
   const { addApplied } = useUserActivity();
   const [renderNowMs] = useState(() => Date.now());
   const { currency, ratesToInr: activeRates } = useEffectiveCurrency(displayCurrency, ratesToInr);
   const skills = approvedSkills(job.skills);
   const locationTrust = assessJobLocationTrust(job);
+  const openStatus = isCountryCode(viewerCountry) ? openTo(job, viewerCountry) : null;
   
   const {
     formattedSalary,
@@ -125,6 +129,12 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr }
           <MapPin size={16} className={styles.icon} />
           <span>{locationTrust.displayLocation}</span>
         </div>
+        {openStatus && (
+          <div className={`${styles.detailItem} ${styles[openStatus]}`}>
+            <Globe size={16} className={styles.icon} />
+            <span>{openToLabel(openStatus, viewerCountry!)}</span>
+          </div>
+        )}
         {locationTrust.eligibilityNote && (
           <div className={styles.eligibilityNote}>
             {locationTrust.eligibilityNote}
