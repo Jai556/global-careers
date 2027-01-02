@@ -1,6 +1,7 @@
 "use client";
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useState, useRef, useEffect } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { handleStaleUnauthorized } from '@/lib/auth/clearStaleSession';
@@ -27,6 +28,7 @@ import {
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  const isHome = usePathname() === '/';
   const menuRef = useRef<HTMLDivElement>(null);
   const { data: session, status } = useSession();
   const { currency, setCurrency } = useCurrency();
@@ -57,7 +59,7 @@ export default function Header() {
   }, [status, email]);
 
   return (
-    <header className={styles.header}>
+    <header className={`${styles.header} ${isHome ? styles.home : ''}`}>
       <div className={styles.container}>
         <div className={styles.logo}>
           <Link href="/" style={{ gap: '0.55rem' }}>
@@ -71,7 +73,7 @@ export default function Header() {
             <Building size={18} />
             <span>Companies</span>
           </Link>
-          <Link href="/jobs" className={styles.navLink}>
+          <Link href="/jobs" className={`${styles.navLink} ${styles.jobsNavLink}`}>
             <Search size={18} />
             <span>Find Jobs</span>
           </Link>
@@ -206,7 +208,7 @@ export default function Header() {
                     >
                       <LogIn size={16} /> Sign in with Google
                     </button>
-                    <div style={{ padding: '0.25rem 1rem 0.65rem', fontSize: '0.72rem', color: '#64748b', lineHeight: 1.35 }}>
+                    <div className={styles.dropdownNote}>
                       Registering accepts our Terms of Service, Privacy Policy &amp; AI Career Assistant.
                     </div>
                   </>

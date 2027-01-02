@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import styles from './WaterEffect.module.css';
 
 interface Ripple {
@@ -10,6 +11,8 @@ interface Ripple {
 }
 
 export default function WaterEffect() {
+  // The home page is dragged and clicked constantly, so it stays silent.
+  const isHome = usePathname() === '/';
   const [ripples, setRipples] = useState<Ripple[]>([]);
   
   // Play droplet sound using Web Audio API
@@ -41,6 +44,7 @@ export default function WaterEffect() {
   };
 
   useEffect(() => {
+    if (isHome) return;
     const handleClick = (e: MouseEvent) => {
       playDropletSound();
       
@@ -60,7 +64,7 @@ export default function WaterEffect() {
 
     document.addEventListener('click', handleClick);
     return () => document.removeEventListener('click', handleClick);
-  }, []);
+  }, [isHome]);
 
   return (
     <div className={styles.rippleContainer}>

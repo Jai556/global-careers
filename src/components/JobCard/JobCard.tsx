@@ -19,9 +19,11 @@ interface JobCardProps {
   detailHref?: string;
   displayCurrency?: DisplayCurrency;
   ratesToInr?: Record<string, number>;
+  /** "orbit" is the open, dark row used on the home page. */
+  variant?: 'card' | 'orbit';
 }
 
-export default function JobCard({ job, detailHref, displayCurrency, ratesToInr }: JobCardProps) {
+export default function JobCard({ job, detailHref, displayCurrency, ratesToInr, variant = 'card' }: JobCardProps) {
   const { addApplied } = useUserActivity();
   const [renderNowMs] = useState(() => Date.now());
   const { currency, ratesToInr: activeRates } = useEffectiveCurrency(displayCurrency, ratesToInr);
@@ -51,7 +53,7 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr }
   };
 
   return (
-    <div className={styles.card}>
+    <div className={variant === 'orbit' ? styles.orbit : styles.card}>
       <div className={styles.header}>
         <div className={styles.titleSection}>
           <Link href={detailHref ?? `/jobs/${job.job_id}`} className={styles.titleLink} prefetch={false}>
@@ -96,7 +98,7 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr }
           <span>{locationTrust.displayLocation}</span>
         </div>
         {locationTrust.eligibilityNote && (
-          <div style={{ fontSize: '0.78rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', padding: '0.28rem 0.55rem', borderRadius: '6px' }}>
+          <div className={styles.eligibilityNote}>
             {locationTrust.eligibilityNote}
           </div>
         )}
@@ -107,7 +109,7 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr }
         </div>
 
         <div className={styles.salarySection}>
-          <span className={styles.salaryMain}>{formattedSalary || 'Pay undisclosed'}</span>
+          <span className={`${styles.salaryMain} ${formattedSalary ? '' : styles.salaryUndisclosed}`}>{formattedSalary || 'Pay undisclosed'}</span>
           {period && formattedSalary && <span className={styles.salaryPeriod}>/ {period}</span>}
           {periodUnverified && formattedSalary && <span className={styles.salaryPeriod}>(period unverified)</span>}
           {formattedEquivalent && <span className={styles.salaryConverted}>(Approx. {formattedEquivalent})</span>}

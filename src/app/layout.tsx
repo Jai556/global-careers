@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata, Viewport } from 'next';
+import { Host_Grotesk } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 import Header from '../components/Header/Header';
@@ -7,6 +8,8 @@ import { UserActivityProvider } from '../context/UserActivityContext';
 import { CurrencyProvider } from '../context/CurrencyContext';
 import WaterEffect from '../components/Effects/WaterEffect';
 import AuthSessionProvider from '../components/Auth/AuthSessionProvider';
+
+const orbitFont = Host_Grotesk({ subsets: ['latin'], variable: '--font-orbit' });
 
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -68,7 +71,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en">
+    <html lang="en" className={orbitFont.variable}>
       <body>
         <script
           type="application/ld+json"
@@ -82,23 +85,12 @@ export default function RootLayout({
               <main>
                 {children}
               </main>
-              <footer style={{
-                borderTop: '1px solid #e2e8f0',
-                padding: '1.25rem 1.5rem',
-                marginTop: '3rem',
-                textAlign: 'center',
-                fontSize: '0.84rem',
-                color: '#64748b',
-                display: 'flex',
-                justifyContent: 'center',
-                gap: '1.5rem',
-                flexWrap: 'wrap'
-              }}>
+              <footer className="site-footer">
                 <span>Global Careers</span>
-                <Link href="/contact" style={{ color: '#0284c7', textDecoration: 'none', fontWeight: 500 }}>Contact &amp; Report Bug</Link>
-                <a href="mailto:praveen13112004@gmail.com" style={{ color: '#0284c7', textDecoration: 'none', fontWeight: 500 }}>praveen13112004@gmail.com</a>
-                <Link href="/privacy" style={{ color: '#0284c7', textDecoration: 'none', fontWeight: 500 }}>Privacy Policy</Link>
-                <Link href="/terms" style={{ color: '#0284c7', textDecoration: 'none', fontWeight: 500 }}>Terms of Service</Link>
+                <Link href="/contact">Contact &amp; Report Bug</Link>
+                <a href="mailto:praveen13112004@gmail.com">praveen13112004@gmail.com</a>
+                <Link href="/privacy">Privacy Policy</Link>
+                <Link href="/terms">Terms of Service</Link>
               </footer>
             </UserActivityProvider>
           </CurrencyProvider>

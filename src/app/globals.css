@@ -88,3 +88,39 @@ select {
   white-space: nowrap;
   border-width: 0;
 }
+
+.site-footer {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin-top: 3rem;
+  padding: 1.25rem 1.5rem;
+  border-top: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.site-footer a {
+  color: #0284c7;
+  font-weight: 500;
+}
+
+/* The home page is set at night, so the shared page frame follows it there. */
+html:has(.orbit-home),
+body:has(.orbit-home) {
+  background-color: #050a1a;
+}
+
+body:has(.orbit-home) .site-footer {
+  margin-top: 0;
+  padding-block: 2rem;
+  border-color: #8fb6ff33;
+  color: #9fb4e0;
+  font-family: var(--font-orbit), var(--font-family-sans);
+}
+
+body:has(.orbit-home) .site-footer a {
+  color: #c3d3f5;
+}

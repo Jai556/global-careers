@@ -312,8 +312,14 @@
 }
 
 @media (max-width: 480px) {
-  .companiesNavLink {
+  .companiesNavLink,
+  .jobsNavLink,
+  .signInBtn svg {
     display: none;
+  }
+
+  .currencySelect {
+    max-width: 84px;
   }
 
   .logo {
@@ -333,5 +339,89 @@
 
   .userName {
     display: none;
+  }
+}
+
+.dropdownNote {
+  padding: 0.25rem 1rem 0.65rem;
+  color: #64748b;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+/* Night version, used over the globe on the home page. */
+.home {
+  --color-primary: #ffffff;
+  --color-accent: #8fb6ff;
+  --color-text-secondary: #d5e0fa;
+  --color-border: #8fb6ff33;
+  --color-background-alt: #ffffff14;
+  border-bottom-color: transparent;
+  background-color: #03060fd9;
+  box-shadow: none;
+  font-family: var(--font-orbit), var(--font-family-sans);
+  backdrop-filter: blur(14px);
+}
+
+.home .container {
+  max-width: 1400px;
+  padding-inline: max(5vw, 18px);
+}
+
+.home .currencySelect,
+.home .userBadge,
+.home .signOutBtn {
+  border-color: #8fb6ff59;
+  background: #0b1836;
+  color: #ffffff;
+  font-family: inherit;
+}
+
+.home .currencySelect {
+  color-scheme: dark;
+}
+
+.home .currencySelect:hover,
+.home .userBadge:hover,
+.home .signOutBtn:hover {
+  border-color: #ffc48f;
+}
+
+.home .dropdownMenu {
+  background-color: #0b1836;
+}
+
+.home .dropdownUserHeader {
+  background: #122350;
+}
+
+.home .dropdownUserEmail,
+.home .dropdownNote {
+  color: #c3d3f5;
+}
+
+.home .dropdownItem {
+  font-family: inherit;
+}
+
+.home .dropdownSignOut {
+  color: #ffa8a0;
+}
+
+.home .dropdownSignOut:hover {
+  background-color: #ffffff14;
+  color: #ffc9c4;
+}
+
+.home a:focus-visible,
+.home button:focus-visible,
+.home select:focus-visible {
+  outline: 2px solid #ffc48f;
+  outline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+  .home .container {
+    padding-inline: 14px;
   }
 }

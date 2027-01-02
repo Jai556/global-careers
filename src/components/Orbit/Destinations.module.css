@@ -1,0 +1,39 @@
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1em 0.55em;
+  list-style: none;
+  font-size: clamp(2.1rem, 5.6vw, 5.1rem);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1.12;
+}
+
+.list a {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  color: #fff;
+  transition: color 0.25s ease;
+}
+
+.list time {
+  min-width: 2.7rem;
+  margin-top: 0.75em;
+  color: #9fb4e0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.list a:hover,
+.list a:focus-visible {
+  color: #ffc48f;
+}
+
+@media (hover: hover) {
+  .list:has(a:hover) a:not(:hover) {
+    color: #6f86b8;
+  }
+}

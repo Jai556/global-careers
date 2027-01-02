@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import { unstable_cache } from 'next/cache';
-import { Search } from 'lucide-react';
-import CountryGrid from '../components/CountryGrid/CountryGrid';
+import type { Prisma } from '@prisma/client';
+import { ArrowUpRight, Search } from 'lucide-react';
+import OrbitGlobe, { type OrbitPin } from '@/components/Orbit/OrbitGlobe';
+import Destinations from '@/components/Orbit/Destinations';
+import { locateJob } from '@/components/Orbit/places';
 import JobCard from '../components/JobCard/JobCard';
 import CurrencySync from '@/components/Currency/CurrencySync';
 import { prisma } from '../lib/prisma';
@@ -51,134 +54,164 @@ const getCachedHomeJobs = unstable_cache(
   { revalidate: 300 }
 );
 
+const PIN_SELECT = {
+  job_id: true,
+  job_title: true,
+  company_name: true,
+  country: true,
+  city: true,
+  salary_disclosed: true,
+  salary_min: true,
+  salary_max: true,
+  salary_currency: true,
+  salary_period: true,
+  salary_inr_min: true,
+  salary_inr_max: true
+} as const satisfies Prisma.JobSelect;
+
+type PinJob = Prisma.JobGetPayload<{ select: typeof PIN_SELECT }>;
+
+/** The newest engineering role in each country, for the globe. */
+const getCachedCountryJobs = unstable_cache(
+  async () => {
+    const rows = await Promise.all(
+      COUNTRIES.map(({ name }) =>
+        prisma.job.findFirst({
+          where: {
+            is_expired: false,
+            country: name,
+            OR: [
+              { job_title: { contains: 'engineer', mode: 'insensitive' } },
+              { job_title: { contains: 'developer', mode: 'insensitive' } }
+            ]
+          },
+          orderBy: { posted_date: 'desc' },
+          select: PIN_SELECT
+        })
+      )
+    );
+    return rows.filter((row): row is PinJob => row !== null);
+  },
+  ['home-globe-jobs'],
+  { revalidate: 900 }
+);
+
+/** One pin per position, so jobs in the same city never stack on top of each other. */
+function buildPins(jobs: PinJob[]): OrbitPin[] {
+  const pins = new Map<string, OrbitPin>();
+  for (const job of jobs) {
+    const country = COUNTRIES.find(c => c.name === job.country);
+    const spot = country ? locateJob(job.city, country) : null;
+    if (!spot || pins.has(spot.at.join())) continue;
+    pins.set(spot.at.join(), {
+      id: job.job_id,
+      title: job.job_title,
+      company: job.company_name,
+      place: spot.place,
+      at: spot.at,
+      pay: {
+        salary_disclosed: job.salary_disclosed,
+        salary_min: job.salary_min,
+        salary_max: job.salary_max,
+        salary_currency: job.salary_currency,
+        salary_period: job.salary_period,
+        salary_inr_min: job.salary_inr_min,
+        salary_inr_max: job.salary_inr_max
+      }
+    });
+  }
+  return [...pins.values()];
+}
+
 export default async function Home() {
-  const [{ recentJobs, highPayingJobs }, { currency, ratesToInr }] = await Promise.all([
+  const [{ recentJobs, highPayingJobs }, countryJobs, { currency, ratesToInr }] = await Promise.all([
     getCachedHomeJobs(),
+    // The globe still works without pins, so a failed lookup must not take the page down.
+    getCachedCountryJobs().catch(() => []),
     getRequestCurrencyContext()
   ]);
+  const pins = buildPins([...highPayingJobs, ...countryJobs]);
   const highPayHeading =
     currency === 'INR'
-      ? 'High-Paying Roles (₹30 LPA+)'
-      : 'High-Paying Disclosed Roles';
+      ? 'High-paying roles (₹30 LPA+)'
+      : 'High-paying disclosed roles';
 
   return (
-    <div className="container">
+    <div className={`orbit-home ${styles.page}`}>
       <CurrencySync initialCurrency={currency} ratesToInr={ratesToInr} />
-      {/* Hero Section */}
+
       <section className={styles.hero}>
+        <OrbitGlobe pins={pins} displayCurrency={currency} ratesToInr={ratesToInr} />
         <div className={styles.heroContent}>
-          <h1 className={styles.heroTitle}>Global &amp; Startup Tech Jobs — Verified in Your Currency</h1>
-          <p className={styles.heroSubtitle}>
-            Built for software engineers, graduates, and interns worldwide comparing verified remote,
-            visa-friendly, and relocation roles — with source-checked location eligibility, automatic local-currency pay conversions, and direct employer apply links.
+          <h1>Work anywhere on Earth.</h1>
+          <p>
+            Source-checked tech and startup jobs in {COUNTRIES.length} countries, with disclosed pay shown in your currency.
           </p>
+          <form action="/jobs" className={styles.search}>
+            <Search size={20} aria-hidden="true" />
+            <input type="text" name="skill" aria-label="Search jobs" placeholder="Job title, skill or company" />
+            <button type="submit">Search</button>
+          </form>
+        </div>
+      </section>
 
-          <div className={styles.searchContainer}>
-            <form action="/jobs" className={styles.searchForm}>
-              <Search className={styles.searchIcon} size={20} />
-              <input
-                type="text"
-                name="skill"
-                placeholder="Job title, skill (e.g. Python, React), or company..."
-                className={styles.searchInput}
-              />
-              <button type="submit" className={styles.searchButton}>
-                Search Jobs
-              </button>
-            </form>
+      <section className={styles.band}>
+        <div className={styles.heading}>
+          <h2>Recently added</h2>
+          <Link href="/jobs">View all jobs</Link>
+        </div>
+        {recentJobs.map(job => (
+          <JobCard key={`recent-${job.job_id}`} job={job} displayCurrency={currency} ratesToInr={ratesToInr} variant="orbit" />
+        ))}
+      </section>
+
+      <section className={styles.band}>
+        <div className={styles.heading}>
+          <h2>{highPayHeading}</h2>
+          <Link href="/jobs?minSalary=3000000">View all high-paying</Link>
+        </div>
+        {highPayingJobs.map(job => (
+          <JobCard key={`high-${job.job_id}`} job={job} displayCurrency={currency} ratesToInr={ratesToInr} variant="orbit" />
+        ))}
+      </section>
+
+      <div className={styles.horizon}>
+        <section className={styles.band}>
+          <div className={styles.heading}>
+            <h2>Where do you want to work?</h2>
           </div>
+          <Destinations />
+        </section>
 
-          <div className={styles.popularTags}>
-            <span>Browse live tracks:</span>
-            <Link href="/jobs/role/python-backend-engineer">Python Backend</Link>
-            <Link href="/jobs/role/graduate-fresher-software-jobs">Graduate / Fresher</Link>
-            <Link href="/jobs/role/visa-sponsorship-tech-jobs">Visa Sponsored</Link>
-            <Link href="/jobs/role/startup-software-jobs">Startups</Link>
-            <Link href="/jobs/role/remote-software-jobs">Remote Only</Link>
-            <Link href="/jobs/country/germany">Germany</Link>
-            <Link href="/jobs/country/japan">Japan</Link>
+        <section className={styles.band}>
+          <div className={styles.heading}>
+            <h2>Browse by role</h2>
+            <Link href="/jobs">All filters</Link>
           </div>
-        </div>
-      </section>
-
-      <CountryGrid />
-
-      <section className={styles.jobSection} aria-label="Explore by role and hiring country">
-        <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Explore Live Role &amp; Country Tracks</h2>
-          <Link href="/jobs" className={styles.viewAll}>All filters →</Link>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
-          {SEO_ROLE_LANDINGS.map(role => (
-            <Link
-              key={role.slug}
-              href={`/jobs/role/${role.slug}`}
-              style={{
-                background: '#ffffff',
-                border: '1px solid #cbd5e1',
-                borderRadius: '999px',
-                padding: '0.42rem 0.85rem',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                color: '#0f172a'
-              }}
-            >
-              {role.title}
-            </Link>
-          ))}
-          {COUNTRIES.map(c => (
-            <Link
-              key={c.slug}
-              href={`/jobs/country/${c.slug}`}
-              style={{
-                background: '#f8fafc',
-                border: '1px solid #cbd5e1',
-                borderRadius: '999px',
-                padding: '0.42rem 0.85rem',
-                fontSize: '0.85rem',
-                fontWeight: 500,
-                color: '#334155'
-              }}
-            >
-              {c.name} Jobs
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className={styles.jobSection}>
-        <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Recently Added</h2>
-          <Link href="/jobs" className={styles.viewAll}>View all →</Link>
-        </div>
-        <div className={styles.jobList}>
-          {recentJobs.map(job => (
-            <JobCard
-              key={`recent-${job.job_id}`}
-              job={job}
-              displayCurrency={currency}
-              ratesToInr={ratesToInr}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section className={styles.jobSection}>
-        <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>{highPayHeading}</h2>
-          <Link href="/jobs?minSalary=3000000" className={styles.viewAll}>View all →</Link>
-        </div>
-        <div className={styles.jobList}>
-          {highPayingJobs.map(job => (
-            <JobCard
-              key={`high-${job.job_id}`}
-              job={job}
-              displayCurrency={currency}
-              ratesToInr={ratesToInr}
-            />
-          ))}
-        </div>
-      </section>
+          <ul className={styles.roles}>
+            {SEO_ROLE_LANDINGS.map(role => (
+              <li key={role.slug}>
+                <Link href={`/jobs/role/${role.slug}`}>
+                  {role.title}
+                  <ArrowUpRight size={24} aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link href="/jobs?startup=true">
+                High-Growth Startups
+                <ArrowUpRight size={24} aria-hidden="true" />
+              </Link>
+            </li>
+            <li>
+              <Link href="/companies">
+                Companies hiring now
+                <ArrowUpRight size={24} aria-hidden="true" />
+              </Link>
+            </li>
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }

@@ -1,206 +1,228 @@
+.page {
+  background: #050a1a;
+  color: #fff;
+  font-family: var(--font-orbit), var(--font-family-sans);
+}
+
+.page a:focus-visible,
+.page button:focus-visible {
+  outline: 2px solid #ffc48f;
+  outline-offset: 3px;
+}
+
 .hero {
-  padding: 5rem 0 3rem;
-  text-align: center;
+  position: relative;
+  height: 100svh;
+  min-height: 760px;
+  margin-top: -70px;
+  padding: calc(70px + 4.5vh) max(5vw, 18px) 0;
 }
 
 .heroContent {
-  max-width: 800px;
+  position: relative;
+  text-align: center;
+  pointer-events: none;
+}
+
+.heroContent h1 {
+  max-width: 7.2em;
   margin: 0 auto;
+  font-size: clamp(3.1rem, min(8.2vw, 14vh), 7.75rem);
+  font-weight: 500;
+  letter-spacing: -0.06em;
+  line-height: 0.92;
+  text-wrap: balance;
 }
 
-.heroTitle {
-  font-size: 3.5rem;
-  font-weight: 800;
-  line-height: 1.1;
-  color: var(--color-primary);
-  margin-bottom: 1.5rem;
-  letter-spacing: -1px;
+.heroContent p {
+  max-width: 50ch;
+  margin: 1.35rem auto 1.6rem;
+  color: #c3d3f5;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 
-.heroSubtitle {
-  font-size: 1.25rem;
-  color: var(--color-text-secondary);
-  margin-bottom: 3rem;
-  line-height: 1.6;
-}
-
-.searchContainer {
-  max-width: 600px;
-  margin: 0 auto 1.5rem;
-}
-
-.searchForm {
+.search {
   display: flex;
   align-items: center;
-  background: var(--color-white);
-  border: 1px solid var(--color-border);
-  border-radius: 50px;
-  padding: 0.5rem;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
-  transition: box-shadow 0.2s, border-color 0.2s;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 6px 6px 6px 20px;
+  border: 1px solid #8fb6ff66;
+  border-radius: 18px;
+  background: #0b1836e6;
+  color: #b6c7ea;
+  pointer-events: auto;
+  transition: border-color 0.2s;
 }
 
-.searchForm:focus-within {
-  border-color: var(--color-accent);
-  box-shadow: 0 4px 20px rgba(37, 99, 235, 0.1);
+.search:focus-within {
+  border-color: #ffc48f;
 }
 
-.searchIcon {
-  color: var(--color-text-muted);
-  margin-left: 1rem;
-}
-
-.searchInput {
+.search input {
   flex: 1;
-  border: none;
-  padding: 0.75rem 1rem;
-  font-size: 1.05rem;
-  outline: none;
-  background: transparent;
-  color: var(--color-text-primary);
+  min-width: 0;
+  height: 54px;
+  padding: 0 14px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 1.0625rem;
 }
 
-.searchButton {
-  background-color: var(--color-primary);
-  color: var(--color-white);
-  border: none;
-  padding: 0.8rem 1.5rem;
-  border-radius: 50px;
+.search input::placeholder {
+  color: #b6c7ea;
+}
+
+.search button {
+  height: 54px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 13px;
+  background: #fff;
+  color: #050b1d;
+  font: inherit;
   font-weight: 600;
-  font-size: 1rem;
-  cursor: pointer;
   transition: background-color 0.2s;
 }
 
-.searchButton:hover {
-  background-color: var(--color-primary-hover);
+.search button:hover {
+  background: #ffd9b5;
 }
 
-.popularTags {
+.band {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: clamp(3rem, 6vw, 6rem) max(5vw, 18px) 0;
+}
+
+.band:last-child {
+  padding-bottom: clamp(3rem, 6vw, 6rem);
+}
+
+/* A second planet edge rises behind the country and role links. */
+.horizon {
+  position: relative;
+  margin-top: clamp(4rem, 8vw, 8rem);
+  padding-top: clamp(6rem, 14vw, 16rem);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.horizon::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: clamp(50px, 7vw, 110px);
+  left: 50%;
+  width: max(300vw, 1500px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(#12378f, #0a1d52 9%, #050a1a 30%);
+  box-shadow: 0 -1px 2px #dbe9ff, 0 -6px 34px #5b93ffcc, 0 -24px 120px #2a5fe080, inset 0 3px 10px #cfe2ff, inset 0 18px 70px #4d86ff99;
+  transform: translateX(-50%);
+}
+
+.heading {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 1rem;
-  font-size: 0.9rem;
-  color: var(--color-text-muted);
   flex-wrap: wrap;
-}
-
-.popularTags a {
-  background-color: var(--color-background-alt);
-  padding: 0.3rem 0.8rem;
-  border-radius: 20px;
-  transition: all 0.2s;
-}
-
-.popularTags a:hover {
-  background-color: var(--color-border);
-  color: var(--color-primary);
-}
-
-.demoNotice {
-  background-color: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #92400e;
-  padding: 1rem;
-  border-radius: 8px;
-  text-align: center;
-  margin-bottom: 2rem;
-  font-size: 0.95rem;
-}
-
-.jobSection {
-  margin: 4rem 0;
-}
-
-.sectionHeader {
-  display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 2rem;
-  border-bottom: 1px solid var(--color-border-light);
-  padding-bottom: 1rem;
+  gap: 0.5rem 2rem;
+  margin-bottom: 1.5rem;
 }
 
-.sectionTitle {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--color-primary);
-}
-
-.viewAll {
-  color: var(--color-accent);
+.heading h2 {
+  font-size: clamp(1.75rem, 3vw, 2.75rem);
   font-weight: 500;
-  font-size: 0.95rem;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
 }
 
-.viewAll:hover {
+.heading a {
+  color: #ffc48f;
+  font-weight: 500;
+}
+
+.heading a:hover {
   text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
-.jobList {
+.roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(2rem, 5vw, 5rem);
+  list-style: none;
+}
+
+.roles a {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
   gap: 1rem;
+  padding: 1.15rem 0;
+  border-top: 1px solid #8fb6ff33;
+  font-size: clamp(1.1rem, 1.7vw, 1.5rem);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  transition: color 0.2s, padding 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
-@media (max-width: 1024px) {
-  .hero {
-    padding: 3.5rem 0 2.5rem;
-  }
+.roles svg {
+  flex: none;
+  color: #8fb6ff;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
 
-  .heroTitle {
-    font-size: 2.75rem;
-  }
+.roles a:hover {
+  padding-left: 0.6rem;
+  color: #ffc48f;
+}
+
+.roles a:hover svg {
+  transform: translate(3px, -3px);
 }
 
 @media (max-width: 768px) {
   .hero {
-    padding: 2.5rem 0 2rem;
+    min-height: 700px;
+    margin-top: -58px;
+    padding-top: calc(58px + 2vh);
   }
 
-  .heroTitle {
-    font-size: 2rem;
-    margin-bottom: 1rem;
-  }
-
-  .heroSubtitle {
-    font-size: 1rem;
-    margin-bottom: 1.75rem;
-  }
-
-  .searchForm {
-    flex-direction: column;
-    border-radius: 12px;
-    padding: 0.75rem;
-    gap: 0.75rem;
-  }
-
-  .searchInput {
-    width: 100%;
-    padding: 0.6rem 0.5rem;
+  .heroContent p {
+    margin: 1rem auto 1.25rem;
     font-size: 1rem;
   }
 
-  .searchIcon {
-    display: none;
+  .search {
+    padding-left: 14px;
+    border-radius: 16px;
   }
 
-  .searchButton {
-    width: 100%;
-    border-radius: 8px;
+  .search input {
+    height: 48px;
+    padding: 0 10px;
+    font-size: 1rem;
   }
 
-  .sectionHeader {
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  .search button {
+    height: 48px;
+    padding: 0 18px;
   }
 
-  .sectionTitle {
-    font-size: 1.25rem;
+  .roles {
+    grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .jobSection {
-    margin: 2.5rem 0;
+@media (prefers-reduced-motion: reduce) {
+  .page * {
+    transition: none !important;
   }
 }

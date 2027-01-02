@@ -1,0 +1,108 @@
+.globe {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 130%, #12358a 0%, #0a1b4d 42%, #02040c 76%);
+}
+
+.earth,
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.earth {
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+.overlay {
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.overlay:active {
+  cursor: grabbing;
+}
+
+.pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: min(300px, 74vw);
+  padding: 0.7rem 0.95rem;
+  border: 1px solid #9dc0ff4d;
+  border-radius: 14px;
+  background: #071026e6;
+  color: #c3d3f5;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s ease, visibility 0.35s, border-color 0.2s, background-color 0.2s;
+}
+
+.pin[data-shown] {
+  opacity: 1;
+  visibility: visible;
+}
+
+.pin:hover,
+.pin:focus-visible {
+  border-color: #ffc48f;
+  background: #0d1c42;
+}
+
+.pin strong,
+.pin span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pin strong {
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.pin em {
+  color: #ffc48f;
+  font-style: normal;
+}
+
+.pause {
+  position: absolute;
+  right: max(5vw, 18px);
+  bottom: 24px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #9dc0ff4d;
+  border-radius: 50%;
+  background: #071026d9;
+  color: #fff;
+}
+
+.pause:hover {
+  border-color: #ffc48f;
+}
+
+@media (max-width: 760px) {
+  .pin {
+    padding: 0.5rem 0.7rem;
+    font-size: 0.8125rem;
+  }
+
+  .pin strong {
+    font-size: 0.9rem;
+  }
+
+  .pause {
+    bottom: 14px;
+  }
+}
