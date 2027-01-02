@@ -96,7 +96,11 @@ describe('Job discovery release', () => {
       'Our office is located in the Aerospace Innovation Hub on the TU Delft campus.',
       'Comprehensive benefits for candidates based in Germany: health cover and a pension.',
       'Location: Tokyo, Japan',
-      'We can sponsor your visa.'
+      'We can sponsor your visa.',
+      'No visa required for this trip.',
+      'We offer work permit support and relocation help.',
+      'You will build executive sponsorship across national accounts.',
+      'We hire regardless of age, gender, citizenship or residence.'
     ];
     for (const text of ignored) expect(findEligibilityNote(`<p>${text}</p>`)).toBeNull();
 
@@ -104,9 +108,23 @@ describe('Job discovery release', () => {
       'Candidates must be based in the European Union.',
       'This role is based in the UK and requires an existing right to work in the UK.',
       'We do not sponsor visas.',
+      'A UK work permit.',
+      'EU citizenship or a valid work permit for the Netherlands.',
+      'This position is restricted to US citizens or lawful permanent residents due to legal requirements.',
+      'Eligibility for a German security clearance.',
+      'Based in Hamburg or willing to relocate to Hamburg.',
+      'Visa sponsorship is not available.',
+      'All Applicants must have the right to work in the UK without visa sponsorship.',
       'For this role, we can only hire candidates based in Germany, the UK, Poland, or Austria.'
     ];
     for (const text of kept) expect(findEligibilityNote(`<p>We build maps.</p><p>${text} Join us.</p>`)).toBe(text);
+
+    // Some feeds run list items together without punctuation.
+    expect(findEligibilityNote('You will need a bachelor or master degree with great results A UK work permit What we offer A yearly bonus'))
+      .toBe('A UK work permit');
+
+    const deep = findEligibilityNote(`We ${'build robots and '.repeat(30)} obtain and maintain a Government Security Clearance.`);
+    expect(deep).toBe('…obtain and maintain a Government Security Clearance.');
 
     const long = findEligibilityNote(`You must be based in Spain ${'and enjoy travel '.repeat(40)}`);
     expect(long?.length).toBeLessThanOrEqual(261);

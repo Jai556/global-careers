@@ -141,18 +141,28 @@ const ELIGIBILITY_RULES = [
   new RegExp(String.raw`\brequires?\b[^.!?]{0,30}\b(?:candidate|applicant)s?\b[^.!?]{0,20}\b${BASED}`, 'i'),
   new RegExp(String.raw`\b(?:candidates|applicants|people|someone)\s+(?:who\s+(?:are|is|live)|currently|already)\s+(?:currently\s+|already\s+)?(?:${BASED}|in\b)`, 'i'),
   new RegExp(String.raw`\bmust\s+(?:currently\s+|already\s+)?(?:be\s+)?(?:currently\s+|already\s+)?${BASED}`, 'i'),
-  /\b(?:right|authoriz(?:ed|ation)|authoris(?:ed|ation)|eligible|eligibility|permit|permitted)\s+to\s+(?:live\s+and\s+)?work\s+(?:in|within)\b/i,
+  /\b(?:rights?|authoriz(?:ed|ation)|authoris(?:ed|ation)|eligible|eligibility|permit|permitted)\s+to\s+(?:live\s+and\s+)?work\s+(?:in|within)\b/i,
   /\bmust\s+(?:be|hold|have)\s+(?:an?\s+)?[\w .]{0,30}\b(?:citizen(?:s|ship)?|permanent resident)\b/i,
   /\b(?:not|cannot|can[’']t|don[’']t|unable to|no)\b[^.!?]{0,40}\b(?:visa sponsorship|sponsorship|sponsor)\b/i,
-  /\bwork permit\s*:/i,
+  /\bsponsorship\b[^.!?]{0,25}\b(?:is|are)\s+(?:not|unavailable)\b/i,
+  /\bno visas?\b(?!\s+(?:is\s+)?(?:required|needed|necessary))/i,
+  /\bwork\s+(?:permit|visa|authori[sz]ation)\s*:/i,
+  /\b(?:an?|valid|existing|current)\s+(?:\w+\s+){0,2}work(?:ing)?(?:\s*\/\s*\w+)?\s+(?:permit|visa|authori[sz]ation|rights)\b/i,
+  /\bResident in (?:the )?[A-Z]/,
+  /\b(?:restricted|limited|only open|open only)\s+to\b[^.!?]{0,40}\b(?:citizens?|nationals?|residents?)\b/i,
+  /\b[A-Z][\w.]+\s+citizenship\s+(?:or|and|is|required)\b/,
+  /\b(?:eligib\w+|obtain|hold|active|valid|must|requires?)\b[^.!?]{0,40}\bsecurity clearance\b/i,
+  /\bsecurity clearance\b[^.!?]{0,20}\b(?:required|needed)\b/i,
+  /\b(?:willing|willingness|able|ready|open)\s+to\s+relocate\b/i,
+  /\btime ?zones?\s+(?:is\s+|are\s+)?required\b/i,
   /\bonly\s+(?:hire|hiring|accept|accepting|consider|considering)\b[^.!?]{0,60}\b(?:in|from|within)\b/i
 ];
 /** Perks and equal-opportunity text mention applicants and places without limiting who may apply. */
-const NOT_A_RULE = /\b(?:benefits?|perks|insurance|regardless of|equal opportunity|accommodations?|privacy)\b/i;
+const NOT_A_RULE = /\b(?:benefits?|perks|insurance|regardless of|without regard|equal opportunity|accommodations?|privacy|e-?verify|permit (?:support|assistance))\b/i;
 const MAX_NOTE_LENGTH = 260;
 /** Some feeds drop the punctuation between lines, so a heading or a new statement can only be seen by its first words. */
-const RUN_ON_HEADING = /\s+(?=(?:What (?:you|we|[A-Z]\w*)|Who (?:you|we)|About (?:us|the|you)|Why (?:you|we|join))\b)/;
-const STATEMENT_START = /(?:^|\s)(?:This (?:role|position|job)|Please note|Work permit|Must|Candidates|Applicants|You|We|Some)\b/g;
+const RUN_ON_HEADING = /\s+(?=(?:What (?:you|we|[A-Z]\w*)|Who (?:you|we)|About (?:us|the|you)|Why (?:you|we|join)|We offer|PREFERRED|REQUIRED|Important note|Please note|Available for|Apply for|Details|Our (?:process|team|values)|The [A-Z]\w+ [Yy]ou)\b)/;
+const STATEMENT_START = /(?:^|\s)(?:This (?:role|position|job)|Please note|Work (?:permit|authori[sz]ation)|Must|All [Aa]pplicants|Candidates|Applicants|You|We|Some|NO VISA|Based in|Resident in|Eligibility|An? [A-Z]\w+ work permit|[A-Z][\w.]+ citizenship)\b/g;
 
 /** Finds whole sentences that state who may apply. Returns null when the listing has none. */
 export function findEligibilityNote(description?: string | null): string | null {
@@ -161,14 +171,14 @@ export function findEligibilityNote(description?: string | null): string | null 
     .filter(line => !line.startsWith('## '))
     .flatMap(line => line.replace(/^•\s*/, '').split(/(?<=[.!?])(?<!\b(?:[A-Z]|e\.g|i\.e|etc)\.)\s+(?=\S)/))
     .flatMap(sentence => sentence.split(RUN_ON_HEADING))
-    .map(sentence => sentence.replace(/[\s\u200b]+/g, ' ').replace(/ ([.,])/g, '$1').trim());
+    .map(sentence => sentence.replace(/\*\*/g, '').replace(/[\s\u200b]+/g, ' ').replace(/ ([.,])/g, '$1').trim());
 
   const found: string[] = [];
   for (const sentence of sentences) {
-    if (NOT_A_RULE.test(sentence)) continue;
     const hit = ELIGIBILITY_RULES.map(rule => sentence.match(rule)).find(Boolean);
     if (!hit) continue;
-    const statement = dropLeadIn(sentence, hit.index ?? 0);
+    const statement = dropLeadIn(sentence, hit.index ?? 0, hit[0].length);
+    if (NOT_A_RULE.test(statement)) continue;
     const text = shorten(statement);
     if (found.includes(text)) continue;
     if (found.length && found.join(' ').length + text.length > MAX_NOTE_LENGTH) break;
@@ -179,10 +189,13 @@ export function findEligibilityNote(description?: string | null): string | null 
 }
 
 /** Removes unrelated text that a feed ran together with the start of the statement. */
-function dropLeadIn(sentence: string, index: number): string {
+function dropLeadIn(sentence: string, index: number, length: number): string {
   const starts = [...sentence.matchAll(STATEMENT_START)].map(match => match.index).filter(start => start <= index);
   const start = starts.at(-1);
-  return start && index > 40 ? sentence.slice(start).trim() : sentence;
+  const statement = start && index > 15 ? sentence.slice(start).trim() : sentence;
+  // Never cut a long text before it gets to the rule itself.
+  const ruleEnd = index + length - (sentence.length - statement.length);
+  return ruleEnd > MAX_NOTE_LENGTH ? '…' + sentence.slice(index).trim() : statement;
 }
 
 function shorten(text: string): string {
