@@ -99,10 +99,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Deduplicate QUEUED entries outside quota deduction
+    // Saving a job that is already saved or applied to must not add a second row
     if (normalizedStatus === 'QUEUED') {
       const existingQueued = await prisma.applicationRecord.findFirst({
-        where: { userId: activeUser.id, url, status: 'QUEUED' }
+        where: {
+          userId: activeUser.id,
+          url,
+          status: { in: ['QUEUED', 'SUBMITTED', 'COMPLETED', 'INTERVIEW', 'SELECTED'] }
+        }
       });
 
       if (existingQueued) {

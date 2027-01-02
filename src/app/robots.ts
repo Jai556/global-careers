@@ -1,10 +1,5 @@
+import { SITE_URL } from '@/lib/siteUrl';
 import type { MetadataRoute } from 'next';
-
-const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.BACKEND_API_URL ||
-  'https://www.globalcareers.page'
-).replace(/\/$/, '');
 
 export default function robots(): MetadataRoute.Robots {
   return {

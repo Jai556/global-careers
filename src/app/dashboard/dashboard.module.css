@@ -1,167 +1,139 @@
-.dashboardContainer {
-  padding-top: 2rem;
-  padding-bottom: 4rem;
-}
-
-.kpiGrid {
+.layout {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-.kpiCard {
-  background: var(--color-white);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 0.9rem 1rem;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
-  min-width: 0;
-}
-
-.kpiValue {
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: var(--color-primary);
-  line-height: 1.15;
-}
-
-.kpiValueAccent {
-  color: #0284c7;
-}
-
-.kpiValueSuccess {
-  color: #059669;
-}
-
-.kpiLabel {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  margin-top: 0.25rem;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: clamp(2rem, 4vw, 4rem);
+  align-items: start;
 }
 
 .tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  border-bottom: 1px solid var(--color-border);
-  margin-bottom: 1.5rem;
-  padding-bottom: 0.5rem;
+  display: grid;
+  position: sticky;
+  top: 88px;
+  gap: 2px;
 }
 
 .tab {
-  padding: 0.7rem 1.1rem;
+  min-height: 46px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 1rem;
   font-weight: 500;
-  font-size: 0.95rem;
-  color: var(--color-text-secondary);
-  border-bottom: 3px solid transparent;
-  background: transparent;
-  border-top: none;
-  border-left: none;
-  border-right: none;
-  border-radius: 8px 8px 0 0;
-  transition: all 0.2s;
+  text-align: left;
   white-space: nowrap;
+  transition: background-color 0.2s, color 0.2s;
 }
 
 .tab:hover {
-  color: var(--color-primary);
+  color: var(--warm);
 }
 
-.activeTab {
-  color: var(--color-accent);
-  border-bottom-color: var(--color-accent);
+.activeTab,
+.activeTab:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.content {
+  min-width: 0;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem clamp(1.75rem, 4vw, 3.75rem);
+  margin-bottom: 2.25rem;
+}
+
+.stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.stats dd {
+  color: var(--ink-3);
+  font-size: clamp(2rem, 3.4vw, 3rem);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.stats .lit {
+  color: var(--warm);
+}
+
+.stats dt {
+  margin-top: 0.4rem;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
 }
 
 .sectionTitle {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--color-primary);
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.04em;
 }
 
 .timeline {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 2rem;
 }
 
-.dayGroup {
-  background: var(--color-white);
-  border-radius: 12px;
-  padding: 1.5rem;
-  border: 1px solid var(--color-border);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.02);
-}
-
 .dateHeader {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin-bottom: 1rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--color-border-light);
-}
-
-.recordList {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  margin-bottom: 0.5rem;
+  color: var(--ink-3);
+  font-size: 0.9375rem;
+  font-weight: 500;
 }
 
 .recordCard {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 1rem;
-  border-radius: 8px;
-  background-color: var(--color-background-alt);
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
 }
 
 .recordInfo {
   display: flex;
   align-items: center;
   gap: 1rem;
+  min-width: 0;
 }
 
-.recordLogo {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  object-fit: cover;
-  background-color: var(--color-white);
+.recordText {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.recordLogoFallback {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  background-color: var(--color-primary-light);
-  color: var(--color-white);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.2rem;
-  font-weight: 700;
+.recordText h4 {
+  font-size: 1.125rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
 }
 
-.recordCompany {
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin: 0 0 0.2rem 0;
+.recordText a:hover {
+  color: var(--warm);
 }
 
-.recordRole {
-  font-size: 0.9rem;
-  color: var(--color-text-secondary);
-  margin: 0;
+.recordText p {
+  color: var(--ink-2);
 }
 
 .recordTime {
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: var(--color-text-muted);
+  flex: none;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+.recordTime span {
+  display: block;
 }
 
 .syncContainer {
@@ -177,8 +149,8 @@
 }
 
 .syncButton {
-  background: var(--color-primary);
-  color: white;
+  background: var(--btn);
+  color: var(--on-btn);
   border: none;
   padding: 0.5rem 1.5rem;
   border-radius: 8px;
@@ -188,7 +160,7 @@
 }
 
 .syncButton:hover:not(:disabled) {
-  background: var(--color-primary-dark);
+  background: var(--btn-hover);
 }
 
 .syncButton:disabled {
@@ -198,10 +170,9 @@
 
 .tableWrapper {
   overflow-x: auto;
-  background: white;
+  background: var(--surface);
   border-radius: 12px;
   border: 1px solid var(--border-color);
-  box-shadow: 0 4px 6px rgba(0,0,0,0.02);
 }
 
 .syncTable {
@@ -216,7 +187,7 @@
 }
 
 .syncTable th {
-  background: #f8fafc;
+  background: var(--surface-2);
   font-weight: 600;
   color: var(--color-text-muted);
   font-size: 0.85rem;
@@ -224,8 +195,8 @@
 }
 
 .statusSuccess {
-  color: #059669;
-  background: #d1fae5;
+  color: var(--ok);
+  background: var(--ok-soft);
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
   font-size: 0.85rem;
@@ -233,8 +204,8 @@
 }
 
 .statusFailed {
-  color: #dc2626;
-  background: #fee2e2;
+  color: var(--bad);
+  background: var(--bad-soft);
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
   font-size: 0.85rem;
@@ -242,8 +213,8 @@
 }
 
 .statusRunning {
-  color: #d97706;
-  background: #fef3c7;
+  color: var(--warn);
+  background: var(--warn-soft);
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
   font-size: 0.85rem;
@@ -252,127 +223,93 @@
 
 
 .emptyState {
-  padding: 4rem;
+  padding: clamp(2rem, 5vw, 3.5rem) 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #0a1530e6;
+  color: var(--ink-2);
   text-align: center;
-  color: var(--color-text-secondary);
-  background: var(--color-white);
-  border-radius: 12px;
-  border: 1px dashed var(--color-border);
 }
 
 .insightsGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  gap: 1.5rem;
+  gap: 1rem;
 }
 
 .chartCard {
-  background: var(--color-white);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 1.5rem;
   min-width: 0;
-  overflow: hidden;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
 }
 
-.chartCard h3 {
-  margin-bottom: 1.5rem;
-  font-size: 1.2rem;
-  color: var(--color-primary);
+.wideChart {
+  grid-column: 1 / -1;
+}
+
+.chartCard h2 {
+  margin-bottom: 1.25rem;
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
 }
 
 .chartWrapper {
-  height: 300px;
-  width: 100%;
+  height: 280px;
 }
 
-@media (max-width: 960px) {
-  .kpiGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.noData {
+  color: var(--ink-3);
 }
 
-@media (max-width: 768px) {
-  .dashboardContainer {
-    padding-top: 1.25rem;
-    padding-bottom: 3rem;
-  }
+.bars {
+  display: grid;
+  gap: 0.9rem;
+  list-style: none;
+}
 
-  .kpiGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.6rem;
-    margin-bottom: 1.15rem;
-  }
+.bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 1rem;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
 
-  .kpiCard {
-    padding: 0.75rem 0.85rem;
-  }
+.bars strong {
+  color: var(--ink);
+  font-weight: 600;
+}
 
-  .kpiValue {
-    font-size: 1.25rem;
+.bars i {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: #3987e5;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
   }
 
   .tabs {
-    gap: 0.4rem;
-    margin-bottom: 1.25rem;
+    display: flex;
+    position: relative;
+    top: 0;
+    margin: 0 calc(-1 * max(5vw, 18px));
+    padding: 0 max(5vw, 18px);
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
-  .tab {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.84rem;
-    border-radius: 8px;
-    border-bottom: 2px solid transparent;
-    background: rgba(255, 255, 255, 0.55);
-  }
-
-  .activeTab {
-    background: #ffffff;
-  }
-
-  .sectionTitle {
-    font-size: 1.25rem;
-    margin-bottom: 1rem;
-  }
-
-  .dayGroup {
-    padding: 1rem;
-  }
-
-  .recordCard {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    padding: 0.85rem;
-  }
-
-  .recordInfo {
-    min-width: 0;
-    flex: 1 1 200px;
-  }
-
-  .recordCompany,
-  .recordRole {
-    overflow-wrap: anywhere;
-  }
-
-  .syncHeader {
-    flex-wrap: wrap;
-    gap: 0.75rem;
-  }
-
-  .emptyState {
-    padding: 2rem 1rem;
-  }
-
-  .insightsGrid {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-
-  .chartCard {
-    padding: 1rem;
-  }
-
-  .chartWrapper {
-    height: 240px;
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 1.25rem 1rem;
   }
 }

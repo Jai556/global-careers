@@ -1,0 +1,31 @@
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border: 1px solid #8fb6ff59;
+  border-radius: 13px;
+  background: #0a1530b3;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.save:hover:not(:disabled) {
+  border-color: var(--warm);
+}
+
+@media (max-width: 480px) {
+  .actions > * {
+    flex: 1;
+    white-space: nowrap;
+  }
+}

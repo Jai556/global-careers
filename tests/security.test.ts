@@ -215,6 +215,17 @@ describe('Comprehensive Security, IDOR, Rate-Limit, Crypto & DPDP/GDPR Suite', (
     }
   });
 
+  it('reuses a live Telegram pairing link, so reloading never hits the limit', async () => {
+    mockAuth.mockResolvedValue({ user: { id: userAId, email: emailA } });
+    const tokens = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      const res = await getTgLink();
+      expect(res.status).toBe(200);
+      tokens.add((await res.json()).token);
+    }
+    expect(tokens.size).toBe(1);
+  });
+
   it('prevents cross-user IDOR across profile, companies, applications, and proofs even with forged userId/email params', async () => {
     mockAuth.mockResolvedValue({ user: { id: userAId, email: emailA } });
 

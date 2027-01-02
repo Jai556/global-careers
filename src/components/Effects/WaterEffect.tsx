@@ -11,43 +11,13 @@ interface Ripple {
 }
 
 export default function WaterEffect() {
-  // The home page is dragged and clicked constantly, so it stays silent.
+  // The home page is dragged and clicked constantly, so it stays still.
   const isHome = usePathname() === '/';
   const [ripples, setRipples] = useState<Ripple[]>([]);
-  
-  // Play droplet sound using Web Audio API
-  const playDropletSound = () => {
-    try {
-      const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
-      if (!AudioContext) return;
-      const ctx = new AudioContext();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      
-      // "Plop" sound design
-      const now = ctx.currentTime;
-      osc.frequency.setValueAtTime(400, now);
-      osc.frequency.exponentialRampToValueAtTime(600, now + 0.1);
-      
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(0.3, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      
-      osc.start(now);
-      osc.stop(now + 0.15);
-    } catch {
-      // Ignore if blocked by browser
-    }
-  };
 
   useEffect(() => {
-    if (isHome) return;
+    if (isHome || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const handleClick = (e: MouseEvent) => {
-      playDropletSound();
-      
       const newRipple = {
         id: Date.now(),
         x: e.clientX,

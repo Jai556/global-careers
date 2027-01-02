@@ -6,16 +6,11 @@ import './globals.css';
 import Header from '../components/Header/Header';
 import { UserActivityProvider } from '../context/UserActivityContext';
 import { CurrencyProvider } from '../context/CurrencyContext';
+import { SITE_URL } from '@/lib/siteUrl';
 import WaterEffect from '../components/Effects/WaterEffect';
 import AuthSessionProvider from '../components/Auth/AuthSessionProvider';
 
 const orbitFont = Host_Grotesk({ subsets: ['latin'], variable: '--font-orbit' });
-
-const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.BACKEND_API_URL ||
-  'https://www.globalcareers.page'
-).replace(/\/$/, '');
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -45,6 +40,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: '#050a1a',
+  colorScheme: 'dark',
 };
 
 export default function RootLayout({

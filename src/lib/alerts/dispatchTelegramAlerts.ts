@@ -28,7 +28,7 @@ export function formatTelegramJobAlertMessage(
 ): string {
   const badges: string[] = [];
   if (job.visa_sponsorship) badges.push('Visa Sponsored');
-  if (/graduate|fresher|0 years/i.test(job.experience_required || '')) badges.push('Graduate/Fresher');
+  if (/graduate|fresher|\b0 years/i.test(job.experience_required || '')) badges.push('Graduate/Fresher');
   const pay = job.salary_inr_max ?? job.salary_inr_min;
   if (pay && job.salary_disclosed !== false) badges.push(formatInrPay(pay, job.salary_period));
 

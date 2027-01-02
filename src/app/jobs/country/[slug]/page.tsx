@@ -56,7 +56,7 @@ export async function generateMetadata({
 
   return {
     title: `${country.name} Tech & Software Jobs`,
-    description: `Browse live ${country.name} engineering, graduate, and remote-eligible tech jobs with INR pay comparisons and direct source links.`,
+    description: `Browse live ${country.name} engineering, graduate, and remote-eligible tech jobs with pay shown in your currency and direct source links.`,
     alternates: { canonical: `/jobs/country/${country.slug}` },
     robots: { index: count > 0, follow: true }
   };
@@ -83,7 +83,7 @@ export default async function CountryJobsPage({
   return (
     <LandingResultsView
       heading={`${country.name} Tech & Engineering Jobs`}
-      description={`Live engineering, startup, and graduate jobs verified for ${country.name}, complete with local-currency pay conversions and direct source application links.`}
+      description={`Live engineering, startup and graduate jobs in ${country.name}, with disclosed pay shown in your currency and a direct link to each listing.`}
       canonicalPath={`/jobs/country/${country.slug}`}
       filterParams={{ country: country.name }}
       count={count}

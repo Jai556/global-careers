@@ -425,4 +425,23 @@ describe('Resume Upload Auto-Fill, Preferences Recommendation & AI Resume Chat',
       await prisma.job.deleteMany({ where: { job_id: { in: [ukSeniorMlId, blrInternId] } } });
     }
   });
+
+  it('keeps AI consent withdrawn after a later resume upload', async () => {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { tosAcceptedAt: new Date(), llmConsentGivenAt: null }
+    });
+    const pdfDoc = await PDFDocument.create();
+    pdfDoc.addPage().drawText('Rohan Verma\nSkills: React TypeScript', {
+      x: 50, y: 700, size: 12, font: await pdfDoc.embedFont(StandardFonts.Helvetica)
+    });
+    const form = new FormData();
+    form.append('resume', new File([Buffer.from(await pdfDoc.save())], 'cv.pdf', { type: 'application/pdf' }));
+    const res = await handleUserResumeUpload(
+      new NextRequest('http://localhost/api/user/resume', { method: 'POST', body: form }),
+      { r2Client: { send: async () => ({}) } as Pick<S3Client, 'send'> }
+    );
+    expect(res.status).toBe(200);
+    expect((await prisma.user.findUnique({ where: { id: userId } }))?.llmConsentGivenAt).toBeNull();
+  });
 });

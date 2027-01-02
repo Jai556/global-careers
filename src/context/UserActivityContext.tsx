@@ -26,6 +26,8 @@ interface UserActivityContextType {
   savedCompaniesCount: number;
   savedCompanyNames: string[];
   currentUserEmail: string | null;
+  /** True once saved activity has loaded, so new views are added to it instead of overwritten by it. */
+  activityReady: boolean;
   addViewed: (record: Omit<ActivityRecord, 'id' | 'timestamp'>) => void;
   addApplied: (record: Omit<ActivityRecord, 'id' | 'timestamp'>) => Promise<void>;
   updateApplicationStatus: (id: string, nextStatus: string, nextDriveType?: string) => Promise<boolean>;
@@ -184,26 +186,22 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
 
   const addApplied = useCallback(async (record: Omit<ActivityRecord, 'id' | 'timestamp'>) => {
     setAppliedJobs(prev => {
-      if (
-        prev.some(
-          p =>
-            ((record.jobId && p.jobId === record.jobId) || (record.applyUrl && p.applyUrl === record.applyUrl)) &&
-            p.status !== 'QUEUED'
-        )
-      ) {
-        return prev;
-      }
+      const existing = prev.find(
+        p => (record.jobId && p.jobId === record.jobId) || (record.applyUrl && p.applyUrl === record.applyUrl)
+      );
+      if (existing && existing.status !== 'QUEUED') return prev;
       const newRecord: ActivityRecord = {
+        ...existing,
         ...record,
         source: 'MANUAL',
         status: 'SUBMITTED',
-        id: `manual_${Date.now()}`,
+        id: existing?.id ?? `manual_${Date.now()}`,
         timestamp: Date.now()
       };
-      return [newRecord, ...prev].slice(0, 50);
+      return [newRecord, ...prev.filter(p => p !== existing)];
     });
 
-    if (isAuthenticated) {
+    if (isAuthenticated && (record.applyUrl || record.companyDomain)) {
       try {
         const res = await fetch('/api/user/applications', {
           method: 'POST',
@@ -212,7 +210,7 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
             jobId: record.jobId,
             company: record.companyName,
             title: record.jobTitle || 'Role',
-            url: record.applyUrl || (record.companyDomain ? `https://${record.companyDomain}` : 'https://globalcareers.local'),
+            url: record.applyUrl || `https://${record.companyDomain}`,
             status: 'SUBMITTED',
             source: 'MANUAL'
           })
@@ -277,6 +275,7 @@ export function UserActivityProvider({ children }: { children: ReactNode }) {
         savedCompaniesCount: showActivity ? savedCompaniesCount : 0,
         savedCompanyNames: showActivity ? savedCompanyNames : [],
         currentUserEmail,
+        activityReady: showActivity,
         addViewed,
         addApplied,
         updateApplicationStatus,

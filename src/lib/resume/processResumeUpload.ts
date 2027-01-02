@@ -120,7 +120,8 @@ export async function handleUserResumeUpload(
 
     const parsedData = await parseResumeBuffer(buffer);
     const recommendation = await analyzeResumeAndPreferences(parsedData.rawText, parsedData, {
-      allowLlm: true
+      // The privacy policy promises that an upload never reaches an outside AI provider.
+      allowLlm: false
     });
 
     const loginEmail = sessionUser.email.toLowerCase().trim();
@@ -163,7 +164,8 @@ export async function handleUserResumeUpload(
       github: nextGithub,
       ...(safeFingerprint !== undefined ? { fingerprintHash: safeFingerprint } : {}),
       ...(sessionUser.tosAcceptedAt ? {} : { tosAcceptedAt: now }),
-      ...(sessionUser.llmConsentGivenAt ? {} : { llmConsentGivenAt: now }),
+      // Both consents are granted together at first use. Terms without AI consent means it was withdrawn.
+      ...(sessionUser.tosAcceptedAt || sessionUser.llmConsentGivenAt ? {} : { llmConsentGivenAt: now }),
       resumeEmail,
       resumeUrl: r2ResumeKey,
       resumeParsedText: parsedData.rawText

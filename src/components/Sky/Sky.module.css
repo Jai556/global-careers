@@ -1,0 +1,73 @@
+.sky {
+  overflow: clip;
+  isolation: isolate;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 90px, #fff9, #0000),
+    radial-gradient(1px 1px at 27% 40px, #fff8, #0000),
+    radial-gradient(1.5px 1.5px at 41% 130px, #cfe0ff99, #0000),
+    radial-gradient(1px 1px at 58% 60px, #fff8, #0000),
+    radial-gradient(1.5px 1.5px at 69% 170px, #fff7, #0000),
+    radial-gradient(1px 1px at 81% 50px, #fffa, #0000),
+    radial-gradient(1.5px 1.5px at 93% 120px, #ffd9b599, #0000),
+    radial-gradient(1px 1px at 76% 210px, #fff8, #0000),
+    radial-gradient(1px 1px at 6% 190px, #fff8, #0000);
+}
+
+.head {
+  padding-top: clamp(2.25rem, 5vw, 4.5rem);
+}
+
+.above {
+  margin-bottom: 1rem;
+  color: var(--ink-3);
+  font-size: 0.9375rem;
+}
+
+.above a {
+  color: var(--ink-2);
+}
+
+.above a:hover {
+  color: var(--warm);
+}
+
+.title {
+  max-width: 20em;
+  font-size: clamp(2.1rem, 5vw, 4.25rem);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.intro {
+  max-width: 62ch;
+  margin-top: 1.1rem;
+  color: var(--ink-2);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+/* The planet's edge, curving up behind the content. */
+.ground {
+  position: relative;
+  padding-top: clamp(5rem, 9vw, 9rem);
+  padding-bottom: clamp(3rem, 6vw, 6rem);
+}
+
+.ground::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: clamp(2rem, 3vw, 3rem);
+  left: 50%;
+  /* A half circle that keeps going down, so long pages never reach its far side. */
+  --size: max(340vw, 1900px);
+  width: var(--size);
+  height: max(100%, var(--size) / 2);
+  border-radius: calc(var(--size) / 2) calc(var(--size) / 2) 0 0;
+  background: linear-gradient(#12378f, #0a1d52 140px, #050a1a 620px);
+  box-shadow: 0 -1px 2px #dbe9ff, 0 -5px 28px #5b93ffaa, 0 -20px 100px #2a5fe066, inset 0 3px 10px #cfe2ff, inset 0 16px 60px #4d86ff80;
+  transform: translateX(-50%);
+}

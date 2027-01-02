@@ -18,23 +18,6 @@ interface CompensationProps {
   ratesToInr?: Record<string, number>;
 }
 
-export function JobDetailScanPaySubtext({ job, displayCurrency, ratesToInr }: CompensationProps) {
-  const { currency, ratesToInr: activeRates } = useEffectiveCurrency(displayCurrency, ratesToInr);
-  const { formattedSalary, formattedEquivalent, periodUnverified } = formatDisclosedCompensation(
-    job,
-    currency,
-    activeRates
-  );
-
-  if (periodUnverified) {
-    return <>Pay period unverified by source</>;
-  }
-  if (formattedSalary && formattedEquivalent) {
-    return <>Approx. {formattedEquivalent}</>;
-  }
-  return <>Direct employer rate</>;
-}
-
 export function JobDetailHighlightPay({
   job,
   displayCurrency,
@@ -49,7 +32,7 @@ export function JobDetailHighlightPay({
 
   return (
     <div className={styles.salaryHighlight}>
-      <span className={styles.salaryBig}>{formattedSalary || 'Pay undisclosed'}</span>
+      <span className={formattedSalary ? styles.salaryBig : styles.salaryNone}>{formattedSalary || 'Pay undisclosed'}</span>
       {periodLabel && formattedSalary && (
         <span className={styles.salaryPeriod}>per {periodLabel}</span>
       )}
@@ -70,11 +53,11 @@ export function JobsPreviewPay({ job, displayCurrency, ratesToInr }: Compensatio
 
   return (
     <p style={{ margin: '0.5rem 0' }}>
-      <strong>{formattedSalary ?? 'Pay undisclosed'}</strong>
+      <strong style={{ color: formattedSalary ? 'var(--warm)' : undefined, fontSize: '1.25rem', fontWeight: 500 }}>{formattedSalary ?? 'Pay undisclosed'}</strong>
       {formattedSalary && periodLabel && ` / ${periodLabel}`}
       {formattedSalary && periodUnverified && ' (period unverified by source)'}
       {formattedEquivalent && (
-        <span style={{ color: '#475569', fontSize: '0.88rem', marginLeft: '0.45rem' }}>
+        <span style={{ color: 'var(--ink-2)', fontSize: '0.875rem', marginLeft: '0.45rem' }}>
           (Approx. {formattedEquivalent})
         </span>
       )}

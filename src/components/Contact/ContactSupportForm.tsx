@@ -2,16 +2,16 @@
 
 import React, { useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { Bug, AlertTriangle, Lightbulb, HelpCircle, Send, Mail, CheckCircle2, ExternalLink } from 'lucide-react';
+import { Bug, AlertTriangle, Lightbulb, HelpCircle, Send, Mail, CheckCircle2 } from 'lucide-react';
 import styles from './ContactSupportForm.module.css';
 
 const SUPPORT_EMAIL = 'praveen13112004@gmail.com';
 
 const CATEGORIES = [
-  { id: 'bug', label: 'Bug Report', icon: Bug },
-  { id: 'problem', label: 'Account / App Problem', icon: AlertTriangle },
-  { id: 'suggestion', label: 'Feature Suggestion', icon: Lightbulb },
-  { id: 'other', label: 'General Question', icon: HelpCircle }
+  { id: 'bug', label: 'Bug', icon: Bug },
+  { id: 'problem', label: 'Account problem', icon: AlertTriangle },
+  { id: 'suggestion', label: 'Suggestion', icon: Lightbulb },
+  { id: 'other', label: 'Question', icon: HelpCircle }
 ] as const;
 
 export default function ContactSupportForm() {
@@ -63,13 +63,13 @@ export default function ContactSupportForm() {
       } else {
         setResult({
           type: 'error',
-          text: data.error || 'Could not submit your message right now. Please try email directly below.'
+          text: data.error || 'Could not submit your message right now. Please email us instead.'
         });
       }
     } catch {
       setResult({
         type: 'error',
-        text: `Network error. You can email ${SUPPORT_EMAIL} directly using the button above.`
+        text: `Network error. You can email ${SUPPORT_EMAIL} directly instead.`
       });
     } finally {
       setSubmitting(false);
@@ -78,35 +78,15 @@ export default function ContactSupportForm() {
 
   return (
     <div className={styles.card}>
-      <div className={styles.header}>
-        <div>
-          <h2 className={styles.title}>
-            <Mail size={22} color="#0284c7" />
-            Contact Support &amp; Report Bugs
-          </h2>
-          <p className={styles.subtitle}>
-            Facing any problem, bug, or have a feature suggestion? Send a message directly to{' '}
-            <strong>{SUPPORT_EMAIL}</strong>.
-          </p>
-        </div>
-
-        <a
-          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('[GlobalCareers Support]')}`}
-          className={styles.directMailLink}
-        >
-          <Mail size={14} /> {SUPPORT_EMAIL} <ExternalLink size={12} />
-        </a>
-      </div>
-
       {result && (
-        <div className={result.type === 'success' ? styles.statusBoxSuccess : styles.statusBoxError}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700 }}>
+        <div role="status" className={result.type === 'success' ? styles.statusBoxSuccess : styles.statusBoxError}>
+          <div className={styles.statusText}>
             {result.type === 'success' && <CheckCircle2 size={17} />}
             <span>{result.text}</span>
           </div>
           {result.type === 'success' && !result.deliveredViaEmail && result.mailtoUrl && (
             <div>
-              <div style={{ marginTop: '0.35rem', fontSize: '0.82rem' }}>
+              <div>
                 Want to send a copy immediately from your personal email client too?
               </div>
               <a href={result.mailtoUrl} className={styles.mailtoFallbackBtn}>
@@ -118,7 +98,7 @@ export default function ContactSupportForm() {
       )}
 
       <form onSubmit={handleSubmit}>
-        <div className={styles.categoryRow} role="radiogroup" aria-label="Message Type">
+        <div className={styles.categoryRow} role="radiogroup" aria-label="Message type">
           {CATEGORIES.map(item => {
             const Icon = item.icon;
             const active = category === item.id;
@@ -140,7 +120,7 @@ export default function ContactSupportForm() {
 
         <div className={styles.formGrid}>
           <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="contact-name">Your Name</label>
+            <label className={styles.label} htmlFor="contact-name">Your name</label>
             <input
               id="contact-name"
               type="text"
@@ -155,7 +135,7 @@ export default function ContactSupportForm() {
           </div>
 
           <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="contact-email">Your Email</label>
+            <label className={styles.label} htmlFor="contact-email">Your email</label>
             <input
               id="contact-email"
               type="email"
@@ -178,12 +158,12 @@ export default function ContactSupportForm() {
               className={styles.input}
               value={subject}
               onChange={e => setSubject(e.target.value)}
-              placeholder="Short summary (e.g. Resume upload error / Suggestion for filters)"
+              placeholder="Resume upload fails"
             />
           </div>
 
           <div className={styles.formGroupFull}>
-            <label className={styles.label} htmlFor="contact-message">Problem, Bug Details, or Suggestion</label>
+            <label className={styles.label} htmlFor="contact-message">Message</label>
             <textarea
               id="contact-message"
               required
@@ -192,18 +172,18 @@ export default function ContactSupportForm() {
               className={styles.textarea}
               value={message}
               onChange={e => setMessage(e.target.value)}
-              placeholder="Describe what happened, what page you were on, or what feature would help..."
+              placeholder="Describe what happened, what page you were on, or what would help"
             />
           </div>
         </div>
 
         <div className={styles.actions}>
-          <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
-            Messages are routed to <strong>{SUPPORT_EMAIL}</strong>.
+          <span className={styles.direct}>
+            Or email <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('[GlobalCareers Support]')}`}>{SUPPORT_EMAIL}</a>
           </span>
           <button type="submit" disabled={submitting} className={styles.submitBtn}>
             <Send size={15} />
-            {submitting ? 'Sending...' : `Send to ${SUPPORT_EMAIL}`}
+            {submitting ? 'Sending…' : 'Send message'}
           </button>
         </div>
       </form>

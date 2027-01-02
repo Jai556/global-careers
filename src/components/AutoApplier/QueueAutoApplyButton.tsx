@@ -12,7 +12,7 @@ interface QueueAutoApplyButtonProps {
   title: string;
   url: string;
   jobId?: string;
-  className?: string;
+  className: string;
 }
 
 export default function QueueAutoApplyButton({
@@ -24,13 +24,18 @@ export default function QueueAutoApplyButton({
 }: QueueAutoApplyButtonProps) {
   const [status, setStatus] = useState<'idle' | 'loading' | 'queued' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const { refreshActivity } = useUserActivity();
+  const { appliedJobs, refreshActivity } = useUserActivity();
+  const record = appliedJobs.find(
+    item => item.status !== 'FAILED' && ((jobId && item.jobId === jobId) || item.applyUrl === url)
+  );
+  const applied = Boolean(record && record.status !== 'QUEUED');
+  const saved = Boolean(record) || status === 'queued';
 
   const handleSave = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
-    if (status === 'loading' || status === 'queued') return;
+    if (status === 'loading' || saved) return;
     setStatus('loading');
     setErrorMsg(null);
 
@@ -58,32 +63,13 @@ export default function QueueAutoApplyButton({
     <button
       type="button"
       onClick={handleSave}
-      disabled={status === 'loading' || status === 'queued'}
+      disabled={status === 'loading' || saved}
       title={errorMsg || 'Save this job to your Dashboard Applications tracker'}
       className={className}
-      style={
-        !className
-          ? {
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.5rem 0.9rem',
-              borderRadius: '8px',
-              border: status === 'queued' ? '1px solid #86efac' : '1px solid #bae6fd',
-              background: status === 'queued' ? '#dcfce7' : '#e0f2fe',
-              color: status === 'queued' ? '#15803d' : '#0369a1',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              cursor: status === 'queued' ? 'default' : 'pointer',
-              whiteSpace: 'nowrap'
-            }
-          : status === 'queued'
-          ? { background: '#dcfce7', color: '#15803d', borderColor: '#86efac' }
-          : undefined
-      }
+      style={saved ? { color: 'var(--ok)', borderColor: 'var(--ok-line)' } : undefined}
     >
-      {status === 'queued' ? <Check size={15} /> : <Bookmark size={15} />}
-      {status === 'loading' ? 'Saving...' : status === 'queued' ? 'Saved' : status === 'error' ? 'Try Again' : 'Save Job'}
+      {saved ? <Check size={16} /> : <Bookmark size={16} />}
+      {status === 'loading' ? 'Saving…' : applied ? 'Applied' : saved ? 'Saved' : status === 'error' ? 'Try again' : 'Save job'}
     </button>
   );
 }

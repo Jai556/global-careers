@@ -173,7 +173,10 @@ export async function POST(req: NextRequest) {
     const shouldAnalyzeResume =
       matchingMode !== 'preferences_only' && body?.analyzeResume !== false && Boolean(resumeText);
 
-    if (shouldAnalyzeResume && (!sessionUser.tosAcceptedAt || !sessionUser.llmConsentGivenAt)) {
+    // First use grants both consents together. Terms without AI consent means it was withdrawn.
+    const aiAllowed = Boolean(sessionUser.llmConsentGivenAt) || !sessionUser.tosAcceptedAt;
+
+    if (shouldAnalyzeResume && aiAllowed && (!sessionUser.tosAcceptedAt || !sessionUser.llmConsentGivenAt)) {
       const now = new Date();
       await prisma.user.update({
         where: { id: userId },
@@ -186,7 +189,7 @@ export async function POST(req: NextRequest) {
     }
 
     const recommendation = shouldAnalyzeResume
-      ? await analyzeResumeAndPreferences(resumeText, undefined, { allowLlm: true })
+      ? await analyzeResumeAndPreferences(resumeText, undefined, { allowLlm: aiAllowed })
       : null;
 
     // Never silently overwrite saved preferences that a user already edited or explicitly sent;

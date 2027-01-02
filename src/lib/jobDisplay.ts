@@ -266,16 +266,26 @@ const KNOWN_SECTION_HEADINGS = [
   'Location(?: & Eligibility)?'
 ];
 
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—',
+  hellip: '…', bull: '•', middot: '·', euro: '€', pound: '£', copy: '©', reg: '®', trade: '™',
+  eacute: 'é', egrave: 'è', agrave: 'à', uuml: 'ü', ouml: 'ö', auml: 'ä', szlig: 'ß'
+};
+
+function decodeEntities(text: string): string {
+  return text.replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|([a-z]+));/gi, (match, hex, dec, name) => {
+    if (name) return NAMED_ENTITIES[name] ?? NAMED_ENTITIES[name.toLowerCase()] ?? match;
+    const code = hex ? parseInt(hex, 16) : Number(dec);
+    if (code === 160) return ' ';
+    return code >= 32 && code <= 0x10ffff ? String.fromCodePoint(code) : ' ';
+  });
+}
+
 export function decodeSourceMarkupToText(raw?: string | null): string {
   if (!raw) return '';
-  let decoded = raw
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/&apos;/gi, "'")
-    .replace(/&amp;/gi, '&')
-    .replace(/&nbsp;/gi, ' ');
+  // Feeds often escape twice, so `&amp;nbsp;` needs a second pass.
+  let decoded = decodeEntities(decodeEntities(raw));
 
   // Remove script/style blocks if present
   decoded = decoded.replace(/<\s*(script|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '');
@@ -301,7 +311,7 @@ export function decodeSourceMarkupToText(raw?: string | null): string {
   return decoded
     .split(/\r?\n/)
     .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
+    .filter(line => line && !/^(?:##|[•●▪])$/.test(line))
     .join('\n');
 }
 

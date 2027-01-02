@@ -71,6 +71,10 @@ export async function GET() {
   }
 }
 
+/** Same filters in any order count as the same search. */
+const searchKey = (params: unknown) =>
+  JSON.stringify(Object.entries((params ?? {}) as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)));
+
 /**
  * POST /api/user/saved-searches
  * Saves a search query for the signed-in user. Alerts remain strictly OFF unless explicitly opted in.
@@ -87,8 +91,13 @@ export async function POST(req: NextRequest) {
     // Strict opt-in: never enable notifications unless user explicitly requests true
     const alertsEnabled = body?.alertsEnabled === true;
 
-    const existingCount = await prisma.savedSearch.count({ where: { userId } });
-    if (existingCount >= 25) {
+    const existing = await prisma.savedSearch.findMany({ where: { userId } });
+    const sameKey = searchKey(queryParams);
+    const duplicate = existing.find(search => searchKey(search.queryParams) === sameKey);
+    if (duplicate) {
+      return NextResponse.json({ savedSearch: duplicate, persisted: true });
+    }
+    if (existing.length >= 25) {
       return NextResponse.json(
         { error: 'Maximum of 25 saved searches reached. Remove an older saved search first.' },
         { status: 400 }

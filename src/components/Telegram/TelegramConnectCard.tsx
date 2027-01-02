@@ -87,8 +87,10 @@ export default function TelegramConnectCard({
       if (res.ok) {
         await loadTelegramStatus();
         setStatusMessage({ text: 'Telegram disconnected.', type: 'success' });
+        return;
       }
     } catch {}
+    setStatusMessage({ text: 'Could not disconnect Telegram. Please try again.', type: 'error' });
   };
 
   return (
@@ -97,22 +99,22 @@ export default function TelegramConnectCard({
         marginTop: '1.5rem',
         padding: '1.15rem',
         borderRadius: '12px',
-        background: '#f8fafc',
-        border: '1px solid #cbd5e1'
+        background: 'var(--surface-2)',
+        border: '1px solid var(--line)'
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.6rem' }}>
         <div>
-          <h4 style={{ margin: 0, fontSize: '1.03rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <Bell size={17} color="#0284c7" />
+          <h4 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <Bell size={17} color="var(--link)" />
             {title}
           </h4>
-          <p style={{ margin: '0.3rem 0 0', fontSize: '0.83rem', color: '#64748b', lineHeight: 1.45 }}>
+          <p style={{ margin: '0.3rem 0 0', fontSize: '0.875rem', color: 'var(--ink-3)', lineHeight: 1.45 }}>
             {subtitle}
           </p>
         </div>
         {telegramStatus?.botUsername && (
-          <span style={{ fontSize: '0.76rem', color: '#0369a1', background: '#e0f2fe', padding: '0.2rem 0.55rem', borderRadius: '14px', fontWeight: 600 }}>
+          <span style={{ fontSize: '0.8125rem', color: 'var(--link)', background: 'var(--accent-soft)', padding: '0.2rem 0.55rem', borderRadius: '14px', fontWeight: 600 }}>
             @{telegramStatus.botUsername}
           </span>
         )}
@@ -122,10 +124,10 @@ export default function TelegramConnectCard({
         {telegramStatus?.isLinked ? (
           <div className={styles.statusConnectedCard} style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
-              <CheckCircle size={20} color="#059669" />
-              <div style={{ fontSize: '0.86rem' }}>
+              <CheckCircle size={20} color="var(--ok)" />
+              <div style={{ fontSize: '0.875rem' }}>
                 <strong>Telegram Connected</strong>
-                <div style={{ fontSize: '0.78rem', opacity: 0.9 }}>Chat ID: {telegramStatus.chatId}</div>
+                <div style={{ fontSize: '0.8125rem', opacity: 0.9 }}>Chat ID: {telegramStatus.chatId}</div>
               </div>
             </div>
             <button type="button" onClick={handleDisconnectTelegram} className={styles.dangerBtn}>
@@ -134,7 +136,7 @@ export default function TelegramConnectCard({
           </div>
         ) : (
           <div className={styles.statusPendingCard}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.88rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.875rem' }}>
               <AlertCircle size={17} />
               <strong>Connect your Telegram in 1 tap to receive live job alerts</strong>
             </div>
@@ -145,7 +147,7 @@ export default function TelegramConnectCard({
                   target="_blank"
                   rel="noopener noreferrer"
                   className={styles.primaryBtn}
-                  style={{ width: 'fit-content', textDecoration: 'none', padding: '0.52rem 0.95rem', fontSize: '0.84rem' }}
+                  style={{ width: 'fit-content', textDecoration: 'none', padding: '0.52rem 0.95rem', fontSize: '0.875rem' }}
                 >
                   <Send size={14} /> Open Telegram Bot
                 </a>
@@ -155,7 +157,7 @@ export default function TelegramConnectCard({
                 onClick={handleCheckTelegram}
                 disabled={pollingTelegram}
                 className={styles.secondaryBtn}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.52rem 0.9rem', fontSize: '0.84rem' }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.52rem 0.9rem', fontSize: '0.875rem' }}
               >
                 <RefreshCw size={14} /> {pollingTelegram ? 'Checking...' : 'I Pressed Start — Verify'}
               </button>
@@ -169,11 +171,11 @@ export default function TelegramConnectCard({
           style={{
             marginTop: '0.7rem',
             padding: '0.55rem 0.75rem',
-            borderRadius: '8px',
-            fontSize: '0.82rem',
-            background: statusMessage.type === 'success' ? '#ecfdf5' : '#fffbeb',
-            color: statusMessage.type === 'success' ? '#065f46' : '#92400e',
-            border: `1px solid ${statusMessage.type === 'success' ? '#a7f3d0' : '#fde68a'}`
+            borderRadius: '10px',
+            fontSize: '0.875rem',
+            background: statusMessage.type === 'success' ? 'var(--ok-soft)' : 'var(--warn-soft)',
+            color: statusMessage.type === 'success' ? 'var(--ok)' : 'var(--warn)',
+            border: `1px solid ${statusMessage.type === 'success' ? 'var(--ok-line)' : 'var(--warn-line)'}`
           }}
         >
           {statusMessage.text}
@@ -181,7 +183,7 @@ export default function TelegramConnectCard({
       )}
 
       {showAlertSettings && (
-        <div style={{ marginTop: '0.85rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', fontSize: '0.85rem', color: '#334155' }}>
+        <div style={{ marginTop: '0.85rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', fontSize: '0.875rem', color: 'var(--ink-2)' }}>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer', fontWeight: 500 }}>
             <input
               type="checkbox"

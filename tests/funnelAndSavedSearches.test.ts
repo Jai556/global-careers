@@ -136,6 +136,17 @@ describe('Saved searches & privacy-conscious funnel APIs', () => {
     expect((await patchOwn.json()).savedSearch.alertsEnabled).toBe(true);
   });
 
+  it('returns the existing saved search instead of storing the same filters twice', async () => {
+    const save = (queryParams: Record<string, string>) =>
+      createSavedSearch(
+        new NextRequest('http://localhost/api/user/saved-searches', { method: 'POST', body: JSON.stringify({ queryParams }) })
+      );
+    const first = await (await save({ skill: 'Python', remote: 'remote' })).json();
+    const again = await (await save({ remote: 'remote', skill: 'Python' })).json();
+    expect(again.savedSearch.id).toBe(first.savedSearch.id);
+    expect(state.savedSearches).toHaveLength(1);
+  });
+
   it('tracks aggregate funnel steps while honoring DNT/GPC headers and blocking non-admin reads', async () => {
     const dntRes = await postFunnel(
       new NextRequest('http://localhost/api/analytics/funnel', {

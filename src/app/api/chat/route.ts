@@ -170,21 +170,24 @@ export async function POST(req: NextRequest) {
 
         resumeMatchMeta = {
           hasResume: true,
-          llmConsentGranted: true,
+          llmConsentGranted: Boolean(candidate.llmConsentGivenAt),
           matchScore: localFit.matchScore,
           matchedSkills: localFit.matchedSkills,
           fitReason: localFit.fitReason
         };
 
-        resolvedJobContext.candidateResume = {
-          resumeText: candidate.resumeParsedText,
-          targetRoles: candidate.preferences?.targetRoles || [],
-          preferredCities: candidate.preferences?.preferredCities || [],
-          workModes: candidate.preferences?.workModes || [],
-          experienceLevel: candidate.preferences?.experienceLevel || undefined,
-          matchScore: localFit.matchScore,
-          matchedSkills: localFit.matchedSkills
-        };
+        // The score above is computed here. The resume itself only leaves with the user's consent.
+        if (candidate.llmConsentGivenAt) {
+          resolvedJobContext.candidateResume = {
+            resumeText: candidate.resumeParsedText,
+            targetRoles: candidate.preferences?.targetRoles || [],
+            preferredCities: candidate.preferences?.preferredCities || [],
+            workModes: candidate.preferences?.workModes || [],
+            experienceLevel: candidate.preferences?.experienceLevel || undefined,
+            matchScore: localFit.matchScore,
+            matchedSkills: localFit.matchedSkills
+          };
+        }
       }
     }
 

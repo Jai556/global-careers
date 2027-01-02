@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import {
   CURRENCY_COOKIE_NAME,
   FALLBACK_RATES_TO_INR,
@@ -37,6 +37,7 @@ function readCookieCurrency(): DisplayCurrency | null {
 export function CurrencyProvider({ children }: { children: ReactNode }) {
   const [currency, setCurrencyState] = useState<DisplayCurrency>('USD');
   const [userOverrideCurrency, setUserOverrideCurrency] = useState<DisplayCurrency | null>(null);
+  const overridden = useRef(false);
   const [ratesToInr, setRatesToInr] = useState<Record<string, number>>(FALLBACK_RATES_TO_INR);
 
   useEffect(() => {
@@ -47,6 +48,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setCurrency = useCallback((next: DisplayCurrency) => {
+    overridden.current = true;
     setCurrencyState(next);
     setUserOverrideCurrency(next);
     if (typeof document !== 'undefined') {
@@ -56,11 +58,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
 
   const syncFromServer = useCallback(
     (serverCurrency: DisplayCurrency, serverRates?: Record<string, number>) => {
-      setUserOverrideCurrency(prevOverride => {
-        if (prevOverride) return prevOverride;
-        setCurrencyState(prev => (prev === serverCurrency ? prev : serverCurrency));
-        return null;
-      });
+      if (!overridden.current) setCurrencyState(serverCurrency);
       if (serverRates) {
         setRatesToInr(serverRates);
       }

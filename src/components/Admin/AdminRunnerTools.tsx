@@ -127,11 +127,11 @@ export default function AdminRunnerTools() {
         <div
           style={{
             padding: '0.75rem 1rem',
-            borderRadius: '8px',
-            background: message.type === 'success' ? '#ecfdf5' : '#fee2e2',
-            color: message.type === 'success' ? '#065f46' : '#991b1b',
-            border: `1px solid ${message.type === 'success' ? '#a7f3d0' : '#fca5a5'}`,
-            fontSize: '0.88rem'
+            borderRadius: '10px',
+            background: message.type === 'success' ? 'var(--ok-soft)' : 'var(--bad-soft)',
+            color: message.type === 'success' ? 'var(--ok)' : 'var(--bad)',
+            border: `1px solid ${message.type === 'success' ? 'var(--ok-line)' : 'var(--bad-line)'}`,
+            fontSize: '0.875rem'
           }}
         >
           {message.text}
@@ -141,22 +141,22 @@ export default function AdminRunnerTools() {
       <div className={styles.card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <ShieldCheck size={18} color="#0284c7" /> Admin Desktop Runner Controls
+            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <ShieldCheck size={18} color="var(--link)" /> Admin Desktop Runner Controls
             </h3>
-            <p style={{ margin: '0.25rem 0 0', color: '#64748b', fontSize: '0.84rem' }}>
+            <p style={{ margin: '0.25rem 0 0', color: 'var(--ink-3)', fontSize: '0.875rem' }}>
               Restricted to verified administrators for personal runner key pairing, telemetry, and local setup.
             </p>
           </div>
           <span
             style={{
-              fontSize: '0.76rem',
+              fontSize: '0.8125rem',
               fontWeight: 600,
               padding: '0.32rem 0.65rem',
               borderRadius: '999px',
-              background: user?.lastRunnerSyncAt ? '#ecfdf5' : '#fffbeb',
-              color: user?.lastRunnerSyncAt ? '#065f46' : '#92400e',
-              border: `1px solid ${user?.lastRunnerSyncAt ? '#a7f3d0' : '#fde68a'}`
+              background: user?.lastRunnerSyncAt ? 'var(--ok-soft)' : 'var(--warn-soft)',
+              color: user?.lastRunnerSyncAt ? 'var(--ok)' : 'var(--warn)',
+              border: `1px solid ${user?.lastRunnerSyncAt ? 'var(--ok-line)' : 'var(--warn-line)'}`
             }}
           >
             {user?.lastRunnerSyncAt
@@ -166,7 +166,7 @@ export default function AdminRunnerTools() {
         </div>
 
         <div style={{ marginTop: '1rem' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.88rem', cursor: 'pointer' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.875rem', cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={acceptTos && automationConsent}
@@ -179,12 +179,12 @@ export default function AdminRunnerTools() {
 
         <div className={styles.wizardPanel}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <strong style={{ fontSize: '0.94rem', color: '#0f172a' }}>Personal Local Runner Setup</strong>
+            <strong style={{ fontSize: '0.9375rem', color: 'var(--ink)' }}>Personal Local Runner Setup</strong>
             <div style={{ display: 'flex', gap: '0.35rem' }}>
               <button
                 type="button"
                 className={setupOsTab === 'windows' ? styles.primaryBtn : styles.secondaryBtn}
-                style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem' }}
+                style={{ padding: '0.3rem 0.65rem', fontSize: '0.8125rem' }}
                 onClick={() => setSetupOsTab('windows')}
               >
                 Windows PowerShell
@@ -192,7 +192,7 @@ export default function AdminRunnerTools() {
               <button
                 type="button"
                 className={setupOsTab === 'mac' ? styles.primaryBtn : styles.secondaryBtn}
-                style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem' }}
+                style={{ padding: '0.3rem 0.65rem', fontSize: '0.8125rem' }}
                 onClick={() => setSetupOsTab('mac')}
               >
                 macOS / Linux
@@ -202,11 +202,11 @@ export default function AdminRunnerTools() {
 
           <div className={styles.wizardSteps}>
             <div className={styles.wizardStepCard}>
-              <strong style={{ color: '#0369a1' }}>1. Generate / Rotate Key</strong>
+              <strong style={{ color: 'var(--link)' }}>1. Generate / Rotate Key</strong>
               <button
                 type="button"
                 className={styles.primaryBtn}
-                style={{ width: 'fit-content', padding: '0.38rem 0.75rem', fontSize: '0.8rem' }}
+                style={{ width: 'fit-content', padding: '0.38rem 0.75rem', fontSize: '0.875rem' }}
                 onClick={handleGenerateRunnerToken}
                 disabled={generatingToken}
               >
@@ -215,21 +215,21 @@ export default function AdminRunnerTools() {
             </div>
 
             <div className={styles.wizardStepCard}>
-              <strong style={{ color: '#0369a1' }}>2. Download .env Config</strong>
+              <strong style={{ color: 'var(--link)' }}>2. Download .env Config</strong>
               <button
                 type="button"
                 className={styles.secondaryBtn}
                 disabled={!generatedRunnerToken}
                 onClick={handleDownloadRunnerEnv}
-                style={{ width: 'fit-content', padding: '0.38rem 0.75rem', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                style={{ width: 'fit-content', padding: '0.38rem 0.75rem', fontSize: '0.875rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
               >
                 <Download size={14} /> {generatedRunnerToken ? 'Download .env File' : 'Generate Key First'}
               </button>
             </div>
 
             <div className={styles.wizardStepCard}>
-              <strong style={{ color: '#0369a1' }}>3. Launch Local Runner</strong>
-              <code style={{ background: '#0f172a', color: '#e2e8f0', padding: '0.45rem 0.55rem', borderRadius: '6px', fontSize: '0.74rem', wordBreak: 'break-all' }}>
+              <strong style={{ color: 'var(--link)' }}>3. Launch Local Runner</strong>
+              <code style={{ background: 'var(--btn)', color: '#e2e8f0', padding: '0.45rem 0.55rem', borderRadius: '10px', fontSize: '0.8125rem', wordBreak: 'break-all' }}>
                 {setupOsTab === 'windows'
                   ? 'cd auto-applier-ai; npm install; npm run setup; .\\start-runner.bat'
                   : 'cd auto-applier-ai && npm install && npm run setup && ./start-runner.sh'}
@@ -239,9 +239,9 @@ export default function AdminRunnerTools() {
         </div>
 
         {generatedRunnerToken && (
-          <div style={{ marginTop: '1rem', padding: '0.9rem 1rem', borderRadius: '8px', background: '#0f172a', color: '#f8fafc', fontSize: '0.82rem' }}>
-            <div style={{ fontWeight: 700, color: '#38bdf8' }}>Admin Runner Key (shown once — save to auto-applier-ai/.env):</div>
-            <code style={{ display: 'block', marginTop: '0.4rem', padding: '0.45rem 0.6rem', background: '#1e293b', borderRadius: '4px', wordBreak: 'break-all' }}>
+          <div style={{ marginTop: '1rem', padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--btn)', color: '#f8fafc', fontSize: '0.875rem' }}>
+            <div style={{ fontWeight: 600, color: 'var(--link)' }}>Admin Runner Key (shown once — save to auto-applier-ai/.env):</div>
+            <code style={{ display: 'block', marginTop: '0.4rem', padding: '0.45rem 0.6rem', background: '#1e293b', borderRadius: '10px', wordBreak: 'break-all' }}>
               RUNNER_API_KEY={generatedRunnerToken}
             </code>
           </div>

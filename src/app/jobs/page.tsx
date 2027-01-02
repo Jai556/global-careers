@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { prisma } from '../../lib/prisma';
 import {
   getResultsPage,
@@ -19,7 +21,16 @@ import JobsResultsHeader from '@/components/Filters/JobsResultsHeader';
 import ResultsContainer from '@/components/Filters/ResultsContainer';
 import JobCard from '../../components/JobCard/JobCard';
 import Filters from '../../components/Filters/Filters';
+import Sky from '@/components/Sky/Sky';
 import styles from './jobs.module.css';
+
+export const metadata: Metadata = {
+  title: 'Find Tech & Startup Jobs',
+  description:
+    'Search live tech and startup jobs by skill, country, work model, experience and disclosed pay, with direct links to the original listing.',
+  // Filtered views all point search engines at the main list.
+  alternates: { canonical: '/jobs' }
+};
 
 export default async function JobsPage({
   searchParams,
@@ -42,6 +53,17 @@ export default async function JobsPage({
       })
     ])
   ]);
+
+  // A bookmarked page can outlive the results it pointed to.
+  const lastPage = Math.max(1, Math.ceil(count / RESULTS_PER_PAGE));
+  if (page > lastPage) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (key !== 'selected' && key !== 'page' && typeof value === 'string') query.set(key, value);
+    }
+    if (lastPage > 1) query.set('page', String(lastPage));
+    redirect(query.size ? `/jobs?${query}` : '/jobs');
+  }
 
   const filteredJobs = filteredJobsRaw.map(j => ({
     ...j,
@@ -71,15 +93,16 @@ export default async function JobsPage({
     selectedSections.flatMap(s => s.paragraphs).find(p => p.length > 30)?.slice(0, 220) || null;
 
   return (
-    <Suspense fallback={<div className="container" style={{ padding: '2rem 1rem' }}>Loading jobs...</div>}>
+    <Sky title="Find your next job">
+    <Suspense fallback={<p>Loading jobs…</p>}>
       <SearchProvider>
         <CurrencySync initialCurrency={currency} ratesToInr={ratesToInr} />
-        <div className={`container ${styles.pageLayout}`}>
+        <div className={styles.pageLayout}>
           <aside className={styles.sidebar}>
             <Filters displayCurrency={currency} ratesToInr={ratesToInr} />
           </aside>
 
-          <main className={styles.mainContent}>
+          <div className={styles.mainContent}>
             <JobsResultsHeader
               count={count}
               params={params}
@@ -93,7 +116,7 @@ export default async function JobsPage({
               {filteredJobs.length === 0 ? (
                 <div className={styles.emptyState}>
                   <h2>No jobs match your criteria</h2>
-                  <p>Try adjusting your keyword search or filter selections.</p>
+                  <p>Try a shorter keyword or remove a filter.</p>
                   <Link href="/jobs" className={styles.clearLink}>Clear all filters</Link>
                 </div>
               ) : (
@@ -116,34 +139,24 @@ export default async function JobsPage({
                   {selected && selectedTrust && (
                     <aside className={styles.preview} id="job-preview" aria-label="Job preview">
                       <p className={styles.source}>
-                        {selected.source_name} · Posted {formatUtcShortDate(selected.posted_date)} UTC · Last seen {formatUtcShortDate(selected.last_checked)} UTC
+                        {selected.source_name} · Posted {formatUtcShortDate(selected.posted_date)} · Last seen {formatUtcShortDate(selected.last_checked)}
                       </p>
                       <h2>{selected.job_title}</h2>
                       <p>{selected.company_name} · {selectedTrust.displayLocation}</p>
                       {selectedTrust.eligibilityNote && (
-                        <p
-                          style={{
-                            fontSize: '0.82rem',
-                            color: '#92400e',
-                            background: '#fffbeb',
-                            border: '1px solid #fde68a',
-                            padding: '0.45rem 0.65rem',
-                            borderRadius: '6px',
-                            margin: '0.5rem 0'
-                          }}
-                        >
+                        <p className={styles.eligibility}>
                           <strong>Eligibility:</strong> {selectedTrust.eligibilityNote}
                         </p>
                       )}
                       <JobsPreviewPay job={selected} displayCurrency={currency} ratesToInr={ratesToInr} />
                       {selectedBullets.length > 0 ? (
-                        <ul style={{ paddingLeft: '1.1rem', margin: '0.65rem 0', fontSize: '0.86rem', color: '#475569', display: 'grid', gap: '0.3rem' }}>
+                        <ul className={styles.highlights}>
                           {selectedBullets.map((item, idx) => (
                             <li key={idx}>{item}</li>
                           ))}
                         </ul>
                       ) : selectedSnippet ? (
-                        <p style={{ fontSize: '0.86rem', color: '#475569', margin: '0.65rem 0' }}>
+                        <p className={styles.snippet}>
                           {selectedSnippet}{selectedSnippet.length >= 220 ? '…' : ''}
                         </p>
                       ) : null}
@@ -157,17 +170,18 @@ export default async function JobsPage({
                         sourceName={selected.source_name}
                       />
                       <Link href={'/jobs/' + encodeURIComponent(selected.job_id)} className={styles.clearLink}>
-                        Read full scannable job details →
+                        Read the full job description
                       </Link>
                     </aside>
                   )}
                 </div>
               )}
-              <ResultsPagination path="/jobs" params={params} page={page} hasMore={count > page * RESULTS_PER_PAGE} />
+              <ResultsPagination path="/jobs" params={params} page={page} totalPages={lastPage} hasMore={page < lastPage} />
             </ResultsContainer>
-          </main>
+          </div>
         </div>
       </SearchProvider>
     </Suspense>
+    </Sky>
   );
 }

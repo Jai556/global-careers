@@ -6,6 +6,7 @@ import { BookmarkPlus, Check } from 'lucide-react';
 import { buildActiveFilterChips, type JobSearchParams } from '@/lib/jobSearch';
 import { trackFunnelStep } from '@/lib/analytics/funnelClient';
 import { useSearchNavigation } from './SearchContext';
+import styles from './JobsResultsHeader.module.css';
 
 const ALLOWED_KEYS = [
   'skill',
@@ -31,6 +32,15 @@ export default function SaveSearchButton({
   const searchNav = useSearchNavigation();
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved_account' | 'saved_guest' | 'error'>('idle');
   const [message, setMessage] = useState<string | null>(null);
+
+  // A new search has not been saved yet, so the button starts again.
+  const searchKey = searchParams.toString();
+  const [savedKey, setSavedKey] = useState(searchKey);
+  if (savedKey !== searchKey) {
+    setSavedKey(searchKey);
+    setStatus('idle');
+    setMessage(null);
+  }
 
   const collectQueryParams = (): Record<string, string> => {
     const queryParams: Record<string, string> = {};
@@ -78,10 +88,16 @@ export default function SaveSearchButton({
         return;
       }
 
+      if (!res.ok) {
+        setStatus('error');
+        setMessage(typeof data?.error === 'string' ? data.error : 'Could not save search');
+        return;
+      }
+
       saveToGuestStorage(derivedName, queryParams);
       trackFunnelStep('save');
       setStatus('saved_guest');
-      setMessage('Saved locally (alerts off)');
+      setMessage('Saved in this browser (alerts off)');
     } catch {
       setStatus('error');
       setMessage('Could not save search');
@@ -91,56 +107,26 @@ export default function SaveSearchButton({
   const isSaved = status === 'saved_account' || status === 'saved_guest';
 
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+    <>
       <button
         type="button"
         onClick={handleSaveSearch}
         disabled={status === 'saving'}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.35rem',
-          padding: '0.45rem 0.85rem',
-          borderRadius: '8px',
-          border: isSaved ? '1px solid #86efac' : '1px solid #bae6fd',
-          background: isSaved ? '#dcfce7' : '#f0f9ff',
-          color: isSaved ? '#15803d' : '#0369a1',
-          fontSize: '0.84rem',
-          fontWeight: 600,
-          cursor: 'pointer'
-        }}
-        title="Save this search (alerts stay OFF unless you explicitly opt in)"
+        className={`${styles.pill} ${isSaved ? styles.saved : ''}`}
+        title="Alerts stay off until you turn them on"
       >
         {isSaved ? <Check size={15} /> : <BookmarkPlus size={15} />}
-        {status === 'saving' ? 'Saving...' : isSaved ? 'Search Saved' : 'Save Search'}
+        {status === 'saving' ? 'Saving…' : isSaved ? 'Search saved' : 'Save search'}
       </button>
       {message && (
-        <span style={{ fontSize: '0.78rem', color: '#475569' }}>
-          {message}
-          {onSavedOpenPanel && (
-            <>
-              {' · '}
-              <button
-                type="button"
-                onClick={onSavedOpenPanel}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  color: '#0284c7',
-                  fontWeight: 600,
-                  textDecoration: 'underline',
-                  cursor: 'pointer',
-                  padding: 0,
-                  fontSize: '0.78rem'
-                }}
-              >
-                View saved searches
-              </button>
-            </>
+        <span className={styles.note} role="status">
+          {message}{' '}
+          {isSaved && onSavedOpenPanel && (
+            <button type="button" className="text-btn" onClick={onSavedOpenPanel}>View saved searches</button>
           )}
         </span>
       )}
-    </div>
+    </>
   );
 }
 
@@ -156,7 +142,8 @@ function saveToGuestStorage(name: string, queryParams: Record<string, string>) {
       alertsEnabled: false,
       createdAt: new Date().toISOString()
     };
-    const next = [entry, ...list].slice(0, 20);
+    const sameSearch = JSON.stringify(queryParams);
+    const next = [entry, ...list.filter(item => JSON.stringify(item?.queryParams) !== sameSearch)].slice(0, 20);
     localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage quota errors

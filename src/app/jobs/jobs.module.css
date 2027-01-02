@@ -1,19 +1,18 @@
 .pageLayout {
   display: flex;
-  gap: 2rem;
-  padding-top: 2rem;
-  padding-bottom: 4rem;
   align-items: flex-start;
+  gap: clamp(1.5rem, 3vw, 3rem);
 }
 
 .sidebar {
-  width: 280px;
-  flex-shrink: 0;
   position: sticky;
   top: 88px;
-  align-self: flex-start;
+  flex: none;
+  width: 280px;
   max-height: calc(100vh - 104px);
   overflow-y: auto;
+  border-radius: 18px;
+  scrollbar-width: thin;
 }
 
 .mainContent {
@@ -21,118 +20,121 @@
   min-width: 0;
 }
 
-.resultsHeader {
-  margin-bottom: 1.5rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
+.discovery {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 2.5vw, 2.5rem);
+  align-items: start;
 }
 
-.resultsTitle {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--color-primary);
-  margin-right: 0.35rem;
+.preview {
+  position: sticky;
+  top: 88px;
+  max-height: calc(100vh - 104px);
+  padding: 1.5rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  scroll-margin-top: 88px;
+  scrollbar-width: thin;
 }
 
-.searchPill {
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid var(--color-border);
-  border-radius: 20px;
-  padding: 0.2rem 0.65rem;
-  font-size: 0.8rem;
-  color: var(--color-text-secondary);
+.preview h2 {
+  margin: 0.5rem 0;
+  font-size: 1.6rem;
   font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.preview p {
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.preview .source {
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}
+
+.preview .eligibility {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--warn-line);
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 0.875rem;
+}
+
+.highlights {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 1.25rem;
+  padding-left: 1.1rem;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.preview .snippet {
+  margin: 1rem 0 1.25rem;
+  font-size: 0.9375rem;
 }
 
 .clearLink {
   display: inline-block;
   margin-top: 1rem;
-  color: var(--color-accent);
+  color: var(--warm);
   font-weight: 600;
 }
 
-.jobList {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
+.clearLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .emptyState {
-  background-color: var(--color-white);
-  border: 1px dashed var(--color-border);
-  border-radius: 12px;
-  padding: 4rem 2rem;
+  padding: clamp(2rem, 5vw, 4rem) 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink-2);
   text-align: center;
-  color: var(--color-text-secondary);
 }
 
 .emptyState h2 {
-  color: var(--color-primary);
   margin-bottom: 0.5rem;
+  color: var(--ink);
   font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+/* Keep in step with PREVIEW_HIDDEN in JobCard.tsx. */
+@media (max-width: 1240px) {
+  .discovery {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview {
+    display: none;
+  }
 }
 
 @media (max-width: 900px) {
   .pageLayout {
     flex-direction: column;
-    gap: 1.25rem;
-    padding-top: 1.25rem;
+    gap: 1.5rem;
   }
 
   .sidebar {
     position: static;
     width: 100%;
     max-height: none;
-    overflow-y: visible;
-  }
-
-  .emptyState {
-    padding: 2rem 1rem;
-  }
-}
-
-.discovery {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 1rem;
-  align-items: start;
-}
-
-.preview {
-  position: sticky;
-  top: 5rem;
-  padding: clamp(1rem, 2vw, 1.5rem);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-white);
-  overflow-wrap: anywhere;
-  scroll-margin-top: 5rem;
-}
-
-.preview h2 {
-  font-size: clamp(1.15rem, 2vw, 1.5rem);
-  line-height: 1.25;
-}
-
-.preview p, .preview h2 {
-  margin-bottom: 0.75rem;
-}
-
-.preview .source {
-  color: var(--color-text-secondary);
-  font-size: 0.85rem;
-}
-
-@media (max-width: 1150px) {
-  .discovery {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .preview {
-    position: static;
-    grid-row: 1;
+    overflow: visible;
   }
 
   .mainContent {

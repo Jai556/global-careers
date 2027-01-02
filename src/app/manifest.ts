@@ -5,11 +5,11 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Global Careers',
     short_name: 'GlobalCareers',
     description:
-      'Discover global & startup tech roles with INR pay conversion, visa sponsorship filters, and AI resume readiness.',
+      'Discover global & startup tech roles with pay shown in your currency, visa sponsorship filters, and AI resume readiness.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#0284c7',
+    background_color: '#050a1a',
+    theme_color: '#050a1a',
     icons: [
       {
         src: '/logo-192.png',

@@ -83,6 +83,12 @@ describe('Job discovery release', () => {
     }]);
   });
 
+  it('matches graduate year ranges at a word start, so "0 years" never finds "10 years"', () => {
+    const where = JSON.stringify(jobSearchWhere({ experience: 'graduate' }));
+    expect(where).toContain('"startsWith":"0 years"');
+    expect(where).not.toContain('"contains":"0 years"');
+  });
+
   it('distinguishes an empty board snapshot from failed or malformed provider responses', async () => {
     const url = 'https://jobs.ashbyhq.com/example';
     await expect(fetchAtsBoardJobs(url, 'ashby', async () => Response.json({ jobs: [] }), { requireComplete: true })).resolves.toEqual([]);

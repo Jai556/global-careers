@@ -175,7 +175,7 @@ export async function generateJobChatReply(
   }
 
   return {
-    content: 'Both Gemini and HuggingFace Inference Router are currently unavailable. Please verify GEMINI_API_KEY or HF_API_KEY in .env.local.',
+    content: 'The AI assistant is not available right now. Please try again later.',
     provider: 'fallback',
     model: 'none'
   };

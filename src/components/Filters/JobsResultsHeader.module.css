@@ -1,0 +1,89 @@
+.header {
+  margin-bottom: 1.25rem;
+}
+
+.headerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.count {
+  font-size: clamp(1.4rem, 2.2vw, 1.9rem);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+/* Shrinks to the two buttons; the note must not widen it. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 42px;
+  padding: 0 1rem;
+  border: 1px solid #8fb6ff59;
+  border-radius: 12px;
+  background: #0a1530b3;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  transition: border-color 0.2s;
+}
+
+.pill:hover:not(:disabled) {
+  border-color: var(--warm);
+}
+
+.saved {
+  border-color: var(--ok-line);
+  color: var(--ok);
+}
+
+/* On its own line below both buttons. */
+.note {
+  order: 1;
+  width: 0;
+  min-width: 100%;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0 0.7rem 0 0.9rem;
+  border: 1px solid #8fb6ff59;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.chip:hover {
+  border-color: var(--warm);
+}
+
+.header > section {
+  margin-top: 1rem;
+}

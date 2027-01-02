@@ -33,6 +33,8 @@ import { formatDaysAgo } from '../../lib/dateUtils';
 import { inferCompanyWebsiteFromNameOrUrl } from '../../lib/companyLogo';
 import { useUserActivity, type ActivityRecord } from '../../context/UserActivityContext';
 import CompanyLogo from '../CompanyLogo/CompanyLogo';
+import Dialog from '../Dialog/Dialog';
+import AiConsentToggle from './AiConsentToggle';
 import SearchableMultiSelect from '../SearchableMultiSelect/SearchableMultiSelect';
 import TelegramConnectCard from '../Telegram/TelegramConnectCard';
 import ResumeReadinessCard from '../Readiness/ResumeReadinessCard';
@@ -105,14 +107,14 @@ const POPULAR_COMPANY_BOARDS = [
 
 function toPlainEnglishStatus(status: string): string {
   const s = (status || '').toUpperCase();
-  if (s === 'SUBMITTED' || s === 'COMPLETED') return 'APPLIED';
-  if (s === 'QUEUED') return 'SAVED';
-  if (s === 'INTERVIEW') return 'INTERVIEWING';
-  if (s === 'SELECTED') return 'GOT SELECTED';
-  if (s === 'REJECTED') return 'REJECTED';
-  if (s === 'NEEDS_REVIEW') return 'NEEDS REVIEW';
-  if (s === 'FAILED') return 'FAILED';
-  return s || 'SAVED';
+  if (s === 'SUBMITTED' || s === 'COMPLETED') return 'Applied';
+  if (s === 'QUEUED') return 'Saved';
+  if (s === 'INTERVIEW') return 'Interviewing';
+  if (s === 'SELECTED') return 'Got selected';
+  if (s === 'REJECTED') return 'Rejected';
+  if (s === 'NEEDS_REVIEW') return 'Needs review';
+  if (s === 'FAILED') return 'Failed';
+  return s || 'Saved';
 }
 
 export default function AutoApplierManager({
@@ -127,6 +129,12 @@ export default function AutoApplierManager({
   const [loadedProfileEmail, setLoadedProfileEmail] = useState<string | null>();
   const profileLoading = profileEmail !== loadedProfileEmail;
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+
+  useEffect(() => {
+    if (message?.type !== 'success') return;
+    const timer = setTimeout(() => setMessage(null), 7000);
+    return () => clearTimeout(timer);
+  }, [message]);
 
   // Profile State
   const [name, setName] = useState('');
@@ -213,8 +221,20 @@ export default function AutoApplierManager({
     } catch {}
   }, []);
 
+  // Kept apart from the form fields, so changing the email never discards unsaved edits.
+  const applyEmailFields = useCallback((u: UserProfile) => {
+    setResumeEmail(u.resumeEmail || null);
+    setApplicationEmail(u.applicationEmail || u.email || '');
+    setApplicationEmailLocked(Boolean(u.applicationEmailLocked));
+    setNeedsEmailChoice(
+      Boolean(u.resumeEmail && u.email && u.resumeEmail.toLowerCase() !== u.email.toLowerCase() && !u.applicationEmailLocked)
+    );
+    setEmailChoice(u.applicationEmail || u.email || '');
+  }, []);
+
   const applyUserPayload = useCallback((u: UserProfile | null | undefined) => {
     if (!u) return;
+    applyEmailFields(u);
     setName(u.name || '');
     setPhone(u.phone || '');
     setLinkedin(u.linkedin || '');
@@ -222,20 +242,8 @@ export default function AutoApplierManager({
     setCollegeName(u.collegeName || '');
     setDegreeBranch(u.degreeBranch || '');
     setGraduationYear(u.graduationYear ? String(u.graduationYear) : '');
-    setResumeEmail(u.resumeEmail || null);
-    setApplicationEmail(u.applicationEmail || u.email || '');
-    setApplicationEmailLocked(Boolean(u.applicationEmailLocked));
     setResumeParsedText(u.resumeParsedText || '');
     setHasUploadedPdf(Boolean(u.resumeUrl));
-
-    const conflict = Boolean(
-      u.resumeEmail &&
-        u.email &&
-        u.resumeEmail.toLowerCase() !== u.email.toLowerCase() &&
-        !u.applicationEmailLocked
-    );
-    setNeedsEmailChoice(conflict);
-    setEmailChoice(u.applicationEmail || u.email || '');
 
     if (u.preferences) {
       setTargetRoles(Array.isArray(u.preferences.targetRoles) ? u.preferences.targetRoles : []);
@@ -254,7 +262,7 @@ export default function AutoApplierManager({
     if (u.targetCompanies) {
       setCompanies(u.targetCompanies);
     }
-  }, []);
+  }, [applyEmailFields]);
 
   const buildCurrentPreferencesCriteria = useCallback((): UserPreferenceCriteria => ({
     targetRoles,
@@ -516,7 +524,7 @@ export default function AutoApplierManager({
       });
       const data = await res.json();
       if (res.ok && data.user) {
-        applyUserPayload(data.user);
+        applyEmailFields(data.user);
         setNeedsEmailChoice(false);
         setMessage({ text: `Application email set to ${data.user.applicationEmail}.`, type: 'success' });
       } else {
@@ -540,10 +548,14 @@ export default function AutoApplierManager({
       });
       const data = await res.json();
       if (res.ok && data.user) {
-        applyUserPayload(data.user);
+        applyEmailFields(data.user);
         setNeedsEmailChoice(true);
+      } else {
+        setMessage({ text: data.error || 'Could not change your email right now.', type: 'error' });
       }
-    } catch {}
+    } catch {
+      setMessage({ text: 'Could not change your email right now.', type: 'error' });
+    }
     finally {
       setLoading(false);
     }
@@ -654,10 +666,12 @@ export default function AutoApplierManager({
     try {
       const res = await fetch(`/api/user/companies?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (res.ok) {
-        setCompanies(companies.filter(c => c.id !== id));
+        setCompanies(prev => prev.filter(c => c.id !== id));
         await refreshActivity();
+        return;
       }
     } catch {}
+    setMessage({ text: 'Could not remove this company. Please try again.', type: 'error' });
   };
 
   const handleScanCompany = async (company: SavedCompany) => {
@@ -690,7 +704,7 @@ export default function AutoApplierManager({
     }
   };
 
-  const handleSaveDiscoveredJob = async (companyName: string, title: string, url: string) => {
+  const handleSaveDiscoveredJob = async (companyName: string, title: string, url: string): Promise<boolean> => {
     setMessage(null);
     const result = await queueJobForUser({ company: companyName, title, url });
     if (result.ok) {
@@ -704,18 +718,25 @@ export default function AutoApplierManager({
     } else {
       setMessage({ text: result.error || 'Could not save job right now.', type: 'error' });
     }
+    return result.ok;
   };
 
   const handleSaveAllMatched = async (companyName: string, jobs: ScannedJob[]) => {
     const matched = jobs.filter(j => j.matchesRole).slice(0, 5);
     const list = matched.length > 0 ? matched : jobs.slice(0, 5);
     let added = 0;
+    let failed = 0;
     for (const job of list) {
       const res = await queueJobForUser({ company: companyName, title: job.title, url: job.url });
-      if (res.ok && !res.alreadyQueued) added++;
+      if (!res.ok) failed++;
+      else if (!res.alreadyQueued) added++;
     }
     await Promise.all([loadApplications(), refreshActivity()]);
-    setMessage({ text: `Saved ${added} matching role(s) from ${companyName} to your Applications list.`, type: 'success' });
+    setMessage(
+      failed > 0
+        ? { text: `Saved ${added} of ${list.length} jobs from ${companyName}. ${failed} could not be saved.`, type: 'error' }
+        : { text: added > 0 ? `Saved ${added} ${added === 1 ? 'job' : 'jobs'} from ${companyName}.` : `You already saved these jobs from ${companyName}.`, type: 'success' }
+    );
   };
 
   const handleTrackScannedApply = async (companyName: string, title: string, url: string) => {
@@ -771,13 +792,16 @@ export default function AutoApplierManager({
     const nextVisa = patch.visaOnly !== undefined ? patch.visaOnly : visaOnly;
     setAlertsEnabled(nextAlerts);
     setVisaOnly(nextVisa);
-    try {
-      await fetch('/api/user/preferences', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ alertsEnabled: nextAlerts, visaOnly: nextVisa })
-      });
-    } catch {}
+    const res = await fetch('/api/user/preferences', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ alertsEnabled: nextAlerts, visaOnly: nextVisa })
+    }).catch(() => null);
+    if (!res?.ok) {
+      setAlertsEnabled(alertsEnabled);
+      setVisaOnly(visaOnly);
+      setMessage({ text: 'Could not change your alerts. They are still set as before.', type: 'error' });
+    }
   };
 
   const handleSaveDirectUrl = async () => {
@@ -785,11 +809,12 @@ export default function AutoApplierManager({
       setMessage({ text: 'Please paste a job link to save.', type: 'error' });
       return;
     }
-    await handleSaveDiscoveredJob(
+    const savedLink = await handleSaveDiscoveredJob(
       directCompany.trim() || 'Target Company',
       directTitle.trim() || 'Saved Job Posting',
       directUrl.trim()
     );
+    if (!savedLink) return;
     setDirectCompany('');
     setDirectTitle('');
     setDirectUrl('');
@@ -801,8 +826,10 @@ export default function AutoApplierManager({
       if (res.ok) {
         setApplications(prev => prev.filter(a => a.id !== id));
         await refreshActivity();
+        return;
       }
     } catch {}
+    setMessage({ text: 'Could not remove this job. Please try again.', type: 'error' });
   };
 
   const handleOpenProofModal = async (app: Application) => {
@@ -898,11 +925,11 @@ export default function AutoApplierManager({
   if (sessionStatus !== 'authenticated' || !session?.user?.email) {
     return (
       <div className={styles.authGateCard}>
-        <ShieldCheck size={44} color="#0284c7" style={{ margin: '0 auto 0.75rem' }} />
-        <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800, color: '#0f172a' }}>
+        <ShieldCheck size={44} color="var(--link)" style={{ margin: '0 auto 0.75rem' }} />
+        <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 600, color: 'var(--ink)' }}>
           Sign in to Save Your Profile &amp; Track Applications
         </h2>
-        <p style={{ color: '#64748b', fontSize: '0.92rem', marginTop: '0.5rem', lineHeight: 1.55 }}>
+        <p style={{ color: 'var(--ink-3)', fontSize: '0.9375rem', marginTop: '0.5rem', lineHeight: 1.55 }}>
           Keep your resume, job preferences, saved companies, and application tracker privately synced to your Google account.
         </p>
 
@@ -910,15 +937,15 @@ export default function AutoApplierManager({
           type="button"
           onClick={() => signIn('google')}
           className={styles.primaryBtn}
-          style={{ margin: '1.25rem auto 0', padding: '0.8rem 1.5rem', fontSize: '0.95rem' }}
+          style={{ margin: '1.25rem auto 0', padding: '0.8rem 1.5rem', fontSize: '0.9375rem' }}
         >
           <LogIn size={18} /> Continue with Google
         </button>
 
-        <div style={{ marginTop: '1rem', fontSize: '0.82rem', color: '#64748b', lineHeight: 1.5 }}>
+        <div style={{ marginTop: '1rem', fontSize: '0.875rem', color: 'var(--ink-3)', lineHeight: 1.5 }}>
           By registering or signing in with Google, you automatically agree to our{' '}
-          <Link href="/terms" style={{ color: '#0284c7', fontWeight: 600 }}>Terms of Service</Link>,{' '}
-          <Link href="/privacy" style={{ color: '#0284c7', fontWeight: 600 }}>Privacy Policy</Link>, and allow our{' '}
+          <Link href="/terms" style={{ color: 'var(--link)', fontWeight: 600 }}>Terms of Service</Link>,{' '}
+          <Link href="/privacy" style={{ color: 'var(--link)', fontWeight: 600 }}>Privacy Policy</Link>, and allow our{' '}
           <strong>AI Career Assistant</strong> to analyze your resume and recommend suitable job roles.
         </div>
       </div>
@@ -935,7 +962,7 @@ export default function AutoApplierManager({
         company: r.companyName,
         title: r.jobTitle,
         url: r.applyUrl,
-        status: 'SUBMITTED',
+        status: r.status || 'SUBMITTED',
         source: 'MANUAL',
         appliedAt: new Date(r.timestamp).toISOString(),
         isLocalOnly: true
@@ -952,33 +979,28 @@ export default function AutoApplierManager({
 
   return (
     <div className={styles.container}>
-      {message && (
-        <div
-          style={{
-            padding: '0.75rem 1rem',
-            borderRadius: '8px',
-            background: message.type === 'success' ? '#ecfdf5' : '#fee2e2',
-            color: message.type === 'success' ? '#065f46' : '#991b1b',
-            border: `1px solid ${message.type === 'success' ? '#a7f3d0' : '#fca5a5'}`,
-            fontSize: '0.9rem'
-          }}
-        >
-          {message.text}
-        </div>
-      )}
+      {/* Fixed to the window, because the button that caused it can be far down the page. */}
+      <div role="status" className={styles.noticeArea}>
+        {message && (
+          <div className={`${styles.notice} ${message.type === 'error' ? styles.noticeError : ''}`}>
+            <span>{message.text}</span>
+            <button type="button" aria-label="Dismiss message" onClick={() => setMessage(null)}><X size={17} /></button>
+          </div>
+        )}
+      </div>
 
       {/* TAB: PROFILE & RESUME (Includes Job Preferences) */}
       {activeSection === 'profile' && (
         <div className={styles.card}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Profile &amp; Resume</h3>
-              <p style={{ color: '#64748b', fontSize: '0.85rem', marginTop: '0.25rem' }}>
+              <h2 className={styles.cardTitle}>Profile &amp; Resume</h2>
+              <p style={{ color: 'var(--ink-3)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
                 Signed in as <strong>{session.user.email}</strong>. Your contact details and resume are completely private.
               </p>
             </div>
             {hasUploadedPdf && (
-              <span style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', padding: '0.28rem 0.65rem', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 600 }}>
+              <span style={{ background: 'var(--ok-soft)', color: 'var(--ok)', border: '1px solid var(--ok-line)', padding: '0.28rem 0.65rem', borderRadius: '20px', fontSize: '0.8125rem', fontWeight: 600 }}>
                 <CheckCircle size={13} style={{ verticalAlign: 'middle', marginRight: '0.25rem' }} /> PDF Resume Saved
               </span>
             )}
@@ -990,21 +1012,21 @@ export default function AutoApplierManager({
             style={{
               marginTop: '1.25rem',
               padding: '0.95rem 1.05rem',
-              border: '1px solid #bfdbfe',
+              border: '1px solid var(--line)',
               borderRadius: '10px',
-              backgroundColor: '#f8fafc',
-              fontSize: '0.82rem',
-              color: '#334155',
+              backgroundColor: 'var(--surface-2)',
+              fontSize: '0.875rem',
+              color: 'var(--ink-2)',
               lineHeight: 1.5
             }}
           >
-            <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '0.4rem' }}>
+            <div style={{ fontWeight: 600, color: 'var(--ink)', marginBottom: '0.4rem' }}>
               Before you upload: Storage, AI Processing, Retention &amp; Deletion
             </div>
             <ul style={{ margin: 0, paddingLeft: '1.15rem', display: 'grid', gap: '0.3rem' }}>
-              <li><strong>Storage:</strong> Your PDF (max 5 MB) is saved privately in Cloudflare R2 (<code>resumes/&lt;your-account&gt;/</code>). Up to 20,000 characters of extracted text and links are stored in PostgreSQL on your profile.</li>
+              <li><strong>Storage:</strong> Your PDF (max 4.4 MB) is saved privately in Cloudflare R2 (<code>resumes/&lt;your-account&gt;/</code>). Up to 20,000 characters of extracted text and links are stored in PostgreSQL on your profile.</li>
               <li><strong>AI Processing:</strong> Local PDF extraction does not call external LLMs. Role recommendations and assistant answers happen only when requested (or consented) and send up to 6,000 characters of resume text plus job context to our configured AI provider (Gemini or Hugging Face fallback; deterministic matching otherwise).</li>
-              <li><strong>Retention &amp; Deletion:</strong> Kept until you replace your PDF or permanently delete your account in <Link href="/dashboard?tab=privacy" style={{ color: '#0284c7', fontWeight: 600 }}>Privacy &amp; Account</Link>, which deletes database records and R2 files.</li>
+              <li><strong>Retention &amp; Deletion:</strong> Kept until you replace your PDF or permanently delete your account in <Link href="/dashboard?tab=privacy" style={{ color: 'var(--link)', fontWeight: 600 }}>Account &amp; data</Link>, which deletes database records and R2 files.</li>
               <li><strong>Strict Opt-In Alerts:</strong> Job notifications stay <strong>OFF</strong> unless you explicitly enable alerts in preferences or saved searches.</li>
             </ul>
           </div>
@@ -1013,25 +1035,25 @@ export default function AutoApplierManager({
           <div style={{
             marginTop: '0.85rem',
             padding: '1.25rem',
-            border: '2px dashed #cbd5e1',
+            border: '1px dashed #8fb6ff59',
             borderRadius: '10px',
-            backgroundColor: '#f8fafc',
+            backgroundColor: 'var(--surface-2)',
             textAlign: 'center'
           }}>
-            <FileText size={28} style={{ color: '#0284c7', margin: '0 auto 0.5rem' }} />
-            <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>Upload PDF Resume (Max 4.4 MB)</div>
-            <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.25rem 0 0.75rem' }}>
+            <FileText size={28} style={{ color: 'var(--link)', margin: '0 auto 0.5rem' }} />
+            <div style={{ fontWeight: 600, fontSize: '0.9375rem' }}>Upload PDF Resume (Max 4.4 MB)</div>
+            <p style={{ fontSize: '0.875rem', color: 'var(--ink-3)', margin: '0.25rem 0 0.75rem' }}>
               We extract your contact info, skills, and links automatically so your profile stays up to date.
             </p>
             <label style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.4rem',
-              background: '#0284c7',
-              color: '#fff',
+              background: 'var(--btn)',
+              color: 'var(--on-btn)',
               padding: '0.5rem 1rem',
-              borderRadius: '6px',
-              fontSize: '0.85rem',
+              borderRadius: '10px',
+              fontSize: '0.875rem',
               fontWeight: 600,
               cursor: parsingResume ? 'not-allowed' : 'pointer'
             }}>
@@ -1040,7 +1062,7 @@ export default function AutoApplierManager({
             </label>
 
             {parsedSummary && (
-              <div style={{ marginTop: '0.75rem', textAlign: 'left', background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '0.75rem', borderRadius: '6px', fontSize: '0.8rem', color: '#065f46' }}>
+              <div style={{ marginTop: '0.75rem', textAlign: 'left', background: 'var(--ok-soft)', border: '1px solid var(--ok-line)', padding: '0.75rem', borderRadius: '10px', fontSize: '0.875rem', color: 'var(--ok)' }}>
                 <div><strong>Extracted Links:</strong> {parsedSummary.github ? `GitHub: ${parsedSummary.github}` : 'GitHub not found'} • {parsedSummary.linkedin ? `LinkedIn: ${parsedSummary.linkedin}` : 'LinkedIn not found'}</div>
                 <div style={{ marginTop: '0.25rem' }}><strong>Detected Skills:</strong> {parsedSummary.skills?.join(', ') || 'General'}</div>
               </div>
@@ -1048,8 +1070,8 @@ export default function AutoApplierManager({
           </div>
 
           <div className={styles.formGroup} style={{ marginTop: '1rem' }}>
-            <label className={styles.label}>Extracted Resume Text (Review / Edit)</label>
-            <textarea
+            <label className={styles.label} htmlFor="resume-text">Resume text (check and edit)</label>
+            <textarea id="resume-text"
               className={styles.input}
               rows={4}
               value={resumeParsedText}
@@ -1062,8 +1084,8 @@ export default function AutoApplierManager({
           {/* Preferred Application Email Box */}
           <div className={`${styles.emailLockBox} ${needsEmailChoice ? styles.emailLockBoxWarning : ''}`}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                {applicationEmailLocked ? <Lock size={16} color="#059669" /> : <Unlock size={16} color="#d97706" />}
+              <div style={{ fontWeight: 600, fontSize: '0.9375rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                {applicationEmailLocked ? <Lock size={16} color="var(--ok)" /> : <Unlock size={16} color="var(--warn)" />}
                 Preferred Application Email ({applicationEmailLocked ? 'Confirmed' : 'Selection Needed'})
               </div>
               {applicationEmailLocked && (
@@ -1071,7 +1093,7 @@ export default function AutoApplierManager({
                   type="button"
                   onClick={handleUnlockApplicationEmail}
                   className={styles.secondaryBtn}
-                  style={{ padding: '0.3rem 0.7rem', fontSize: '0.78rem' }}
+                  style={{ padding: '0.3rem 0.7rem', fontSize: '0.8125rem' }}
                 >
                   Change
                 </button>
@@ -1079,18 +1101,18 @@ export default function AutoApplierManager({
             </div>
 
             {applicationEmailLocked ? (
-              <div style={{ marginTop: '0.5rem', fontSize: '0.85rem', color: '#334155' }}>
+              <div style={{ marginTop: '0.5rem', fontSize: '0.875rem', color: 'var(--ink-2)' }}>
                 Using <strong>{applicationEmail || session.user.email}</strong> across your job profile.
                 {resumeEmail && (
-                  <span style={{ color: '#64748b', marginLeft: '0.5rem' }}>(Resume email detected: {resumeEmail})</span>
+                  <span style={{ color: 'var(--ink-3)', marginLeft: '0.5rem' }}>(Resume email detected: {resumeEmail})</span>
                 )}
               </div>
             ) : (
               <div style={{ marginTop: '0.65rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <div style={{ fontSize: '0.83rem', color: '#475569' }}>
+                <div style={{ fontSize: '0.875rem', color: 'var(--ink-2)' }}>
                   Select which email to associate with your job applications:
                 </div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', cursor: 'pointer' }}>
                   <input
                     type="radio"
                     name="appEmailChoice"
@@ -1100,7 +1122,7 @@ export default function AutoApplierManager({
                   <span>Google Email: <strong>{session?.user?.email}</strong></span>
                 </label>
                 {resumeEmail && resumeEmail.toLowerCase() !== (session?.user?.email || '').toLowerCase() && (
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem', cursor: 'pointer' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', cursor: 'pointer' }}>
                     <input
                       type="radio"
                       name="appEmailChoice"
@@ -1114,7 +1136,7 @@ export default function AutoApplierManager({
                   <button
                     type="button"
                     className={styles.primaryBtn}
-                    style={{ padding: '0.45rem 0.9rem', fontSize: '0.84rem' }}
+                    style={{ padding: '0.45rem 0.9rem', fontSize: '0.875rem' }}
                     onClick={() => handleLockApplicationEmail(emailChoice || session?.user?.email || '')}
                     disabled={loading || profileLoading}
                   >
@@ -1127,71 +1149,71 @@ export default function AutoApplierManager({
 
           <div className={styles.formGrid}>
             <div className={styles.formGroup}>
-              <label className={styles.label}>Account Email</label>
-              <input className={styles.input} type="text" value={session.user.email} disabled style={{ backgroundColor: '#f8fafc' }} />
+              <label className={styles.label} htmlFor="account-email">Account email</label>
+              <input id="account-email" className={styles.input} type="text" value={session.user.email} disabled style={{ backgroundColor: 'var(--surface-2)' }} />
             </div>
             <div className={styles.formGroup}>
-              <label className={styles.label}>Full Name</label>
-              <input className={styles.input} type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Your full name" />
+              <label className={styles.label} htmlFor="full-name">Full name</label>
+              <input id="full-name" className={styles.input} type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Your full name" />
             </div>
             <div className={styles.formGroup}>
-              <label className={styles.label}>Phone Number</label>
-              <input className={styles.input} type="text" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 ..." />
+              <label className={styles.label} htmlFor="phone">Phone number</label>
+              <input id="phone" className={styles.input} type="text" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 ..." />
             </div>
             <div className={styles.formGroup}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                <label className={styles.label}>LinkedIn Profile URL</label>
+                <label className={styles.label} htmlFor="linkedin">LinkedIn</label>
                 {linkedin && (
                   <a
                     href={/^https?:\/\//i.test(linkedin) ? linkedin : `https://${linkedin}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ fontSize: '0.76rem', color: '#0284c7', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.2rem', textDecoration: 'none' }}
+                    style={{ fontSize: '0.8125rem', color: 'var(--link)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.2rem', textDecoration: 'none' }}
                   >
                     Open <ExternalLink size={11} />
                   </a>
                 )}
               </div>
-              <input className={styles.input} type="text" value={linkedin} onChange={e => setLinkedin(e.target.value)} placeholder="https://linkedin.com/in/..." />
+              <input id="linkedin" className={styles.input} type="text" value={linkedin} onChange={e => setLinkedin(e.target.value)} placeholder="https://linkedin.com/in/..." />
             </div>
             <div className={styles.formGroup}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                <label className={styles.label}>GitHub Profile URL</label>
+                <label className={styles.label} htmlFor="github">GitHub</label>
                 {github && (
                   <a
                     href={/^https?:\/\//i.test(github) ? github : `https://${github}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ fontSize: '0.76rem', color: '#0284c7', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.2rem', textDecoration: 'none' }}
+                    style={{ fontSize: '0.8125rem', color: 'var(--link)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.2rem', textDecoration: 'none' }}
                   >
                     Open <ExternalLink size={11} />
                   </a>
                 )}
               </div>
-              <input className={styles.input} type="url" value={github} onChange={e => setGithub(e.target.value)} placeholder="https://github.com/username" />
+              <input id="github" className={styles.input} type="url" value={github} onChange={e => setGithub(e.target.value)} placeholder="https://github.com/username" />
             </div>
             <div className={styles.formGroup}>
-              <label className={styles.label}>College / University (Optional)</label>
-              <input className={styles.input} type="text" value={collegeName} onChange={e => setCollegeName(e.target.value)} placeholder="e.g. NIT / VIT / VTU..." />
+              <label className={styles.label} htmlFor="college">College or university (optional)</label>
+              <input id="college" className={styles.input} type="text" value={collegeName} onChange={e => setCollegeName(e.target.value)} placeholder="e.g. NIT / VIT / VTU..." />
             </div>
             <div className={styles.formGroup}>
-              <label className={styles.label}>Degree &amp; Branch</label>
-              <input className={styles.input} type="text" value={degreeBranch} onChange={e => setDegreeBranch(e.target.value)} placeholder="e.g. B.Tech CSE / MCA" />
+              <label className={styles.label} htmlFor="degree">Degree and branch</label>
+              <input id="degree" className={styles.input} type="text" value={degreeBranch} onChange={e => setDegreeBranch(e.target.value)} placeholder="e.g. B.Tech CSE / MCA" />
             </div>
             <div className={styles.formGroup}>
-              <label className={styles.label}>Graduation Batch Year</label>
-              <input className={styles.input} type="number" min={1995} max={2035} value={graduationYear} onChange={e => setGraduationYear(e.target.value)} placeholder="e.g. 2026" />
+              <label className={styles.label} htmlFor="grad-year">Graduation year</label>
+              <input id="grad-year" className={styles.input} type="number" min={1995} max={2035} value={graduationYear} onChange={e => setGraduationYear(e.target.value)} placeholder="e.g. 2026" />
             </div>
           </div>
 
-          <div style={{ marginTop: '1.75rem', paddingTop: '1.5rem', borderTop: '1px solid #e2e8f0' }}>
-            <h4 style={{ margin: '0 0 0.35rem', fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>Job Preferences</h4>
-            <p style={{ margin: '0 0 1rem', fontSize: '0.83rem', color: '#64748b' }}>
+          <div style={{ marginTop: '1.75rem', paddingTop: '1.5rem', borderTop: '1px solid var(--line)' }}>
+            <h4 style={{ margin: '0 0 0.35rem', fontSize: '1.125rem', fontWeight: 600, color: 'var(--ink)' }}>Job Preferences</h4>
+            <p style={{ margin: '0 0 1rem', fontSize: '0.875rem', color: 'var(--ink-3)' }}>
               Used to recommend relevant jobs and highlight openings across your saved companies.
             </p>
             <div className={styles.formGrid} style={{ marginTop: 0 }}>
               <div className={styles.formGroupWide}>
-                <label className={styles.label}>Target Job Preferences / Roles</label>
+                <span className={styles.label}>Roles you want</span>
                 <SearchableMultiSelect
                   options={TARGET_ROLE_OPTIONS}
                   selected={targetRoles}
@@ -1202,7 +1224,7 @@ export default function AutoApplierManager({
               </div>
 
               <div className={styles.formGroup}>
-                <label className={styles.label}>Work Mode Selection</label>
+                <span className={styles.label}>Work mode</span>
                 <div className={styles.checkboxGroup} role="group" aria-label="Work Mode Selection">
                   {WORK_MODE_OPTIONS.map(mode => {
                     const active = workModes.includes(mode.value);
@@ -1221,14 +1243,14 @@ export default function AutoApplierManager({
                     );
                   })}
                 </div>
-                <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>
+                <span style={{ fontSize: '0.8125rem', color: 'var(--ink-3)', marginTop: '0.15rem' }}>
                   Tap to choose Remote, Hybrid, or On-site (keep at least 1 selected).
                 </span>
               </div>
 
               <div className={styles.formGroup}>
-                <label className={styles.label}>Experience Level</label>
-                <select
+                <label className={styles.label} htmlFor="experience">Experience</label>
+                <select id="experience"
                   className={styles.select}
                   value={experienceLevel}
                   onChange={e => setExperienceLevel(e.target.value)}
@@ -1251,7 +1273,7 @@ export default function AutoApplierManager({
               </div>
 
               <div className={styles.formGroupWide}>
-                <label className={styles.label}>Preferred Cities &amp; Countries</label>
+                <span className={styles.label}>Cities and countries</span>
                 <SearchableMultiSelect
                   options={LOCATION_SUGGESTIONS}
                   selected={preferredCities}
@@ -1280,7 +1302,7 @@ export default function AutoApplierManager({
               }
             >
               <Sparkles size={15} style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} />
-              {analyzingAi ? 'Finding Suitable Jobs...' : 'Auto-Fill Preferences & Find Suitable Jobs'}
+              {analyzingAi ? 'Finding jobs…' : 'Find jobs that suit me'}
             </button>
             <button className={styles.primaryBtn} onClick={saveProfileAndPreferences} disabled={loading || profileLoading}>
               <ShieldCheck size={16} /> Save Profile &amp; Preferences
@@ -1436,14 +1458,14 @@ export default function AutoApplierManager({
             style={{
               marginTop: '1.5rem',
               paddingTop: '1rem',
-              borderTop: '1px solid #e2e8f0',
+              borderTop: '1px solid var(--line)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
               flexWrap: 'wrap',
               gap: '0.65rem',
-              fontSize: '0.84rem',
-              color: '#64748b'
+              fontSize: '0.875rem',
+              color: 'var(--ink-3)'
             }}
           >
             <span>Facing a problem, bug, or have a suggestion?</span>
@@ -1453,7 +1475,7 @@ export default function AutoApplierManager({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.35rem',
-                color: '#0284c7',
+                color: 'var(--link)',
                 fontWeight: 600,
                 textDecoration: 'none'
               }}
@@ -1467,8 +1489,8 @@ export default function AutoApplierManager({
       {/* TAB: SAVED & TARGET COMPANIES */}
       {activeSection === 'companies' && (
         <div className={styles.card}>
-          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Saved &amp; Target Companies</h3>
-          <p style={{ color: '#64748b', fontSize: '0.85rem', marginTop: '0.25rem' }}>
+          <h2 className={styles.cardTitle}>Saved &amp; Target Companies</h2>
+          <p style={{ color: 'var(--ink-3)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
             Track companies you want to follow, scan open roles, and save direct job links to apply at your pace.
           </p>
 
@@ -1477,6 +1499,7 @@ export default function AutoApplierManager({
               className={`${styles.input} ${styles.inlineField}`}
               type="text"
               placeholder="Company Name (e.g. Datadog)"
+              aria-label="Company Name"
               value={newCompany}
               onChange={e => setNewCompany(e.target.value)}
             />
@@ -1484,6 +1507,7 @@ export default function AutoApplierManager({
               className={`${styles.input} ${styles.inlineFieldUrl}`}
               type="text"
               placeholder="Career Website URL (e.g. https://boards.greenhouse.io/datadog)"
+              aria-label="Career Website URL"
               value={newUrl}
               onChange={e => setNewUrl(e.target.value)}
             />
@@ -1492,7 +1516,7 @@ export default function AutoApplierManager({
             </button>
           </div>
 
-          <div style={{ marginTop: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', fontSize: '0.78rem', color: '#64748b' }}>
+          <div style={{ marginTop: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', fontSize: '0.8125rem', color: 'var(--ink-3)' }}>
             <span>Popular Career Pages:</span>
             {POPULAR_COMPANY_BOARDS.map(s => (
               <button
@@ -1500,13 +1524,13 @@ export default function AutoApplierManager({
                 type="button"
                 onClick={() => handleAddCompany(s.companyName, s.careerUrl)}
                 style={{
-                  background: '#f1f5f9',
-                  border: '1px solid #cbd5e1',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--line)',
                   borderRadius: '14px',
                   padding: '0.2rem 0.6rem',
-                  fontSize: '0.75rem',
+                  fontSize: '0.8125rem',
                   cursor: 'pointer',
-                  color: '#334155',
+                  color: 'var(--ink-2)',
                   fontWeight: 600
                 }}
               >
@@ -1517,7 +1541,7 @@ export default function AutoApplierManager({
 
           <div className={styles.companyList}>
             {companies.length === 0 ? (
-              <div style={{ padding: '1.25rem', textAlign: 'center', color: '#94a3b8' }}>
+              <div style={{ padding: '1.25rem', textAlign: 'center', color: 'var(--ink-3)' }}>
                 No target companies saved yet. Add a company career page above or pick one from the suggestions.
               </div>
             ) : (
@@ -1536,7 +1560,7 @@ export default function AutoApplierManager({
                         />
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontWeight: 600 }}>{c.companyName}</div>
-                          <a href={c.careerUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', color: '#0284c7', wordBreak: 'break-all' }}>
+                          <a href={c.careerUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.875rem', color: 'var(--link)', wordBreak: 'break-all' }}>
                             {c.careerUrl}
                           </a>
                         </div>
@@ -1547,7 +1571,7 @@ export default function AutoApplierManager({
                           target="_blank"
                           rel="noopener noreferrer"
                           className={styles.secondaryBtn}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.36rem 0.7rem', textDecoration: 'none', fontSize: '0.78rem' }}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.36rem 0.7rem', textDecoration: 'none', fontSize: '0.8125rem' }}
                         >
                           Open Careers <ExternalLink size={12} />
                         </a>
@@ -1555,11 +1579,11 @@ export default function AutoApplierManager({
                           className={styles.secondaryBtn}
                           onClick={() => handleScanCompany(c)}
                           disabled={isScanning}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.36rem 0.7rem', fontSize: '0.78rem' }}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.36rem 0.7rem', fontSize: '0.8125rem' }}
                         >
                           <Search size={13} /> {isScanning ? 'Finding Roles...' : 'Find Open Roles'}
                         </button>
-                        <button className={styles.dangerBtn} onClick={() => handleDeleteCompany(c.id)} title="Remove company">
+                        <button className={styles.dangerBtn} onClick={() => handleDeleteCompany(c.id)} title="Remove company" aria-label={`Remove ${c.companyName}`}>
                           <Trash2 size={14} />
                         </button>
                       </div>
@@ -1568,13 +1592,13 @@ export default function AutoApplierManager({
                     {scanData && (
                       <div className={styles.scannedPanel}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                          <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#334155' }}>
+                          <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--ink-2)' }}>
                             Found {scanData.jobs.length} of {scanData.totalFound} open role(s)
                           </div>
                           {scanData.jobs.length > 0 && (
                             <button
                               className={styles.primaryBtn}
-                              style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
+                              style={{ padding: '0.35rem 0.75rem', fontSize: '0.8125rem' }}
                               onClick={() => handleSaveAllMatched(c.companyName, scanData.jobs)}
                             >
                               <Bookmark size={13} /> Save Top Matching Roles
@@ -1583,22 +1607,22 @@ export default function AutoApplierManager({
                         </div>
 
                         {scanData.jobs.length === 0 ? (
-                          <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                          <div style={{ fontSize: '0.875rem', color: 'var(--ink-3)' }}>
                             No public job links could be listed automatically for this page. Click <strong>Open Careers</strong> to browse openings directly on the company site.
                           </div>
                         ) : (
                                   scanData.jobs.slice(0, 10).map((job, idx) => (
                             <div key={`${job.url}_${idx}`} className={styles.scannedJobRow}>
                               <div style={{ flex: 1, minWidth: '200px' }}>
-                                <div style={{ fontWeight: 600, fontSize: '0.86rem', color: '#0f172a' }}>
+                                <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--ink)' }}>
                                   {job.title}{' '}
                                   {job.matchesRole && (
-                                    <span style={{ fontSize: '0.7rem', background: '#dcfce7', color: '#15803d', padding: '0.1rem 0.4rem', borderRadius: '10px', marginLeft: '0.35rem' }}>
+                                    <span style={{ fontSize: '0.8125rem', background: 'var(--ok-soft)', color: 'var(--ok)', padding: '0.1rem 0.4rem', borderRadius: '10px', marginLeft: '0.35rem' }}>
                                       Recommended
                                     </span>
                                   )}
                                 </div>
-                                <div style={{ fontSize: '0.76rem', color: '#64748b' }}>{job.location}</div>
+                                <div style={{ fontSize: '0.8125rem', color: 'var(--ink-3)' }}>{job.location}</div>
                               </div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                                 <a
@@ -1607,14 +1631,14 @@ export default function AutoApplierManager({
                                   rel="noopener noreferrer"
                                   onClick={() => void handleTrackScannedApply(c.companyName, job.title, job.url)}
                                   className={styles.secondaryBtn}
-                                  style={{ fontSize: '0.76rem', padding: '0.3rem 0.65rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+                                  style={{ fontSize: '0.8125rem', padding: '0.3rem 0.65rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
                                 >
                                   Apply Now <ExternalLink size={11} />
                                 </a>
                                 <button
                                   onClick={() => handleSaveDiscoveredJob(c.companyName, job.title, job.url)}
                                   className={styles.secondaryBtn}
-                                  style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', borderColor: '#bae6fd', color: '#0369a1', background: '#f0f9ff' }}
+                                  style={{ padding: '0.3rem 0.65rem', fontSize: '0.8125rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', borderColor: 'var(--line)', color: 'var(--link)', background: 'var(--accent-soft)' }}
                                 >
                                   <Bookmark size={12} /> Save Job
                                 </button>
@@ -1630,9 +1654,9 @@ export default function AutoApplierManager({
             )}
           </div>
 
-          <div style={{ marginTop: '1.75rem', paddingTop: '1.25rem', borderTop: '1px solid #e2e8f0' }}>
-            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>Save a Direct Job Posting Link</h4>
-            <p style={{ color: '#64748b', fontSize: '0.82rem', marginTop: '0.2rem' }}>
+          <div style={{ marginTop: '1.75rem', paddingTop: '1.25rem', borderTop: '1px solid var(--line)' }}>
+            <h4 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600 }}>Save a Direct Job Posting Link</h4>
+            <p style={{ color: 'var(--ink-3)', fontSize: '0.875rem', marginTop: '0.2rem' }}>
               Found a role elsewhere? Paste the URL below to add it to your Applications list.
             </p>
             <div className={styles.inlineInputRow}>
@@ -1640,6 +1664,7 @@ export default function AutoApplierManager({
                 className={`${styles.input} ${styles.inlineField}`}
                 type="text"
                 placeholder="Company"
+              aria-label="Company"
                 value={directCompany}
                 onChange={e => setDirectCompany(e.target.value)}
               />
@@ -1647,6 +1672,7 @@ export default function AutoApplierManager({
                 className={`${styles.input} ${styles.inlineField}`}
                 type="text"
                 placeholder="Role Title"
+              aria-label="Role Title"
                 value={directTitle}
                 onChange={e => setDirectTitle(e.target.value)}
               />
@@ -1654,6 +1680,7 @@ export default function AutoApplierManager({
                 className={`${styles.input} ${styles.inlineFieldUrl}`}
                 type="text"
                 placeholder="Job Posting URL (https://...)"
+              aria-label="Job Posting URL"
                 value={directUrl}
                 onChange={e => setDirectUrl(e.target.value)}
               />
@@ -1668,16 +1695,16 @@ export default function AutoApplierManager({
               marginTop: '1.5rem',
               padding: '0.9rem 1.1rem',
               borderRadius: '10px',
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
+              background: 'var(--surface-2)',
+              border: '1px solid var(--line)',
               display: 'flex',
               alignItems: 'center',
               gap: '0.65rem',
-              color: '#334155',
-              fontSize: '0.85rem'
+              color: 'var(--ink-2)',
+              fontSize: '0.875rem'
             }}
           >
-            <Sparkles size={17} color="#0284c7" />
+            <Sparkles size={17} color="var(--link)" />
             <span>
               <strong>1-Click Auto-Apply (Desktop &amp; Browser Extension)</strong> — Coming Soon
             </span>
@@ -1690,34 +1717,14 @@ export default function AutoApplierManager({
         <div className={styles.card}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Applications</h3>
-              <p style={{ margin: '0.25rem 0 0', color: '#64748b', fontSize: '0.85rem' }}>
+              <h2 className={styles.cardTitle}>Applications</h2>
+              <p style={{ margin: '0.25rem 0 0', color: 'var(--ink-3)', fontSize: '0.875rem' }}>
                 Track your saved jobs, applied roles, and items needing a quick manual finish.
               </p>
             </div>
             <button className={styles.primaryBtn} onClick={() => { loadApplications(); refreshActivity(); }}>
               <RefreshCw size={14} /> Refresh
             </button>
-          </div>
-
-          <div
-            style={{
-              marginTop: '1rem',
-              padding: '0.8rem 1rem',
-              borderRadius: '10px',
-              background: '#eff6ff',
-              border: '1px solid #bfdbfe',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.6rem',
-              color: '#1e40af',
-              fontSize: '0.84rem'
-            }}
-          >
-            <Sparkles size={16} />
-            <span>
-              <strong>1-Click Auto-Apply (Desktop &amp; Browser Extension)</strong> — Coming Soon
-            </span>
           </div>
 
           <div className={styles.tableWrapper}>
@@ -1734,7 +1741,7 @@ export default function AutoApplierManager({
             <tbody>
               {mergedApplications.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: 'var(--ink-3)' }}>
                     You haven&apos;t saved or applied to any jobs yet. Browse <strong>Find Jobs</strong> or add companies in <strong>Saved &amp; Target Companies</strong>.
                   </td>
                 </tr>
@@ -1744,12 +1751,12 @@ export default function AutoApplierManager({
                   const selectValue = rawUpper === 'COMPLETED' ? 'SUBMITTED' : rawUpper;
                   const displayStatus = toPlainEnglishStatus(app.status);
                   const badgeClass =
-                    displayStatus === 'GOT SELECTED' ? styles.statusSelected :
-                    displayStatus === 'INTERVIEWING' ? styles.statusInterview :
-                    displayStatus === 'APPLIED' ? styles.statusSubmitted :
-                    displayStatus === 'SAVED' ? styles.statusQueued :
-                    displayStatus === 'REJECTED' ? styles.statusRejected :
-                    displayStatus === 'NEEDS REVIEW' ? styles.statusReview : styles.statusFailed;
+                    displayStatus === 'Got selected' ? styles.statusSelected :
+                    displayStatus === 'Interviewing' ? styles.statusInterview :
+                    displayStatus === 'Applied' ? styles.statusSubmitted :
+                    displayStatus === 'Saved' ? styles.statusQueued :
+                    displayStatus === 'Rejected' ? styles.statusRejected :
+                    displayStatus === 'Needs review' ? styles.statusReview : styles.statusFailed;
 
                   const elapsedLabel = formatDaysAgo(app.appliedAt);
 
@@ -1758,15 +1765,12 @@ export default function AutoApplierManager({
                       <td style={{ fontWeight: 600 }}>{app.company}</td>
                       <td>{app.title}</td>
                       <td>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
-                          <span className={`${styles.statusBadge} ${badgeClass}`}>
-                            {displayStatus}
-                          </span>
-                          {!app.isLocalOnly && ['QUEUED', 'SUBMITTED', 'COMPLETED', 'INTERVIEW', 'SELECTED', 'REJECTED'].includes(rawUpper) && (
+                        <div className={styles.stageCell}>
+                          {!app.isLocalOnly && ['QUEUED', 'SUBMITTED', 'COMPLETED', 'INTERVIEW', 'SELECTED', 'REJECTED'].includes(rawUpper) ? (
                             <>
                               <select
                                 aria-label={`Update stage for ${app.company}`}
-                                className={styles.stageSelect}
+                                className={`${styles.stageSelect} ${badgeClass}`}
                                 value={selectValue}
                                 onChange={(e) => handleStageChange(app, e.target.value)}
                               >
@@ -1787,10 +1791,12 @@ export default function AutoApplierManager({
                                 <option value="GLOBAL">Global / Remote</option>
                               </select>
                             </>
+                          ) : (
+                            <span className={`${styles.statusBadge} ${badgeClass}`}>{displayStatus}</span>
                           )}
                         </div>
                         {app.failureReason && (
-                          <div style={{ marginTop: '0.3rem', fontSize: '0.74rem', color: '#92400e', maxWidth: '280px', lineHeight: 1.35 }}>
+                          <div style={{ marginTop: '0.3rem', fontSize: '0.8125rem', color: 'var(--warn)', maxWidth: '280px', lineHeight: 1.35 }}>
                             {app.failureReason}
                           </div>
                         )}
@@ -1798,18 +1804,18 @@ export default function AutoApplierManager({
                       <td>
                         <div>{new Date(app.appliedAt).toLocaleDateString()}</div>
                         <div className={styles.daysAgoText}>
-                          {displayStatus === 'SAVED' ? `Saved ${elapsedLabel}` : `Applied ${elapsedLabel}`}
+                          {displayStatus === 'Saved' ? `Saved ${elapsedLabel.toLowerCase()}` : `Applied ${elapsedLabel.toLowerCase()}`}
                         </div>
                       </td>
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                          {displayStatus === 'NEEDS REVIEW' && app.url && (
+                          {displayStatus === 'Needs review' && app.url && (
                             <a
                               href={app.url}
                               target="_blank"
                               rel="noreferrer"
                               className={styles.primaryBtn}
-                              style={{ width: 'fit-content', padding: '0.24rem 0.6rem', fontSize: '0.76rem', textDecoration: 'none' }}
+                              style={{ width: 'fit-content', padding: '0.24rem 0.6rem', fontSize: '0.8125rem', textDecoration: 'none' }}
                             >
                               Finish Manually ↗
                             </a>
@@ -1818,7 +1824,7 @@ export default function AutoApplierManager({
                             <button
                               onClick={() => handleRemoveApplication(app.id)}
                               className={styles.dangerBtn}
-                              style={{ width: 'fit-content', padding: '0.22rem 0.55rem', fontSize: '0.75rem' }}
+                              style={{ width: 'fit-content', padding: '0.22rem 0.55rem', fontSize: '0.8125rem' }}
                             >
                               Remove
                             </button>
@@ -1830,13 +1836,13 @@ export default function AutoApplierManager({
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '0.3rem',
-                                color: '#0284c7',
-                                background: '#e0f2fe',
-                                border: '1px solid #bae6fd',
+                                color: 'var(--link)',
+                                background: 'var(--accent-soft)',
+                                border: '1px solid var(--line)',
                                 padding: '0.2rem 0.5rem',
-                                borderRadius: '4px',
+                                borderRadius: '10px',
                                 cursor: 'pointer',
-                                fontSize: '0.76rem',
+                                fontSize: '0.8125rem',
                                 fontWeight: 600,
                                 width: 'fit-content'
                               }}
@@ -1844,12 +1850,12 @@ export default function AutoApplierManager({
                               <Camera size={12} /> View Receipt
                             </button>
                           )}
-                          {app.url && displayStatus !== 'NEEDS REVIEW' && (
+                          {app.url && displayStatus !== 'Needs review' && (
                             <a
                               href={app.url}
                               target="_blank"
                               rel="noreferrer"
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: '#0284c7', fontSize: '0.78rem', fontWeight: 500 }}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--link)', fontSize: '0.8125rem', fontWeight: 500 }}
                             >
                               Open Job <ExternalLink size={11} />
                             </a>
@@ -1869,18 +1875,20 @@ export default function AutoApplierManager({
       {/* TAB: ACCOUNT & DATA */}
       {activeSection === 'privacy' && (
         <div className={styles.card}>
-          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Account &amp; Data</h3>
-          <p style={{ margin: '0.25rem 0 1rem', fontSize: '0.85rem', color: '#64748b', lineHeight: 1.5 }}>
+          <h2 className={styles.cardTitle}>Account &amp; Data</h2>
+          <p style={{ margin: '0.25rem 0 1rem', fontSize: '0.875rem', color: 'var(--ink-3)', lineHeight: 1.5 }}>
             By signing in with Google, you agreed to our{' '}
-            <Link href="/terms" style={{ color: '#0284c7', fontWeight: 600 }}>Terms of Service</Link>,{' '}
-            <Link href="/privacy" style={{ color: '#0284c7', fontWeight: 600 }}>Privacy Policy</Link>, and automatic AI resume job role matching.
+            <Link href="/terms" style={{ color: 'var(--link)', fontWeight: 600 }}>Terms of Service</Link> and{' '}
+            <Link href="/privacy" style={{ color: 'var(--link)', fontWeight: 600 }}>Privacy Policy</Link>.
           </p>
 
-          <div style={{ marginTop: '1rem', padding: '1.15rem', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-            <h4 style={{ margin: '0 0 0.4rem', fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
+          <AiConsentToggle />
+
+          <div style={{ marginTop: '1rem', padding: '1.15rem', borderRadius: '10px', background: 'var(--surface-2)', border: '1px solid var(--line)' }}>
+            <h4 style={{ margin: '0 0 0.4rem', fontSize: '1.125rem', fontWeight: 600, color: 'var(--ink)' }}>
               Data Export &amp; Account Deletion
             </h4>
-            <p style={{ margin: '0 0 0.9rem', fontSize: '0.84rem', color: '#64748b' }}>
+            <p style={{ margin: '0 0 0.9rem', fontSize: '0.875rem', color: 'var(--ink-3)' }}>
               Download a portable JSON copy of your profile, saved companies, and job applications, or permanently delete your account and all stored files.
             </p>
             <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -1911,37 +1919,12 @@ export default function AutoApplierManager({
 
       {/* OPTIONAL RECEIPT MODAL (ONLY FOR RECORDS WITH CLOUD PROOFS) */}
       {selectedProof && (
-        <div className={styles.modalBackdrop} onClick={() => setSelectedProof(null)}>
-          <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>
-                  Application Receipt: {selectedProof.company}
-                </h3>
-                <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                  {selectedProof.title} • {new Date(selectedProof.appliedAt).toLocaleString()}
-                </div>
-              </div>
-              <button
-                onClick={() => setSelectedProof(null)}
-                style={{
-                  background: '#f1f5f9',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: '32px',
-                  height: '32px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: '#475569'
-                }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className={styles.modalBody}>
+        <Dialog
+          wide
+          title={`Receipt: ${selectedProof.company}`}
+          description={`${selectedProof.title}, ${new Date(selectedProof.appliedAt).toLocaleString()}`}
+          onClose={() => setSelectedProof(null)}
+        >
               <div className={styles.screenshotTabs}>
                 {selectedProof.finalScreenshot && (
                   <button
@@ -1971,7 +1954,7 @@ export default function AutoApplierManager({
 
               <div className={styles.screenshotContainer}>
                 {loadingProofs ? (
-                  <div style={{ color: '#94a3b8', padding: '2rem' }}>Loading snapshot...</div>
+                  <div style={{ color: 'var(--ink-3)', padding: '2rem' }}>Loading snapshot...</div>
                 ) : (() => {
                   const signedUrl =
                     proofTab === 'final'
@@ -1988,55 +1971,28 @@ export default function AutoApplierManager({
                   }
 
                   return (
-                    <div style={{ color: '#94a3b8', padding: '2rem', textAlign: 'center' }}>
+                    <div style={{ color: 'var(--ink-3)', padding: '2rem', textAlign: 'center' }}>
                       No snapshot is attached to this stage.
                     </div>
                   );
                 })()}
               </div>
-            </div>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* ACCOUNT DELETION CONFIRMATION MODAL */}
       {showDeleteModal && (
-        <div className={styles.modalBackdrop} onClick={() => !deletingAccount && setShowDeleteModal(false)}>
-          <div className={styles.modalContent} style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#991b1b' }}>
-                  Permanently Delete Account
-                </h3>
-                <div style={{ fontSize: '0.82rem', color: '#64748b' }}>
-                  This permanently deletes your profile, saved companies, application history, and uploaded resume.
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={deletingAccount}
-                onClick={() => setShowDeleteModal(false)}
-                style={{
-                  background: '#f1f5f9',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: '32px',
-                  height: '32px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: '#475569'
-                }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className={styles.modalBody} style={{ padding: '1.25rem' }}>
-              <label className={styles.label} style={{ display: 'block', marginBottom: '0.45rem' }}>
+        <Dialog
+          title="Delete your account?"
+          description="This deletes your profile, saved companies, applications and resume. It cannot be undone."
+          onClose={() => !deletingAccount && setShowDeleteModal(false)}
+        >
+            <div>
+              <label className={styles.label} htmlFor="delete-confirm" style={{ display: 'block', marginBottom: '0.45rem' }}>
                 Type <code>DELETE_MY_ACCOUNT</code> to confirm:
               </label>
               <input
+                id="delete-confirm"
                 type="text"
                 className={styles.input}
                 value={deleteConfirmText}
@@ -2060,12 +2016,11 @@ export default function AutoApplierManager({
                   onClick={handleDeleteAccount}
                   disabled={deletingAccount || deleteConfirmText.trim() !== 'DELETE_MY_ACCOUNT'}
                 >
-                  {deletingAccount ? 'Deleting...' : 'Confirm Permanent Deletion'}
+                  {deletingAccount ? 'Deleting…' : 'Delete my account'}
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

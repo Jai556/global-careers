@@ -32,7 +32,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       if (
         existing &&
-        (!Boolean(existing.emailVerified) || !existing.tosAcceptedAt || !existing.llmConsentGivenAt)
+        (!existing.emailVerified || !existing.tosAcceptedAt)
       ) {
         const now = new Date();
         await prisma.user.update({
@@ -40,7 +40,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           data: {
             emailVerified: existing.emailVerified || now,
             tosAcceptedAt: existing.tosAcceptedAt || now,
-            llmConsentGivenAt: existing.llmConsentGivenAt || now,
+            // Both are granted together at first sign-in, so terms without AI consent means it was withdrawn.
+            ...(existing.tosAcceptedAt ? {} : { llmConsentGivenAt: existing.llmConsentGivenAt || now }),
             consentVersion: '2026-12-v1',
             image: user.image || undefined
           }

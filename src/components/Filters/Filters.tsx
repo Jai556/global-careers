@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { Loader2, Search, X } from 'lucide-react';
+import { Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
 import { COUNTRIES } from '../../data/countries';
 import { JOB_FILTER_EXPERIENCE_OPTIONS } from '../../data/preferencesCatalog';
 import {
@@ -45,6 +45,9 @@ export default function Filters({
   const keywordValue = searchNav ? searchNav.draftSkill : fallbackDraft;
   const setKeywordValue = searchNav ? searchNav.setDraftSkill : setFallbackDraft;
   const isSearching = searchNav?.isSearching ?? false;
+
+  const [open, setOpen] = React.useState(false);
+  const activeCount = ['country', 'remote', 'minSalary', 'minStipend', 'experience', 'startup', 'visa', 'salaryDisclosed'].filter(key => searchParams.get(key)).length;
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSubmittedSkillRef = useRef(currentSkill);
@@ -158,7 +161,7 @@ export default function Filters({
       >
         <div className={styles.searchHeaderRow}>
           <label className={styles.searchHeading} htmlFor="keyword-search-input">
-            Keyword / Skill Search
+            Keyword
           </label>
           {isSearching && (
             <span className={styles.searchingInline} aria-live="polite">
@@ -172,7 +175,7 @@ export default function Filters({
             id="keyword-search-input"
             type="text"
             className={styles.searchInput}
-            placeholder="Python, React, FastAPI, company…"
+            placeholder="Skill or company"
             value={keywordValue}
             onChange={(e) => handleKeywordChange(e.target.value)}
             aria-label="Search by keyword, skill, or company"
@@ -192,14 +195,19 @@ export default function Filters({
           )}
         </div>
         <button type="submit" className={styles.searchSubmitBtn}>
-          Apply Keyword
+          Search
         </button>
       </form>
 
-      <h3 className={styles.title}>Filters</h3>
+      <button type="button" className={styles.toggle} aria-expanded={open} aria-controls="job-filters" onClick={() => setOpen(prev => !prev)}>
+        <SlidersHorizontal size={17} aria-hidden="true" />
+        {open ? 'Hide filters' : activeCount > 0 ? `Filters (${activeCount})` : 'Filters'}
+      </button>
+
+      <div id="job-filters" className={`${styles.fields} ${open ? styles.fieldsOpen : ''}`}>
 
       <div className={styles.filterGroup}>
-        <label className={styles.label} htmlFor="filter-country">Country / Hub</label>
+        <label className={styles.label} htmlFor="filter-country">Country</label>
         <select
           id="filter-country"
           className={styles.select}
@@ -216,7 +224,7 @@ export default function Filters({
       </div>
 
       <div className={styles.filterGroup}>
-        <label className={styles.label} htmlFor="filter-work-model">Work Model</label>
+        <label className={styles.label} htmlFor="filter-work-model">Work model</label>
         <select
           id="filter-work-model"
           className={styles.select}
@@ -232,7 +240,7 @@ export default function Filters({
 
       <div className={styles.filterGroup}>
         <label className={styles.label} htmlFor="filter-min-salary">
-          Minimum Annual Pay ({effectiveCurrencyLabel})
+          Minimum yearly pay ({effectiveCurrencyLabel})
         </label>
         <select
           id="filter-min-salary"
@@ -261,7 +269,7 @@ export default function Filters({
 
       <div className={styles.filterGroup}>
         <label className={styles.label} htmlFor="min-stipend">
-          Internship Stipend ({effectiveCurrencyLabel} / month)
+          Internship pay ({effectiveCurrencyLabel} / month)
         </label>
         <select
           id="min-stipend"
@@ -288,7 +296,7 @@ export default function Filters({
       </div>
 
       <div className={styles.filterGroup}>
-        <label className={styles.label} htmlFor="filter-experience">Experience Level</label>
+        <label className={styles.label} htmlFor="filter-experience">Experience</label>
         <select
           id="filter-experience"
           className={styles.select}
@@ -308,7 +316,7 @@ export default function Filters({
             checked={currentStartup}
             onChange={(e) => applyFilter('startup', e.target.checked ? 'true' : '')}
           />
-          Startups Only
+          Startups only
         </label>
       </div>
 
@@ -319,7 +327,7 @@ export default function Filters({
             checked={currentVisa}
             onChange={(e) => applyFilter('visa', e.target.checked ? 'true' : '')}
           />
-          Visa Sponsorship / Relocation
+          Visa or relocation help
         </label>
       </div>
 
@@ -330,7 +338,7 @@ export default function Filters({
             checked={currentSalaryDisclosed}
             onChange={(e) => applyFilter('salaryDisclosed', e.target.checked ? 'true' : '')}
           />
-          Disclosed Salary ({effectiveCurrencyLabel} Eq.)
+          Pay is disclosed
         </label>
       </div>
 
@@ -339,8 +347,9 @@ export default function Filters({
         className={styles.clearBtn}
         onClick={handleClearAll}
       >
-        Clear Filters
+        Clear filters
       </button>
+      </div>
     </div>
   );
 }

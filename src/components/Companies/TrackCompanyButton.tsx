@@ -8,7 +8,7 @@ import { useUserActivity } from '../../context/UserActivityContext';
 interface TrackCompanyButtonProps {
   companyName: string;
   careerUrl: string;
-  className?: string;
+  className: string;
 }
 
 export default function TrackCompanyButton({
@@ -20,6 +20,7 @@ export default function TrackCompanyButton({
   const { savedCompanyNames, refreshActivity } = useUserActivity();
   const [saving, setSaving] = useState(false);
   const [justTracked, setJustTracked] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const alreadyTracked =
     justTracked || savedCompanyNames.includes(companyName.trim().toLowerCase());
@@ -31,6 +32,7 @@ export default function TrackCompanyButton({
       return;
     }
     setSaving(true);
+    setFailed(false);
     try {
       const res = await fetch('/api/user/companies', {
         method: 'POST',
@@ -48,9 +50,11 @@ export default function TrackCompanyButton({
       if (res.ok) {
         setJustTracked(true);
         await refreshActivity();
+      } else {
+        setFailed(true);
       }
     } catch {
-      // ignore transient network error
+      setFailed(true);
     } finally {
       setSaving(false);
     }
@@ -62,30 +66,11 @@ export default function TrackCompanyButton({
       onClick={handleTrack}
       disabled={saving || alreadyTracked}
       className={className}
-      title={alreadyTracked ? 'Saved in Dashboard → Saved & Target Companies' : 'Save company to your Dashboard tracker'}
-      style={
-        !className
-          ? {
-              flex: '1 1 120px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.35rem',
-              padding: '0.7rem 0.85rem',
-              borderRadius: '8px',
-              border: alreadyTracked ? '1px solid #86efac' : '1px solid #bae6fd',
-              background: alreadyTracked ? '#dcfce7' : '#f0f9ff',
-              color: alreadyTracked ? '#15803d' : '#0369a1',
-              fontWeight: 600,
-              fontSize: '0.88rem',
-              cursor: alreadyTracked ? 'default' : 'pointer',
-              whiteSpace: 'nowrap'
-            }
-          : undefined
-      }
+      aria-label={`${alreadyTracked ? 'Tracking' : failed ? 'Could not save, try again:' : 'Track'} ${companyName}`}
+      title={failed ? 'Could not save this company. Try again.' : undefined}
     >
       {alreadyTracked ? <Check size={15} /> : <Bookmark size={15} />}
-      {saving ? 'Saving...' : alreadyTracked ? 'Tracked' : 'Track Company'}
+      {saving ? 'Saving…' : alreadyTracked ? 'Tracked' : failed ? 'Try again' : 'Track'}
     </button>
   );
 }

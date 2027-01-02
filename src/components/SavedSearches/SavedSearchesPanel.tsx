@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { signIn, useSession } from 'next-auth/react';
 import { Bell, BellOff, Bookmark, ExternalLink, Trash2 } from 'lucide-react';
+import { useCurrency } from '@/context/CurrencyContext';
 import { buildActiveFilterChips, buildJobsUrl, type JobSearchParams } from '@/lib/jobSearch';
 
 export interface SavedSearchItem {
@@ -19,6 +20,7 @@ const GUEST_STORAGE_KEY = 'savedSearches_guest';
 export default function SavedSearchesPanel() {
   const { status: sessionStatus } = useSession();
   const isAuthenticated = sessionStatus === 'authenticated';
+  const { currency, ratesToInr } = useCurrency();
 
   const [items, setItems] = useState<SavedSearchItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -43,9 +45,9 @@ export default function SavedSearchesPanel() {
 
       setLoading(true);
       fetch('/api/user/saved-searches', { signal: request.signal })
-        .then(res => (res.ok ? res.json() : null))
+        .then(res => (res.ok ? res.json() : Promise.reject(new Error('unavailable'))))
         .then(data => {
-          if (request.signal.aborted || !data) return;
+          if (request.signal.aborted) return;
           const serverItems: SavedSearchItem[] = Array.isArray(data.savedSearches) ? data.savedSearches : [];
           if (data.persisted === false) {
             try {
@@ -59,7 +61,9 @@ export default function SavedSearchesPanel() {
             setItems(serverItems);
           }
         })
-        .catch(() => {})
+        .catch(() => {
+          if (!request.signal.aborted) setNotice('Could not load your saved searches. Reload the page to try again.');
+        })
         .finally(() => {
           if (!request.signal.aborted) setLoading(false);
         });
@@ -132,8 +136,8 @@ export default function SavedSearchesPanel() {
     <section
       aria-label="Saved searches and opt-in alerts"
       style={{
-        background: '#ffffff',
-        border: '1px solid #cbd5e1',
+        background: 'var(--surface)',
+        border: '1px solid var(--line)',
         borderRadius: '12px',
         padding: '1.25rem',
         marginBottom: '1.5rem'
@@ -141,20 +145,20 @@ export default function SavedSearchesPanel() {
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <Bookmark size={18} color="#0284c7" />
+          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <Bookmark size={18} color="var(--link)" />
             Saved Searches &amp; Opt-In Alerts
           </h3>
-          <p style={{ margin: '0.25rem 0 0', fontSize: '0.84rem', color: '#475569' }}>
+          <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: 'var(--ink-2)' }}>
             Alerts always start <strong>OFF</strong>. Notifications only send if you explicitly opt in on a saved search or in alert preferences.
           </p>
         </div>
         <Link
           href="/jobs"
           style={{
-            fontSize: '0.84rem',
+            fontSize: '0.875rem',
             fontWeight: 600,
-            color: '#0284c7',
+            color: 'var(--link)',
             textDecoration: 'underline'
           }}
         >
@@ -163,24 +167,24 @@ export default function SavedSearchesPanel() {
       </div>
 
       {notice && (
-        <div style={{ marginTop: '0.75rem', padding: '0.6rem 0.8rem', borderRadius: '8px', background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', fontSize: '0.82rem' }}>
+        <div style={{ marginTop: '0.75rem', padding: '0.6rem 0.8rem', borderRadius: '10px', background: 'var(--warn-soft)', border: '1px solid var(--warn-line)', color: 'var(--warn)', fontSize: '0.875rem' }}>
           {notice}
         </div>
       )}
 
       {!isAuthenticated && (
-        <div style={{ marginTop: '0.85rem', padding: '0.75rem 0.9rem', borderRadius: '8px', background: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.83rem', color: '#334155' }}>
+        <div style={{ marginTop: '0.85rem', padding: '0.75rem 0.9rem', borderRadius: '10px', background: 'var(--surface-2)', border: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.875rem', color: 'var(--ink-2)' }}>
           <span>Sign in to sync saved searches across devices and opt into Telegram job alerts.</span>
           <button
             type="button"
             onClick={() => signIn('google')}
             style={{
-              background: '#0284c7',
-              color: '#fff',
+              background: 'var(--btn)',
+              color: 'var(--on-btn)',
               border: 'none',
-              borderRadius: '6px',
+              borderRadius: '10px',
               padding: '0.42rem 0.85rem',
-              fontSize: '0.82rem',
+              fontSize: '0.875rem',
               fontWeight: 600,
               cursor: 'pointer'
             }}
@@ -191,9 +195,9 @@ export default function SavedSearchesPanel() {
       )}
 
       {loading ? (
-        <p style={{ marginTop: '1rem', fontSize: '0.86rem', color: '#64748b' }}>Loading saved searches…</p>
+        <p style={{ marginTop: '1rem', fontSize: '0.875rem', color: 'var(--ink-3)' }}>Loading saved searches…</p>
       ) : items.length === 0 ? (
-        <p style={{ marginTop: '1rem', fontSize: '0.86rem', color: '#64748b' }}>
+        <p style={{ marginTop: '1rem', fontSize: '0.875rem', color: 'var(--ink-3)' }}>
           No saved searches yet. Use the <strong>Save Search</strong> button on any job search filter combination to revisit it quickly.
         </p>
       ) : (
@@ -201,7 +205,7 @@ export default function SavedSearchesPanel() {
           {items.map(item => {
             const safeParams =
               item.queryParams && typeof item.queryParams === 'object' ? item.queryParams : {};
-            const chips = buildActiveFilterChips(safeParams as JobSearchParams);
+            const chips = buildActiveFilterChips(safeParams as JobSearchParams, currency, ratesToInr);
             const runUrl = buildJobsUrl(safeParams);
             const optedIn = item.alertsEnabled === true;
 
@@ -209,10 +213,10 @@ export default function SavedSearchesPanel() {
               <div
                 key={item.id}
                 style={{
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--line)',
                   borderRadius: '10px',
                   padding: '0.85rem 1rem',
-                  background: '#f8fafc',
+                  background: 'var(--surface-2)',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -221,19 +225,19 @@ export default function SavedSearchesPanel() {
                 }}
               >
                 <div style={{ minWidth: '200px', flex: '1 1 260px' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>{item.name}</div>
+                  <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: 'var(--ink)' }}>{item.name}</div>
                   {chips.length > 0 && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.35rem' }}>
                       {chips.map(c => (
                         <span
                           key={c.key}
                           style={{
-                            fontSize: '0.75rem',
-                            background: '#ffffff',
-                            border: '1px solid #cbd5e1',
+                            fontSize: '0.8125rem',
+                            background: 'var(--surface)',
+                            border: '1px solid var(--line)',
                             borderRadius: '999px',
                             padding: '0.15rem 0.5rem',
-                            color: '#334155'
+                            color: 'var(--ink-2)'
                           }}
                         >
                           {c.label}: {c.valueLabel}
@@ -253,11 +257,11 @@ export default function SavedSearchesPanel() {
                       alignItems: 'center',
                       gap: '0.32rem',
                       padding: '0.38rem 0.7rem',
-                      borderRadius: '8px',
-                      border: optedIn ? '1px solid #86efac' : '1px solid #cbd5e1',
-                      background: optedIn ? '#dcfce7' : '#ffffff',
-                      color: optedIn ? '#15803d' : '#475569',
-                      fontSize: '0.79rem',
+                      borderRadius: '10px',
+                      border: optedIn ? '1px solid var(--ok-line)' : '1px solid var(--line)',
+                      background: optedIn ? 'var(--ok-soft)' : 'var(--surface)',
+                      color: optedIn ? 'var(--ok)' : 'var(--ink-2)',
+                      fontSize: '0.8125rem',
                       fontWeight: 600,
                       cursor: 'pointer'
                     }}
@@ -274,10 +278,10 @@ export default function SavedSearchesPanel() {
                       alignItems: 'center',
                       gap: '0.3rem',
                       padding: '0.38rem 0.75rem',
-                      borderRadius: '8px',
-                      background: '#0284c7',
-                      color: '#ffffff',
-                      fontSize: '0.79rem',
+                      borderRadius: '10px',
+                      background: 'var(--btn)',
+                      color: 'var(--on-btn)',
+                      fontSize: '0.8125rem',
                       fontWeight: 600
                     }}
                   >
@@ -293,10 +297,10 @@ export default function SavedSearchesPanel() {
                       alignItems: 'center',
                       justifyContent: 'center',
                       padding: '0.38rem 0.55rem',
-                      borderRadius: '8px',
-                      border: '1px solid #fecaca',
-                      background: '#fef2f2',
-                      color: '#b91c1c',
+                      borderRadius: '10px',
+                      border: '1px solid var(--bad-line)',
+                      background: 'var(--bad-soft)',
+                      color: 'var(--bad)',
                       cursor: 'pointer'
                     }}
                   >

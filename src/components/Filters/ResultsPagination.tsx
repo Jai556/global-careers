@@ -4,10 +4,11 @@ import Link from 'next/link';
 import type { JobSearchParams } from '@/lib/jobSearch';
 import styles from './Filters.module.css';
 
-export default function ResultsPagination({ path, params, page, hasMore }: {
+export default function ResultsPagination({ path, params, page, totalPages, hasMore }: {
   path: string;
   params: JobSearchParams;
   page: number;
+  totalPages?: number;
   hasMore: boolean;
 }) {
   if (page === 1 && !hasMore) return null;
@@ -23,9 +24,9 @@ export default function ResultsPagination({ path, params, page, hasMore }: {
 
   return (
     <nav className={styles.pagination} aria-label="Results pages">
-      {page > 1 && <Link href={pageLink(page - 1)} prefetch={false} scroll={false}>Previous</Link>}
-      <span aria-current="page">Page {page}</span>
-      {hasMore && <Link href={pageLink(page + 1)} prefetch={false} scroll={false}>Next</Link>}
+      {page > 1 && <Link href={pageLink(page - 1)} prefetch={false}>Previous</Link>}
+      <span aria-current="page">Page {page}{totalPages ? ` of ${totalPages}` : ''}</span>
+      {hasMore && <Link href={pageLink(page + 1)} prefetch={false}>Next</Link>}
     </nav>
   );
 }

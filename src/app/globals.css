@@ -1,30 +1,56 @@
 :root {
-  /* Brand Colors - Global Careers Theme */
-  --color-primary: #0f172a;      /* Deep Navy */
-  --color-primary-light: #334155;
-  --color-primary-hover: #1e293b;
-  
-  --color-success: #059669;      /* Emerald */
-  --color-success-light: #d1fae5;
-  
-  --color-accent: #2563eb;       /* Blue for links/accents */
-  
-  --color-warning: #d97706;      /* Amber */
-  
-  /* Neutral Colors */
-  --color-background: lightskyblue; /* Light Sky Blue as requested */
-  --color-background-alt: rgba(255, 255, 255, 0.7);
-  --color-white: #ffffff;
-  
-  --color-text-primary: #1e293b; /* Charcoal */
-  --color-text-secondary: #475569; /* Muted gray */
-  --color-text-muted: #64748b;
-  
-  --color-border: #e2e8f0;
-  --color-border-light: #f1f5f9;
-  
-  /* Typography */
-  --font-family-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: dark;
+
+  /* Space, and the panels that float in it */
+  --bg: #050a1a;
+  --surface: #0a1530;
+  --surface-2: #101e42;
+  --accent-soft: #152c62;
+  --line: #8fb6ff33;
+
+  /* Text */
+  --ink: #ffffff;
+  --ink-2: #c3d3f5;
+  --ink-3: #9fb4e0;
+  --link: #a9c6ff;
+  --warm: #ffc48f;
+
+  /* Primary button */
+  --btn: #ffffff;
+  --btn-hover: #ffd9b5;
+  --on-btn: #050b1d;
+  --disabled: #8494bd;
+
+  /* Status */
+  --ok: #86e5ba;
+  --ok-soft: #0c2c2d;
+  --ok-line: #86e5ba55;
+  --bad: #ffaea6;
+  --bad-soft: #351722;
+  --bad-line: #ffaea655;
+  --warn: #ffd08a;
+  --warn-soft: #2e2413;
+  --warn-line: #ffd08a55;
+
+  /* Older names, still used by component styles */
+  --color-primary: var(--ink);
+  --color-primary-light: var(--ink-3);
+  --color-success: var(--ok);
+  --color-success-light: var(--ok-soft);
+  --color-accent: var(--link);
+  --color-warning: var(--warn);
+  --color-background: var(--bg);
+  --color-background-alt: var(--surface-2);
+  --color-text: var(--ink-2);
+  --color-text-primary: var(--ink);
+  --color-text-secondary: var(--ink-2);
+  --color-text-muted: var(--ink-3);
+  --color-text-light: var(--ink-3);
+  --color-border: var(--line);
+  --color-border-light: var(--line);
+  --border-color: var(--line);
+
+  --font-family-sans: var(--font-orbit), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
 * {
@@ -39,7 +65,7 @@ body {
   max-width: 100vw;
   overflow-x: clip;
   background-color: var(--color-background);
-  color: var(--color-text-primary);
+  color: var(--ink);
   font-family: var(--font-family-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -48,6 +74,80 @@ body {
 main {
   width: 100%;
   overflow-x: clip;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+input,
+select,
+textarea {
+  color: var(--ink);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  display: inline-grid;
+  flex: none;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid #8fb6ff99;
+  border-radius: 6px;
+  appearance: none;
+  background: var(--surface-2);
+}
+
+input[type='radio'],
+input[type='radio']::before {
+  border-radius: 50%;
+}
+
+input[type='checkbox']:checked,
+input[type='radio']:checked {
+  border-color: var(--warm);
+  background: var(--warm);
+}
+
+input[type='checkbox']:checked::before {
+  width: 11px;
+  height: 11px;
+  background: var(--on-btn);
+  clip-path: polygon(14% 44%, 0 62%, 42% 100%, 100% 16%, 82% 0, 39% 65%);
+  content: '';
+}
+
+input[type='radio']:checked::before {
+  width: 8px;
+  height: 8px;
+  background: var(--on-btn);
+  content: '';
+}
+
+input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--warm);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--warm);
+  color: var(--on-btn);
 }
 
 a {
@@ -66,15 +166,45 @@ select {
 /* Utility Classes */
 .container {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 0 1.5rem;
+  padding: 0 max(5vw, 18px);
 }
 
-@media (max-width: 640px) {
-  .container {
-    padding: 0 0.85rem;
-  }
+/* Small text button used for quiet actions */
+.text-btn {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.text-btn:hover {
+  color: var(--warm);
+}
+
+.solid-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1.4rem;
+  border: 0;
+  border-radius: 13px;
+  background: var(--btn);
+  color: var(--on-btn);
+  font-size: 1rem;
+  font-weight: 600;
+  transition: background-color 0.2s;
+}
+
+.solid-btn:hover {
+  background: var(--btn-hover);
 }
 
 .sr-only {
@@ -93,34 +223,28 @@ select {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 1.5rem;
-  margin-top: 3rem;
-  padding: 1.25rem 1.5rem;
-  border-top: 1px solid #e2e8f0;
-  color: #64748b;
-  font-size: 0.84rem;
+  gap: 0.75rem 1.5rem;
+  padding: 2rem 1.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 0.875rem;
   text-align: center;
 }
 
 .site-footer a {
-  color: #0284c7;
+  color: var(--ink-2);
   font-weight: 500;
 }
 
-/* The home page is set at night, so the shared page frame follows it there. */
-html:has(.orbit-home),
-body:has(.orbit-home) {
-  background-color: #050a1a;
+.site-footer a:hover {
+  color: var(--warm);
 }
 
-body:has(.orbit-home) .site-footer {
-  margin-top: 0;
-  padding-block: 2rem;
-  border-color: #8fb6ff33;
-  color: #9fb4e0;
-  font-family: var(--font-orbit), var(--font-family-sans);
-}
-
-body:has(.orbit-home) .site-footer a {
-  color: #c3d3f5;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
 }

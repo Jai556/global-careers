@@ -28,7 +28,8 @@ import {
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
-  const isHome = usePathname() === '/';
+  const pathname = usePathname();
+  const current = (href: string) => (pathname === href || pathname.startsWith(`${href}/`) ? 'page' : undefined);
   const menuRef = useRef<HTMLDivElement>(null);
   const { data: session, status } = useSession();
   const { currency, setCurrency } = useCurrency();
@@ -41,8 +42,15 @@ export default function Header() {
         setMenuOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   useEffect(() => {
@@ -59,7 +67,7 @@ export default function Header() {
   }, [status, email]);
 
   return (
-    <header className={`${styles.header} ${isHome ? styles.home : ''}`}>
+    <header className={styles.header}>
       <div className={styles.container}>
         <div className={styles.logo}>
           <Link href="/" style={{ gap: '0.55rem' }}>
@@ -69,15 +77,15 @@ export default function Header() {
         </div>
 
         <nav className={styles.nav}>
-          <Link href="/companies" className={`${styles.navLink} ${styles.companiesNavLink}`}>
+          <Link href="/companies" aria-current={current('/companies')} className={`${styles.navLink} ${styles.companiesNavLink}`}>
             <Building size={18} />
             <span>Companies</span>
           </Link>
-          <Link href="/jobs" className={`${styles.navLink} ${styles.jobsNavLink}`}>
+          <Link href="/jobs" aria-current={current('/jobs')} className={`${styles.navLink} ${styles.jobsNavLink}`}>
             <Search size={18} />
             <span>Find Jobs</span>
           </Link>
-          <Link href="/dashboard" className={styles.navLink}>
+          <Link href="/dashboard" aria-current={current('/dashboard')} className={styles.navLink}>
             <BarChart2 size={18} />
             <span>Dashboard</span>
           </Link>
@@ -134,6 +142,7 @@ export default function Header() {
                 setMenuOpen(!menuOpen);
               }}
               aria-label="More options"
+              aria-expanded={menuOpen}
             >
               <MoreVertical size={19} />
             </button>

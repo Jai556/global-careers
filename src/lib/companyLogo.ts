@@ -3,18 +3,13 @@
  */
 import { STARTUP_BOARDS_SEED } from '../data/startupBoardsSeed';
 
-const KNOWN_ATS_HOSTS = new Set([
-  'boards.greenhouse.io',
-  'job-boards.greenhouse.io',
-  'jobs.lever.co',
-  'jobs.ashbyhq.com',
-  'app.ashbyhq.com',
-  'remotive.com',
-  'www.arbeitnow.com',
-  'arbeitnow.com',
-  'adzuna.com',
-  'www.adzuna.com'
-]);
+/** Hosting services, job aggregators and this site: their address says nothing about the employer. */
+const SHARED_JOB_HOST =
+  /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|careerpuck\.com|remotive\.com|globalcareers\.page|(adzuna|arbeitnow)(\.[a-z]{2,3}){1,2})$/;
+
+export function isSharedJobHost(host: string): boolean {
+  return SHARED_JOB_HOST.test(host.toLowerCase());
+}
 
 /**
  * Extracts a clean employer root domain from `company_website` or `apply_url`
@@ -38,7 +33,7 @@ export function extractCompanyDomain(
 
       // For ATS links without a custom companyWebsite, infer company domain only if obvious?
       // Otherwise skip generic ATS hosts so monogram fallback renders cleanly.
-      if (KNOWN_ATS_HOSTS.has(host) || KNOWN_ATS_HOSTS.has(parsed.hostname.toLowerCase())) {
+      if (isSharedJobHost(host)) {
         continue;
       }
 

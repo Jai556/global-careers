@@ -2,13 +2,8 @@ import type { MetadataRoute } from 'next';
 import { unstable_cache } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { COUNTRIES } from '@/data/countries';
+import { SITE_URL } from '@/lib/siteUrl';
 import { SEO_ROLE_LANDINGS } from '@/lib/jobSearch';
-
-const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.BACKEND_API_URL ||
-  'https://www.globalcareers.page'
-).replace(/\/$/, '');
 
 export const dynamic = 'force-dynamic';
 

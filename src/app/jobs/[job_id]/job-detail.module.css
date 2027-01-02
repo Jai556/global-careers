@@ -1,411 +1,218 @@
-.detailContainer {
-  padding-top: 2rem;
-  padding-bottom: 5rem;
-}
-
 .backLink {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  color: var(--color-text-secondary);
-  font-weight: 500;
-  margin-bottom: 1.5rem;
-  transition: color 0.2s;
+  gap: 0.4rem;
 }
 
-.backLink:hover {
-  color: var(--color-primary);
+.companyRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.65rem;
+}
+
+.companyRow strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.location {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: 0.5rem;
+}
+
+.location svg {
+  flex: none;
+}
+
+.salaryHighlight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6rem;
+  margin: 1.25rem 0 1.5rem;
+}
+
+.salaryBig {
+  color: var(--warm);
+  font-size: clamp(1.6rem, 3vw, 2.5rem);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+
+.salaryNone,
+.salaryPeriod,
+.salaryConverted {
+  color: var(--ink-2);
+}
+
+.closed {
+  color: var(--warn);
+}
+
+.closed a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .contentGrid {
   display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: clamp(2rem, 5vw, 5rem);
   align-items: start;
 }
 
-.headerCard, .detailsCard, .infoCard, .metaCard {
-  background-color: var(--color-white);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 2rem;
-  margin-bottom: 1.5rem;
-}
-
-.demoNotice {
-  display: inline-block;
-  background-color: #fee2e2;
-  color: #ef4444;
-  padding: 0.25rem 0.75rem;
-  border-radius: 6px;
-  font-weight: 600;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 1rem;
-}
-
-.jobTitle {
-  font-size: 2rem;
-  font-weight: 800;
-  color: var(--color-primary);
-  margin-bottom: 1rem;
-  line-height: 1.2;
-}
-
-.companyRow, .locationRow {
+.eligibilityAlert {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--color-text-secondary);
-  margin-bottom: 0.75rem;
-  font-size: 1.05rem;
+  gap: 0.65rem;
+  margin-bottom: 2rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--warn-line);
+  border-radius: 14px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  line-height: 1.5;
 }
 
-.icon {
-  color: var(--color-text-muted);
-}
-
-.companyName {
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
-
-.companyLogo {
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  object-fit: cover;
-}
-
-.dot {
-  color: var(--color-border);
-}
-
-.remoteStatus {
-  background-color: var(--color-background-alt);
-  padding: 0.2rem 0.6rem;
-  border-radius: 4px;
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-.salaryHighlight {
-  margin: 1.5rem 0;
-  padding: 1rem;
-  background-color: var(--color-success-light);
-  border-radius: 8px;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.salaryBig {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--color-success);
-}
-
-.salaryPeriod {
-  color: var(--color-success);
-  opacity: 0.8;
-}
-
-.salaryConverted {
-  color: var(--color-success);
-  font-size: 0.9rem;
-  font-weight: 500;
-  opacity: 0.9;
-  margin-left: 0.5rem;
-}
-
-.applyWrapper {
-  margin-top: 2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.applyButton {
-  display: block;
-  width: 100%;
-  text-align: center;
-  background-color: var(--color-primary);
-  color: var(--color-white);
-  padding: 1rem;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 1.1rem;
-  transition: background-color 0.2s;
-}
-
-.applyButton:hover {
-  background-color: var(--color-primary-hover);
-}
-
-.sourceText {
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-  text-align: center;
-}
-
-.sectionTitle {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--color-primary);
-  margin-bottom: 1rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--color-border-light);
+.eligibilityAlertIcon {
+  flex: none;
+  margin-top: 0.2rem;
 }
 
 .descriptionText {
-  color: var(--color-text-secondary);
-  line-height: 1.6;
-  margin-bottom: 2rem;
+  max-width: 72ch;
+  color: #d5e0fa;
+  font-size: 1.0625rem;
+  line-height: 1.65;
   overflow-wrap: anywhere;
+}
+
+.descriptionText section {
+  margin-bottom: 2rem;
+}
+
+.descriptionText h2 {
+  margin-bottom: 0.75rem;
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.descriptionText p {
+  margin-bottom: 0.9rem;
+}
+
+.descriptionText ul {
+  display: grid;
+  gap: 0.55rem;
+  padding-left: 1.2rem;
+}
+
+.descriptionText li::marker {
+  color: var(--link);
+}
+
+.rawSourceDetails {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.rawSourceDetails summary {
+  color: var(--link);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rawSourceDetails pre {
+  margin-top: 1rem;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  white-space: pre-wrap;
+}
+
+.sideColumn {
+  position: sticky;
+  top: 88px;
+  display: grid;
+  gap: 1rem;
+}
+
+.infoCard {
+  padding: 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #0a1530e6;
+}
+
+.infoCard h2 {
+  margin-bottom: 1rem;
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.facts div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.facts dt {
+  color: var(--ink-3);
+}
+
+.facts dd::first-letter {
+  text-transform: uppercase;
+}
+
+.delay {
+  margin-top: 0.75rem;
+  color: var(--warn);
+  font-size: 0.875rem;
 }
 
 .skillsList {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .skillTag {
-  background-color: var(--color-background-alt);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
-  padding: 0.4rem 0.8rem;
-  border-radius: 6px;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid #8fb6ff40;
+  border-radius: 9px;
+  background: #0f1e45;
+  color: var(--ink-2);
+  font-size: 0.875rem;
   font-weight: 500;
-  font-size: 0.9rem;
 }
 
-.infoCardTitle {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--color-primary);
-  margin-bottom: 1.5rem;
-}
-
-.infoItem {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  margin-bottom: 1.25rem;
-}
-
-.infoIcon {
-  color: var(--color-accent);
-  margin-top: 0.15rem;
-}
-
-.infoIconWarning {
-  color: var(--color-warning);
-  margin-top: 0.15rem;
-}
-
-.infoLabel {
-  display: block;
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-  margin-bottom: 0.2rem;
-}
-
-.infoValue {
-  display: block;
-  font-weight: 500;
-  color: var(--color-text-primary);
-}
-
-.infoValueWarning {
-  display: block;
-  font-weight: 600;
-  color: var(--color-warning);
-}
-
-.metaCard {
-  padding: 1.5rem;
-}
-
-.metaItem {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--color-border-light);
-}
-
-.metaItem:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.metaLabel {
-  font-size: 0.9rem;
-  color: var(--color-text-secondary);
-}
-
-.metaValue {
-  font-weight: 500;
-  font-size: 0.9rem;
-}
-
-.metaValueVerified {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: var(--color-success);
-  font-weight: 600;
-  font-size: 0.9rem;
+.skillTag:hover {
+  border-color: var(--warm);
+  color: var(--ink);
 }
 
 @media (max-width: 992px) {
   .contentGrid {
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
-  }
-}
-
-@media (max-width: 640px) {
-  .detailContainer {
-    padding-top: 1.25rem;
-    padding-bottom: 3rem;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .headerCard,
-  .detailsCard,
-  .infoCard,
-  .metaCard {
-    padding: 1.1rem;
-    margin-bottom: 1rem;
+  .sideColumn {
+    position: static;
   }
 
-  .jobTitle {
-    font-size: 1.45rem;
-    overflow-wrap: anywhere;
-  }
-
-  .companyRow,
-  .locationRow {
-    flex-wrap: wrap;
-    font-size: 0.95rem;
-  }
-
-  .salaryBig {
-    font-size: 1.25rem;
-  }
-}
-
-.eligibilityAlert {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.55rem;
-  margin-top: 0.75rem;
-  padding: 0.75rem 0.95rem;
-  border-radius: 8px;
-  border: 1px solid #fde68a;
-  background-color: #fffbeb;
-  color: #92400e;
-  font-size: 0.88rem;
-  line-height: 1.45;
-}
-
-.eligibilityAlertIcon {
-  flex-shrink: 0;
-  margin-top: 0.15rem;
-}
-
-.scanSummaryGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
-.scanCard {
-  background-color: var(--color-background-alt);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 0.75rem 0.9rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.scanCardLabel {
-  font-size: 0.74rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--color-text-muted);
-  font-weight: 700;
-}
-
-.scanCardValue {
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: var(--color-primary);
-  overflow-wrap: anywhere;
-}
-
-.scanCardSub {
-  font-size: 0.78rem;
-  color: var(--color-text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.descriptionSection {
-  margin-bottom: 1.25rem;
-}
-
-.descHeading {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--color-primary);
-  margin: 0 0 0.55rem;
-}
-
-.descParagraph {
-  margin: 0 0 0.65rem;
-  line-height: 1.65;
-}
-
-.descBulletList {
-  margin: 0.4rem 0 0.75rem;
-  padding-left: 1.3rem;
-  display: grid;
-  gap: 0.38rem;
-  line-height: 1.55;
-}
-
-.rawSourceDetails {
-  margin-top: 1.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 0.65rem 0.9rem;
-  background-color: var(--color-background-alt);
-}
-
-.rawSourceSummary {
-  cursor: pointer;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--color-primary);
-}
-
-.rawSourcePre {
-  margin: 0.75rem 0 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: inherit;
-  font-size: 0.85rem;
-  line-height: 1.55;
-  color: var(--color-text-secondary);
-}
-
-@media (max-width: 640px) {
-  .scanSummaryGrid {
-    grid-template-columns: 1fr;
+  .location {
+    margin-left: 0;
   }
 }

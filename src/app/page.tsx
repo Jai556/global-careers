@@ -137,7 +137,7 @@ export default async function Home() {
       : 'High-paying disclosed roles';
 
   return (
-    <div className={`orbit-home ${styles.page}`}>
+    <div>
       <CurrencySync initialCurrency={currency} ratesToInr={ratesToInr} />
 
       <section className={styles.hero}>
@@ -161,7 +161,7 @@ export default async function Home() {
           <Link href="/jobs">View all jobs</Link>
         </div>
         {recentJobs.map(job => (
-          <JobCard key={`recent-${job.job_id}`} job={job} displayCurrency={currency} ratesToInr={ratesToInr} variant="orbit" />
+          <JobCard key={`recent-${job.job_id}`} job={job} displayCurrency={currency} ratesToInr={ratesToInr} />
         ))}
       </section>
 
@@ -171,7 +171,7 @@ export default async function Home() {
           <Link href="/jobs?minSalary=3000000">View all high-paying</Link>
         </div>
         {highPayingJobs.map(job => (
-          <JobCard key={`high-${job.job_id}`} job={job} displayCurrency={currency} ratesToInr={ratesToInr} variant="orbit" />
+          <JobCard key={`high-${job.job_id}`} job={job} displayCurrency={currency} ratesToInr={ratesToInr} />
         ))}
       </section>
 

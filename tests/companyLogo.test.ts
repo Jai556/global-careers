@@ -24,6 +24,13 @@ describe('FIX 1: CompanyLogo helpers (Logo.dev + Monogram Fallback)', () => {
     expect(extractCompanyDomain('https://vercel.com', 'https://boards.greenhouse.io/vercel/jobs/1')).toBe('vercel.com');
   });
 
+  it('never treats a job aggregator as the employer, on any country domain', () => {
+    for (const host of ['www.arbeitnow.nl', 'www.arbeitnow.co.uk', 'www.adzuna.com.au', 'www.adzuna.sg', 'app.careerpuck.com']) {
+      expect(extractCompanyDomain(null, `https://${host}/jobs/1`)).toBeNull();
+    }
+    expect(extractCompanyDomain(null, 'https://www.mongodb.com/careers/job/1')).toBe('mongodb.com');
+  });
+
   it('builds Logo.dev URL only when token and valid domain are present', () => {
     delete process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN;
     expect(buildCompanyLogoUrl('https://stripe.com', null)).toBeNull();

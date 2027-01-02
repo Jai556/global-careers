@@ -135,7 +135,7 @@ export function getSalaryFilterTiers(
   if (effective === 'INR') {
     return {
       annual: [
-        { inrValue: '600000', label: 'Junior SDE (₹6L+)' },
+        { inrValue: '600000', label: '₹6L+' },
         { inrValue: '1500000', label: '₹15L+' },
         { inrValue: '3000000', label: '₹30L+' },
         { inrValue: '5000000', label: '₹50L+' },

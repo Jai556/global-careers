@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { MapPin, Briefcase, Clock, CheckCircle2, ArrowUpRight } from 'lucide-react';
 import type { Job } from '../../types/job';
 import { formatDisclosedCompensation } from '@/lib/compensation';
@@ -14,16 +15,19 @@ import { useUserActivity } from '../../context/UserActivityContext';
 import QueueAutoApplyButton from '../AutoApplier/QueueAutoApplyButton';
 import CompanyLogo from '../CompanyLogo/CompanyLogo';
 
+/** Keep in step with the width where jobs.module.css hides the preview. */
+const PREVIEW_HIDDEN = '(max-width: 1240px)';
+const MAX_SKILLS = 6;
+
 interface JobCardProps {
   job: Omit<Job, 'job_description' | 'education_required' | 'language'> & { job_description?: string | null };
   detailHref?: string;
   displayCurrency?: DisplayCurrency;
   ratesToInr?: Record<string, number>;
-  /** "orbit" is the open, dark row used on the home page. */
-  variant?: 'card' | 'orbit';
 }
 
-export default function JobCard({ job, detailHref, displayCurrency, ratesToInr, variant = 'card' }: JobCardProps) {
+export default function JobCard({ job, detailHref, displayCurrency, ratesToInr }: JobCardProps) {
+  const router = useRouter();
   const { addApplied } = useUserActivity();
   const [renderNowMs] = useState(() => Date.now());
   const { currency, ratesToInr: activeRates } = useEffectiveCurrency(displayCurrency, ratesToInr);
@@ -41,6 +45,15 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr, 
   const diffDays = Number.isNaN(postedMs) ? 0 : Math.max(0, Math.floor((renderNowMs - postedMs) / (1000 * 3600 * 24)));
   const dateString = diffDays === 0 ? 'today' : diffDays === 1 ? '1 day ago' : `${diffDays} days ago`;
 
+  const fullPageHref = `/jobs/${encodeURIComponent(job.job_id)}`;
+  // The side preview only fits on wide screens, so smaller ones go straight to the job page.
+  const openFullPageOnSmallScreens = (event: React.MouseEvent) => {
+    if (!detailHref || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!window.matchMedia(PREVIEW_HIDDEN).matches) return;
+    event.preventDefault();
+    router.push(fullPageHref);
+  };
+
   const handleApplyClick = () => {
     trackFunnelStep('apply');
     void addApplied({
@@ -53,10 +66,10 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr, 
   };
 
   return (
-    <div className={variant === 'orbit' ? styles.orbit : styles.card}>
-      <div className={styles.header}>
+    <article className={styles.row}>
+      <div className={styles.grid}>
         <div className={styles.titleSection}>
-          <Link href={detailHref ?? `/jobs/${job.job_id}`} className={styles.titleLink} prefetch={false}>
+          <Link href={detailHref ?? fullPageHref} onClick={openFullPageOnSmallScreens} className={styles.titleLink} prefetch={false}>
             <h2 className={styles.title}>{job.job_title}</h2>
           </Link>
           <div className={styles.companyInfo}>
@@ -69,6 +82,19 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr, 
               className={styles.companyLogo}
             />
             <span className={styles.companyName}>{job.company_name}</span>
+          </div>
+          <div className={styles.tagsContainer}>
+            {job.skills.slice(0, MAX_SKILLS).map(skill => (
+              <span key={skill} className={styles.tag}>{skill}</span>
+            ))}
+            {job.skills.length > MAX_SKILLS && (
+              <span className={styles.moreSkills} title={job.skills.slice(MAX_SKILLS).join(', ')}>
+                +{job.skills.length - MAX_SKILLS} more
+              </span>
+            )}
+            {job.visa_sponsorship && (
+              <span className={`${styles.tag} ${styles.visaTag}`}>Visa sponsorship</span>
+            )}
           </div>
         </div>
         <div className={styles.applyAction}>
@@ -90,7 +116,6 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr, 
             className={styles.queueButton}
           />
         </div>
-      </div>
 
       <div className={styles.detailsGrid}>
         <div className={styles.detailItem}>
@@ -105,7 +130,7 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr, 
         
         <div className={styles.detailItem}>
           <Briefcase size={16} className={styles.icon} />
-          <span>{job.experience_required} • {job.job_type.replace('-', ' ')}</span>
+          <span>{[job.experience_required === 'Experience Required' ? 'Experience not stated' : job.experience_required, job.job_type.replace('-', ' ')].filter(Boolean).join(' • ')}</span>
         </div>
 
         <div className={styles.salarySection}>
@@ -115,29 +140,19 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr, 
           {formattedEquivalent && <span className={styles.salaryConverted}>(Approx. {formattedEquivalent})</span>}
         </div>
       </div>
-
-      <div className={styles.tagsContainer}>
-        {job.skills.map(skill => (
-          <span key={skill} className={styles.tag}>{skill}</span>
-        ))}
-        {job.visa_sponsorship && (
-          <span className={`${styles.tag} ${styles.visaTag}`}>Visa Sponsorship</span>
-        )}
       </div>
 
       <div className={styles.footer}>
         <div className={styles.metaData}>
           <Clock size={14} />
           <span suppressHydrationWarning>
-            Source posted: {formatUtcShortDate(job.posted_date)} ({dateString})
+            Posted {formatUtcShortDate(job.posted_date)} ({dateString})
           </span>
         </div>
-        <div className={styles.sourceData}>
-          <span className={styles.sourceLabel}>Source: {job.source_name}</span>
-          
+          <span>{job.source_name}</span>
           {job.source_name === 'Remotive' ? (
             <span className={styles.sourceDisclaimer} title="Data may be delayed by up to 24 hours">
-              Last seen: {formatUtcShortDate(job.last_checked)} (up to 24h lag)
+              Last seen {formatUtcShortDate(job.last_checked)} (up to 24h lag)
             </span>
           ) : (
             <span className={styles.verifiedLabel}>
@@ -145,8 +160,7 @@ export default function JobCard({ job, detailHref, displayCurrency, ratesToInr, 
               <span suppressHydrationWarning>{stale ? 'Check source · Last seen ' : 'Last seen '}{formatUtcShortDate(job.last_checked)}</span>
             </span>
           )}
-        </div>
       </div>
-    </div>
+    </article>
   );
 }

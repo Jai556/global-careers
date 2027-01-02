@@ -14,10 +14,10 @@ export default function ResumeReadinessCard({ report }: ResumeReadinessCardProps
 
   const badgeColor =
     report.overallScore >= 80
-      ? { bg: '#dcfce7', color: '#15803d', border: '#86efac' }
+      ? { bg: 'var(--ok-soft)', color: 'var(--ok)', border: 'var(--ok-line)' }
       : report.overallScore >= 60
-      ? { bg: '#e0f2fe', color: '#0369a1', border: '#7dd3fc' }
-      : { bg: '#fef3c7', color: '#b45309', border: '#fcd34d' };
+      ? { bg: 'var(--accent-soft)', color: 'var(--link)', border: 'var(--link)' }
+      : { bg: 'var(--warn-soft)', color: 'var(--warn)', border: 'var(--warn-line)' };
 
   return (
     <div
@@ -25,17 +25,17 @@ export default function ResumeReadinessCard({ report }: ResumeReadinessCardProps
         marginTop: '1.5rem',
         padding: '1.15rem',
         borderRadius: '12px',
-        background: '#ffffff',
-        border: '1px solid #cbd5e1'
+        background: 'var(--surface)',
+        border: '1px solid var(--line)'
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
-          <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <Award size={18} color="#0284c7" />
+          <h4 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <Award size={18} color="var(--link)" />
             Campus &amp; Early-Career Resume Readiness
           </h4>
-          <p style={{ margin: '0.25rem 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+          <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: 'var(--ink-3)' }}>
             ATS completeness, quantified impact, and target-role skill coverage ({report.wordCount} words parsed).
           </p>
         </div>
@@ -47,8 +47,8 @@ export default function ResumeReadinessCard({ report }: ResumeReadinessCardProps
             background: badgeColor.bg,
             color: badgeColor.color,
             border: `1px solid ${badgeColor.border}`,
-            fontWeight: 800,
-            fontSize: '0.95rem'
+            fontWeight: 600,
+            fontSize: '0.9375rem'
           }}
         >
           {report.overallScore}/100 · {report.gradeLabel}
@@ -63,21 +63,21 @@ export default function ResumeReadinessCard({ report }: ResumeReadinessCardProps
           gap: '0.65rem'
         }}
       >
-        <div style={{ background: '#f8fafc', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Profile &amp; Links</div>
-          <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', marginTop: '0.15rem' }}>
+        <div style={{ background: 'var(--surface-2)', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--line)' }}>
+          <div style={{ fontSize: '0.8125rem', color: 'var(--ink-3)', fontWeight: 600 }}>Profile &amp; Links</div>
+          <div style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--ink)', marginTop: '0.15rem' }}>
             {report.breakdown.profileScore} / 25
           </div>
         </div>
-        <div style={{ background: '#f8fafc', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>ATS &amp; Impact Metrics</div>
-          <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', marginTop: '0.15rem' }}>
+        <div style={{ background: 'var(--surface-2)', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--line)' }}>
+          <div style={{ fontSize: '0.8125rem', color: 'var(--ink-3)', fontWeight: 600 }}>ATS &amp; Impact Metrics</div>
+          <div style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--ink)', marginTop: '0.15rem' }}>
             {report.breakdown.atsScore} / 25
           </div>
         </div>
-        <div style={{ background: '#f8fafc', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Role Skill Match</div>
-          <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', marginTop: '0.15rem' }}>
+        <div style={{ background: 'var(--surface-2)', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--line)' }}>
+          <div style={{ fontSize: '0.8125rem', color: 'var(--ink-3)', fontWeight: 600 }}>Role Skill Match</div>
+          <div style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--ink)', marginTop: '0.15rem' }}>
             {report.breakdown.skillMatchScore} / 50
           </div>
         </div>
@@ -92,13 +92,13 @@ export default function ResumeReadinessCard({ report }: ResumeReadinessCardProps
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.3rem',
-              fontSize: '0.77rem',
+              fontSize: '0.8125rem',
               fontWeight: 600,
               padding: '0.24rem 0.58rem',
               borderRadius: '14px',
-              background: chk.passed ? '#ecfdf5' : '#fef2f2',
-              color: chk.passed ? '#065f46' : '#991b1b',
-              border: `1px solid ${chk.passed ? '#a7f3d0' : '#fecaca'}`
+              background: chk.passed ? 'var(--ok-soft)' : 'var(--bad-soft)',
+              color: chk.passed ? 'var(--ok)' : 'var(--bad)',
+              border: `1px solid ${chk.passed ? 'var(--ok-line)' : 'var(--bad-line)'}`
             }}
           >
             {chk.passed ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
@@ -108,20 +108,20 @@ export default function ResumeReadinessCard({ report }: ResumeReadinessCardProps
       </div>
 
       {report.missingSkills.length > 0 && (
-        <div style={{ marginTop: '0.9rem', fontSize: '0.82rem' }}>
-          <span style={{ fontWeight: 700, color: '#334155' }}>Skill Gaps to Add: </span>
+        <div style={{ marginTop: '0.9rem', fontSize: '0.875rem' }}>
+          <span style={{ fontWeight: 600, color: 'var(--ink-2)' }}>Skill Gaps to Add: </span>
           <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.3rem' }}>
             {report.missingSkills.map(skill => (
               <Link
                 key={skill}
                 href={`/jobs?skill=${encodeURIComponent(skill)}`}
                 style={{
-                  background: '#fffbeb',
-                  color: '#92400e',
-                  border: '1px solid #fde68a',
+                  background: 'var(--warn-soft)',
+                  color: 'var(--warn)',
+                  border: '1px solid var(--warn-line)',
                   padding: '0.18rem 0.55rem',
                   borderRadius: '12px',
-                  fontSize: '0.76rem',
+                  fontSize: '0.8125rem',
                   fontWeight: 600,
                   textDecoration: 'none'
                 }}
@@ -134,11 +134,11 @@ export default function ResumeReadinessCard({ report }: ResumeReadinessCardProps
       )}
 
       {report.actionItems.length > 0 && (
-        <div style={{ marginTop: '0.9rem', background: '#f8fafc', padding: '0.75rem 0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0369a1', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+        <div style={{ marginTop: '0.9rem', background: 'var(--surface-2)', padding: '0.75rem 0.9rem', borderRadius: '10px', border: '1px solid var(--line)' }}>
+          <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--link)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
             <Sparkles size={14} /> Next Improvements
           </div>
-          <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.15rem', fontSize: '0.81rem', color: '#334155', lineHeight: 1.5 }}>
+          <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.15rem', fontSize: '0.875rem', color: 'var(--ink-2)', lineHeight: 1.5 }}>
             {report.actionItems.map((item, idx) => (
               <li key={idx}>{item}</li>
             ))}

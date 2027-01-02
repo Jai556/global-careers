@@ -26,6 +26,17 @@ async function resolveBotUsername(): Promise<string> {
   return 'autojobbbot';
 }
 
+function pairingResponse(token: string, expiresAt: Date, botUsername: string) {
+  return NextResponse.json({
+    isLinked: false,
+    token,
+    botUsername,
+    command: `/start ${token}`,
+    expiresAt: expiresAt.toISOString(),
+    deepLink: `https://t.me/${botUsername}?start=${token}`
+  });
+}
+
 /**
  * GET /api/telegram/link
  * Generates a short-lived (15 min) private one-time deep link for the authenticated user.
@@ -34,6 +45,24 @@ export async function GET() {
   try {
     const { userId, user: sessionUser, errorResponse } = await requireUserSession();
     if (errorResponse || !sessionUser) return errorResponse!;
+
+    const botUsername = await resolveBotUsername();
+
+    if (sessionUser.telegramChatId) {
+      return NextResponse.json({
+        isLinked: true,
+        chatId: sessionUser.telegramChatId,
+        botUsername,
+        message: 'Telegram is already connected.'
+      });
+    }
+
+    // Opening the dashboard again reuses a link that still has time left. Only new links are rate limited.
+    const current = await prisma.telegramLinkToken.findFirst({
+      where: { userId: sessionUser.id, expiresAt: { gt: new Date(Date.now() + 5 * 60 * 1000) } },
+      orderBy: { expiresAt: 'desc' }
+    });
+    if (current) return pairingResponse(current.token, current.expiresAt, botUsername);
 
     const rate = await checkRateLimit({
       key: `tg-link:user:${userId}`,
@@ -45,17 +74,6 @@ export async function GET() {
         { error: 'Rate limit exceeded for Telegram pairing link generation. Try again later.' },
         { status: 429, headers: createRateLimitHeaders(rate) }
       );
-    }
-
-    const botUsername = await resolveBotUsername();
-
-    if (sessionUser.telegramChatId) {
-      return NextResponse.json({
-        isLinked: true,
-        chatId: sessionUser.telegramChatId,
-        botUsername,
-        message: 'Telegram is already connected.'
-      });
     }
 
     await prisma.telegramLinkToken.deleteMany({
@@ -78,16 +96,7 @@ export async function GET() {
       }
     });
 
-    const deepLink = `https://t.me/${botUsername}?start=${token}`;
-
-    return NextResponse.json({
-      isLinked: false,
-      token,
-      botUsername,
-      command: `/start ${token}`,
-      expiresAt: expiresAt.toISOString(),
-      deepLink
-    });
+    return pairingResponse(token, expiresAt, botUsername);
   } catch (error) {
     return NextResponse.json({ error: getErrorMessage(error) || 'Internal Server Error' }, { status: 500 });
   }

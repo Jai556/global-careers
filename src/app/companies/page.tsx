@@ -1,6 +1,6 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { MapPin, Briefcase } from 'lucide-react';
 import { prisma } from '../../lib/prisma';
 import { getResultsPage, jobSearchWhere, RESULTS_PER_PAGE, type JobSearchParams } from '@/lib/jobSearch';
 import { formatDisplayLocation } from '@/lib/jobDisplay';
@@ -8,13 +8,23 @@ import ResultsPagination from '@/components/Filters/ResultsPagination';
 import { SearchProvider } from '@/components/Filters/SearchContext';
 import JobsResultsHeader from '@/components/Filters/JobsResultsHeader';
 import ResultsContainer from '@/components/Filters/ResultsContainer';
+import listStyles from '../jobs/jobs.module.css';
 import styles from './companies.module.css';
 import Filters from '../../components/Filters/Filters';
 import CompanyLogo from '../../components/CompanyLogo/CompanyLogo';
 import TrackCompanyButton from '../../components/Companies/TrackCompanyButton';
-import { inferCompanyWebsiteFromNameOrUrl } from '../../lib/companyLogo';
+import Sky from '@/components/Sky/Sky';
+import { SITE_URL } from '@/lib/siteUrl';
+import { inferCompanyWebsiteFromNameOrUrl, isSharedJobHost } from '../../lib/companyLogo';
 
-function inferCareerBoardUrl(companyWebsite?: string | null, applyUrl?: string | null): string {
+export const metadata: Metadata = {
+  title: 'Companies Hiring Now',
+  description: 'Browse tech companies and startups with open jobs, see where they hire, and track the ones you like.',
+  alternates: { canonical: '/companies' }
+};
+
+/** Always unique to the company, because tracked companies are stored by this address. */
+function inferCareerBoardUrl(companyName: string, companyWebsite?: string | null, applyUrl?: string | null): string {
   if (applyUrl) {
     try {
       const parsed = new URL(applyUrl);
@@ -26,7 +36,7 @@ function inferCareerBoardUrl(companyWebsite?: string | null, applyUrl?: string |
       ) {
         return `https://${host}/${firstSegment}`;
       }
-      if (!companyWebsite) {
+      if (!companyWebsite && !isSharedJobHost(host)) {
         return parsed.origin;
       }
     } catch {
@@ -34,7 +44,7 @@ function inferCareerBoardUrl(companyWebsite?: string | null, applyUrl?: string |
     }
   }
   const cleanSite = (companyWebsite || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
-  return cleanSite ? `https://${cleanSite}` : 'https://globalcareers.local';
+  return cleanSite ? `https://${cleanSite}` : `${SITE_URL}/jobs?company=${encodeURIComponent(companyName)}`;
 }
 
 export default async function CompaniesPage({
@@ -63,7 +73,7 @@ export default async function CompaniesPage({
     return {
       name: group.company_name,
       domain: group._min.company_website,
-      careerBoardUrl: inferCareerBoardUrl(group._min.company_website, group._min.application_url),
+      careerBoardUrl: inferCareerBoardUrl(group.company_name, group._min.company_website, group._min.application_url),
       jobsCount: group._count._all,
       country: displayCountry,
       exampleRole: group._min.job_title
@@ -71,74 +81,65 @@ export default async function CompaniesPage({
   });
 
   return (
-    <Suspense fallback={<div className="container" style={{ padding: '2rem 1rem' }}>Loading companies...</div>}>
+    <Sky title="Companies hiring now">
+    <Suspense fallback={<p>Loading companies…</p>}>
       <SearchProvider>
-        <div className={`container ${styles.pageLayout}`}>
-          <aside className={styles.sidebar}>
+        <div className={listStyles.pageLayout}>
+          <aside className={listStyles.sidebar}>
             <Filters />
           </aside>
 
-          <main className={styles.mainContent}>
+          <div className={listStyles.mainContent}>
             <JobsResultsHeader
               count={companies.length}
-              titleOverride="Companies Hiring Now"
+              titleOverride="All companies, A to Z"
               params={params}
               basePath="/companies"
             />
 
             <ResultsContainer>
               {companies.length === 0 ? (
-                <div className={styles.emptyState}>
-                  <h2>No companies match your criteria</h2>
-                  <p>Try adjusting your filters.</p>
+                <div className={listStyles.emptyState}>
+                  <h2>{page > 1 ? 'There are no more companies' : 'No companies match'}</h2>
+                  {page > 1 ? (
+                    <Link href={{ pathname: '/companies', query: { ...params, page: undefined } }} className={listStyles.clearLink}>
+                      Back to the first page
+                    </Link>
+                  ) : (
+                    <p>Try a shorter keyword or remove a filter.</p>
+                  )}
                 </div>
               ) : (
-                <div className={styles.companyGrid}>
-                  {companies.map(company => (
-                    <div key={company.name} className={styles.companyCard}>
-                      <div className={styles.cardHeader}>
+                <ul className={styles.list}>
+                  {companies.map(company => {
+                    const jobsHref = { pathname: '/jobs', query: { ...params, page: undefined, selected: undefined, company: company.name } };
+                    return (
+                      <li key={company.name} className={styles.company}>
                         <CompanyLogo
                           companyName={company.name}
                           companyWebsite={company.domain || inferCompanyWebsiteFromNameOrUrl(company.name, company.careerBoardUrl)}
-                          applyUrl={company.careerBoardUrl}
-                          size={50}
-                          className={styles.companyLogo}
+                          size={48}
                         />
-                        <h3 className={styles.companyName}>{company.name}</h3>
-                      </div>
-
-                      <div className={styles.cardBody}>
-                        <div className={styles.infoRow}>
-                          <MapPin size={16} className={styles.icon} />
-                          <span>{company.country}</span>
+                        <div className={styles.about}>
+                          <h3><Link href={jobsHref}>{company.name}</Link></h3>
+                          {company.exampleRole && <p>{company.exampleRole}</p>}
+                          <p className={styles.place}>{company.country}</p>
                         </div>
-                        <div className={styles.infoRow}>
-                          <Briefcase size={16} className={styles.icon} />
-                          <span>{company.jobsCount} Open Positions</span>
-                        </div>
-                        <div className={styles.rolesList}>
-                          {company.exampleRole && <span className={styles.roleTag}>{company.exampleRole}</span>}
-                        </div>
-                      </div>
-
-                      <div className={styles.cardFooter}>
-                        <Link href={{ pathname: '/jobs', query: { ...params, page: undefined, selected: undefined, company: company.name } }} className={styles.viewJobsBtn}>
-                          View Jobs
+                        <Link href={jobsHref} className={styles.jobs}>
+                          <strong>{company.jobsCount}</strong> {company.jobsCount === 1 ? 'open job' : 'open jobs'}
                         </Link>
-                        <TrackCompanyButton
-                          companyName={company.name}
-                          careerUrl={company.careerBoardUrl}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                        <TrackCompanyButton companyName={company.name} careerUrl={company.careerBoardUrl} className={styles.track} />
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
               <ResultsPagination path="/companies" params={params} page={page} hasMore={groups.length > RESULTS_PER_PAGE} />
             </ResultsContainer>
-          </main>
+          </div>
         </div>
       </SearchProvider>
     </Suspense>
+    </Sky>
   );
 }

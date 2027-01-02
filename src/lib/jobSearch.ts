@@ -28,7 +28,7 @@ export const SEO_ROLE_LANDINGS: RoleLandingDefinition[] = [
   {
     slug: 'python-backend-engineer',
     title: 'Python Backend Engineer Jobs',
-    description: 'Live Python, Django, FastAPI, and backend engineering roles with clear location eligibility, INR pay estimates, and direct source links.',
+    description: 'Live Python, Django, FastAPI, and backend engineering roles with clear location eligibility, pay shown in your currency, and direct source links.',
     filterParams: { skill: 'Python' }
   },
   {
@@ -58,7 +58,7 @@ export const SEO_ROLE_LANDINGS: RoleLandingDefinition[] = [
   {
     slug: 'software-internships',
     title: 'Software Engineering Internships',
-    description: 'Live software and technical internships with monthly stipend disclosures converted into INR.',
+    description: 'Live software and technical internships with monthly pay shown in your currency where disclosed.',
     filterParams: { experience: 'intern' }
   },
   {
@@ -86,9 +86,15 @@ const intern: Prisma.JobWhereInput = {
     ]))
   ]
 };
+/** Matches a year range only at the start of a word, so "0 years" never finds "10 years". */
+const experienceStartsWith = (value: string) =>
+  [{ startsWith: value }, { contains: ' ' + value }, { contains: '(' + value }].map(match => ({
+    experience_required: { ...match, mode: 'insensitive' as const }
+  }));
 const graduate: Prisma.JobWhereInput = {
   OR: [
-    ...['0 years', '0-1', 'fresher', 'graduate', 'new grad'].map(value => ({
+    ...['0 years', '0-1'].flatMap(experienceStartsWith),
+    ...['fresher', 'graduate', 'new grad'].map(value => ({
       experience_required: { contains: value, mode: 'insensitive' as const }
     })),
     ...['graduate', 'fresher', 'new grad'].map(value => ({
@@ -144,7 +150,8 @@ export function jobSearchWhere(params: JobSearchParams): Prisma.JobWhereInput {
   if (params.experience === 'entry') {
     criteria.push({ OR: [
       graduate,
-      ...['1 year', '0-2', 'entry', 'junior'].map(value => ({
+      ...['1 year', '0-2'].flatMap(experienceStartsWith),
+      ...['entry', 'junior'].map(value => ({
         experience_required: { contains: value, mode: 'insensitive' as const }
       })),
       { job_title: { contains: 'junior', mode: 'insensitive' } }

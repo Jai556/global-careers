@@ -44,10 +44,10 @@ export default function JobSkillGapBanner({ jobSkills, jobDescription }: JobSkil
           marginTop: '1rem',
           padding: '0.8rem 1rem',
           borderRadius: '10px',
-          background: '#eff6ff',
-          border: '1px solid #bfdbfe',
-          fontSize: '0.84rem',
-          color: '#1e3a8a',
+          background: 'var(--accent-soft)',
+          border: '1px solid var(--line)',
+          fontSize: '0.875rem',
+          color: 'var(--link)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -56,7 +56,7 @@ export default function JobSkillGapBanner({ jobSkills, jobDescription }: JobSkil
         }}
       >
         <span>Upload your PDF resume in Dashboard to see exact skill match &amp; missing keywords for this role.</span>
-        <Link href="/dashboard?tab=profile" style={{ color: '#0284c7', fontWeight: 700, textDecoration: 'underline' }}>
+        <Link href="/dashboard?tab=profile" style={{ color: 'var(--link)', fontWeight: 600, textDecoration: 'underline' }}>
           Upload Resume
         </Link>
       </div>
@@ -69,23 +69,23 @@ export default function JobSkillGapBanner({ jobSkills, jobDescription }: JobSkil
         marginTop: '1rem',
         padding: '0.9rem 1rem',
         borderRadius: '10px',
-        background: '#f8fafc',
-        border: '1px solid #cbd5e1'
+        background: 'var(--surface-2)',
+        border: '1px solid var(--line)'
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
-          <Target size={16} color="#0284c7" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 600, fontSize: '0.9375rem', color: 'var(--ink)' }}>
+          <Target size={16} color="var(--link)" />
           Resume Skill Fit
         </div>
         <span
           style={{
-            background: gap.matchPercent >= 65 ? '#dcfce7' : '#fef3c7',
-            color: gap.matchPercent >= 65 ? '#15803d' : '#b45309',
+            background: gap.matchPercent >= 65 ? 'var(--ok-soft)' : 'var(--warn-soft)',
+            color: gap.matchPercent >= 65 ? 'var(--ok)' : 'var(--warn)',
             padding: '0.18rem 0.65rem',
             borderRadius: '14px',
-            fontWeight: 800,
-            fontSize: '0.82rem'
+            fontWeight: 600,
+            fontSize: '0.875rem'
           }}
         >
           {gap.matchPercent}% Skill Match
@@ -94,11 +94,11 @@ export default function JobSkillGapBanner({ jobSkills, jobDescription }: JobSkil
 
       {gap.matchedSkills.length > 0 && (
         <div style={{ marginTop: '0.55rem', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#065f46', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+          <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--ok)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
             <CheckCircle2 size={13} /> Matched:
           </span>
           {gap.matchedSkills.map(sk => (
-            <span key={sk} style={{ fontSize: '0.75rem', background: '#ecfdf5', color: '#065f46', padding: '0.12rem 0.5rem', borderRadius: '12px', fontWeight: 600 }}>
+            <span key={sk} style={{ fontSize: '0.8125rem', background: 'var(--ok-soft)', color: 'var(--ok)', padding: '0.12rem 0.5rem', borderRadius: '12px', fontWeight: 600 }}>
               {sk}
             </span>
           ))}
@@ -107,11 +107,11 @@ export default function JobSkillGapBanner({ jobSkills, jobDescription }: JobSkil
 
       {gap.missingSkills.length > 0 && (
         <div style={{ marginTop: '0.45rem', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#b45309', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+          <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--warn)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
             <AlertTriangle size={13} /> Missing / Brush Up:
           </span>
           {gap.missingSkills.map(sk => (
-            <span key={sk} style={{ fontSize: '0.75rem', background: '#fffbeb', color: '#92400e', padding: '0.12rem 0.5rem', borderRadius: '12px', fontWeight: 600 }}>
+            <span key={sk} style={{ fontSize: '0.8125rem', background: 'var(--warn-soft)', color: 'var(--warn)', padding: '0.12rem 0.5rem', borderRadius: '12px', fontWeight: 600 }}>
               {sk}
             </span>
           ))}

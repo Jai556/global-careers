@@ -1,25 +1,48 @@
+import { cache } from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { ArrowLeft, MapPin, Briefcase, GraduationCap, Clock, CheckCircle2, Globe2, AlertTriangle } from 'lucide-react';
-import { formatDisclosedCompensation } from '@/lib/compensation';
+import { ArrowLeft, MapPin, AlertTriangle } from 'lucide-react';
 import { daysSince } from '@/lib/dateUtils';
 import {
   assessJobLocationTrust,
   decodeSourceMarkupToText,
+  formatDisplayLocation,
   formatUtcShortDate,
   structureJobDescription
 } from '@/lib/jobDisplay';
 import { getRequestCurrencyContext } from '@/lib/currencyServer';
 import CurrencySync from '@/components/Currency/CurrencySync';
-import { JobDetailHighlightPay, JobDetailScanPaySubtext } from '@/components/Compensation/CompensationDisplay';
+import { JobDetailHighlightPay } from '@/components/Compensation/CompensationDisplay';
 import { prisma } from '../../../lib/prisma';
+import Sky from '@/components/Sky/Sky';
 import styles from './job-detail.module.css';
 import ViewTracker from '../../../components/ViewTracker/ViewTracker';
 import AIBot from '../../../components/AIBot/AIBot';
 import JobDetailActions from '../../../components/JobDetailActions/JobDetailActions';
 import CompanyLogo from '../../../components/CompanyLogo/CompanyLogo';
 import JobSkillGapBanner from '../../../components/Readiness/JobSkillGapBanner';
+
+/** Shared by the page and its metadata, so the job is read once per request. */
+const getJob = cache((job_id: string) => prisma.job.findUnique({ where: { job_id } }));
+
+export async function generateMetadata({ params }: { params: Promise<{ job_id: string }> }): Promise<Metadata> {
+  const { job_id } = await params;
+  const job = await getJob(job_id);
+  if (!job) return { title: 'Job not found', robots: { index: false } };
+
+  const title = `${job.job_title} at ${job.company_name}`;
+  const description = `${title}. ${formatDisplayLocation(job)}. See pay, requirements and the original listing.`;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/jobs/${encodeURIComponent(job_id)}` },
+    openGraph: { title, description },
+    twitter: { card: 'summary_large_image', title, description },
+    robots: { index: !job.is_expired, follow: true }
+  };
+}
 
 export default async function JobDetailPage({
   params
@@ -31,9 +54,7 @@ export default async function JobDetailPage({
 
   const [{ currency, ratesToInr }, jobRaw] = await Promise.all([
     getRequestCurrencyContext(),
-    prisma.job.findUnique({
-      where: { job_id }
-    })
+    getJob(job_id)
   ]);
 
   if (!jobRaw) {
@@ -47,7 +68,6 @@ export default async function JobDetailPage({
     lastSeenAt: jobRaw.lastSeenAt?.toISOString() || null
   };
 
-  const { formattedSalary, periodLabel: period } = formatDisclosedCompensation(job, currency, ratesToInr);
   const stale = daysSince(jobRaw.last_checked) >= 2;
   const postedDate = formatUtcShortDate(job.posted_date);
   const verifiedDate = formatUtcShortDate(job.last_checked);
@@ -56,221 +76,132 @@ export default async function JobDetailPage({
   const sections = structureJobDescription(job.job_description);
   const preservedSourceText = decodeSourceMarkupToText(job.job_description);
 
+  const facts = [
+    ['Experience', job.experience_required === 'Experience Required' ? 'Not stated' : job.experience_required],
+    ['Education', job.education_required],
+    ['Job type', job.job_type.replace('-', ' ')],
+    ['Work model', locationTrust.workMode.label],
+    ['Eligibility', locationTrust.trustBadge],
+    ['Visa sponsorship', job.visa_sponsorship ? 'Mentioned in the listing' : 'Not stated'],
+    ['Source', job.source_name],
+    ['Status', job.is_expired ? 'Closed' : stale ? 'Check with the employer' : 'Active on last check'],
+    ['Posted', postedDate],
+    ['Last seen', verifiedDate]
+  ].filter(([, value]) => Boolean(value));
+  const note = locationTrust.eligibilityNote || locationTrust.workMode.conflictNote;
+
   return (
-    <div className={`container ${styles.detailContainer}`}>
+    <Sky
+      above={
+        <Link href="/jobs" className={styles.backLink}>
+          <ArrowLeft size={17} /> All jobs
+        </Link>
+      }
+      title={job.job_title}
+      intro={
+        <>
+          <div className={styles.companyRow}>
+            <CompanyLogo
+              companyName={job.company_name}
+              companyWebsite={job.company_website}
+              applyUrl={job.application_url}
+              storedLogoUrl={job.company_logo_url}
+              size={30}
+            />
+            <strong>{job.company_name}</strong>
+            <span className={styles.location}>
+              <MapPin size={17} aria-hidden="true" /> {locationTrust.displayLocation}
+            </span>
+          </div>
+          <JobDetailHighlightPay job={job} displayCurrency={currency} ratesToInr={ratesToInr} styles={styles} />
+          {job.is_expired ? (
+            <p className={styles.closed}>This listing has closed. <Link href="/jobs">Browse open jobs</Link></p>
+          ) : (
+            <JobDetailActions
+              jobId={job.job_id}
+              companyName={job.company_name}
+              companyWebsite={job.company_website}
+              jobTitle={job.job_title}
+              applicationUrl={job.application_url}
+              sourceName={job.source_name}
+            />
+          )}
+        </>
+      }
+    >
       <CurrencySync initialCurrency={currency} ratesToInr={ratesToInr} />
       <ViewTracker job={job} />
-      <AIBot job={job} />
-      <Link href="/jobs" className={styles.backLink}>
-        <ArrowLeft size={16} /> Back to Search
-      </Link>
 
       <div className={styles.contentGrid}>
         <div className={styles.mainColumn}>
-          <div className={styles.headerCard}>
-            <h1 className={styles.jobTitle}>{job.job_title}</h1>
-
-            <div className={styles.companyRow}>
-              <CompanyLogo
-                companyName={job.company_name}
-                companyWebsite={job.company_website}
-                applyUrl={job.application_url}
-                storedLogoUrl={job.company_logo_url}
-                size={28}
-                className={styles.companyLogo}
-              />
-              <span className={styles.companyName}>{job.company_name}</span>
+          {note && (
+            <div className={styles.eligibilityAlert} role="note">
+              <AlertTriangle size={17} className={styles.eligibilityAlertIcon} />
+              <p>
+                <strong>{locationTrust.eligibilityNote ? 'Who can apply' : 'Check the work model'}:</strong> {note}
+              </p>
             </div>
+          )}
 
-            <div className={styles.locationRow}>
-              <MapPin size={18} className={styles.icon} />
-              <span>{locationTrust.displayLocation}</span>
-              <span className={styles.dot}>•</span>
-              <span className={styles.remoteStatus}>{locationTrust.workMode.label}</span>
-            </div>
-
-            {(locationTrust.isWorldwideClaimedButRestricted || locationTrust.eligibilityNote || locationTrust.workMode.conflictNote) && (
-              <div className={styles.eligibilityAlert} role="note">
-                <AlertTriangle size={16} className={styles.eligibilityAlertIcon} />
-                <div>
-                  <strong>{locationTrust.workMode.conflictNote ? 'Source metadata check' : locationTrust.trustBadge}:</strong>{' '}
-                  {locationTrust.eligibilityNote || locationTrust.workMode.conflictNote || 'Verify geographic work-authorization limits on the source page before applying.'}
-                </div>
-              </div>
+          <div className={styles.descriptionText}>
+            {sections.length > 0 ? (
+              sections.map((section, idx) => (
+                <section key={`${section.heading || 'intro'}-${idx}`}>
+                  {section.heading && <h2>{section.heading}</h2>}
+                  {section.paragraphs.map((para, pIdx) => (
+                    <p key={pIdx}>{para}</p>
+                  ))}
+                  {section.bullets.length > 0 && (
+                    <ul>
+                      {section.bullets.map((bullet, bIdx) => (
+                        <li key={bIdx}>{bullet}</li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              ))
+            ) : (
+              <p>The source did not include a description. Open the original listing for the full details.</p>
             )}
 
-            <div className={styles.scanSummaryGrid} aria-label="Quick role highlights">
-              <div className={styles.scanCard}>
-                <span className={styles.scanCardLabel}>Location &amp; Eligibility</span>
-                <span className={styles.scanCardValue}>{locationTrust.displayLocation}</span>
-                <span className={styles.scanCardSub}>{locationTrust.trustBadge}</span>
-              </div>
-              <div className={styles.scanCard}>
-                <span className={styles.scanCardLabel}>Compensation</span>
-                <span className={styles.scanCardValue}>
-                  {formattedSalary || 'Pay undisclosed'}
-                  {period && formattedSalary ? ` / ${period}` : ''}
-                </span>
-                <span className={styles.scanCardSub}>
-                  <JobDetailScanPaySubtext job={job} displayCurrency={currency} ratesToInr={ratesToInr} />
-                </span>
-              </div>
-              <div className={styles.scanCard}>
-                <span className={styles.scanCardLabel}>Requirements Snapshot</span>
-                <span className={styles.scanCardValue}>{job.experience_required}</span>
-                <span className={styles.scanCardSub}>
-                  {job.job_type.replace('-', ' ')} · {job.visa_sponsorship ? 'Visa sponsorship noted' : 'Visa policy not stated'}
-                </span>
-              </div>
-            </div>
-
-            <JobDetailHighlightPay
-              job={job}
-              displayCurrency={currency}
-              ratesToInr={ratesToInr}
-              styles={styles}
-            />
-
-            <div className={styles.applyWrapper}>
-              {job.is_expired ? (
-                <p>This listing has closed. <Link href="/jobs">Browse open jobs</Link>.</p>
-              ) : (
-                <>
-                  <JobDetailActions
-                    jobId={job.job_id}
-                    companyName={job.company_name}
-                    companyWebsite={job.company_website}
-                    jobTitle={job.job_title}
-                    applicationUrl={job.application_url}
-                    sourceName={job.source_name}
-                    applyButtonClassName={styles.applyButton}
-                  />
-                  <span className={styles.sourceText}>
-                    Clicking Apply opens the external application page hosted by {job.source_name} in a new browser tab. Or click Save Job to bookmark it in your Dashboard.
-                  </span>
-                </>
-              )}
-            </div>
+            {preservedSourceText && (
+              <details className={styles.rawSourceDetails}>
+                <summary>Show the original text</summary>
+                <pre>{preservedSourceText}</pre>
+              </details>
+            )}
           </div>
+        </div>
 
-          <div className={styles.detailsCard}>
-            <h2 className={styles.sectionTitle}>Requirements &amp; Role Details</h2>
-            <div className={styles.descriptionText}>
-              {sections.length > 0 ? (
-                sections.map((section, idx) => (
-                  <section key={`${section.heading || 'intro'}-${idx}`} className={styles.descriptionSection}>
-                    {section.heading && <h3 className={styles.descHeading}>{section.heading}</h3>}
-                    {section.paragraphs.map((para, pIdx) => (
-                      <p key={pIdx} className={styles.descParagraph}>{para}</p>
-                    ))}
-                    {section.bullets.length > 0 && (
-                      <ul className={styles.descBulletList}>
-                        {section.bullets.map((bullet, bIdx) => (
-                          <li key={bIdx}>{bullet}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
-                ))
-              ) : (
-                <p>{job.job_description}</p>
-              )}
+        <aside className={styles.sideColumn}>
+          <AIBot job={job} />
 
-              {preservedSourceText && (
-                <details className={styles.rawSourceDetails}>
-                  <summary className={styles.rawSourceSummary}>View preserved full source text</summary>
-                  <pre className={styles.rawSourcePre}>{preservedSourceText}</pre>
-                </details>
-              )}
-            </div>
-
-            <h2 className={styles.sectionTitle}>Extracted Skills &amp; Stack</h2>
-            <div className={styles.skillsList}>
-              {job.skills.map(skill => (
-                <span key={skill} className={styles.skillTag}>{skill}</span>
+          <section className={styles.infoCard}>
+            <h2>At a glance</h2>
+            <dl className={styles.facts}>
+              {facts.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
               ))}
-            </div>
-            <JobSkillGapBanner jobSkills={job.skills} jobDescription={job.job_description} />
-          </div>
-        </div>
+            </dl>
+            {job.source_name === 'Remotive' && <p className={styles.delay}>Remotive data can be up to 24 hours old.</p>}
+          </section>
 
-        <div className={styles.sideColumn}>
-          <div className={styles.infoCard}>
-            <h3 className={styles.infoCardTitle}>Job Overview</h3>
-
-            <div className={styles.infoItem}>
-              <Briefcase size={18} className={styles.infoIcon} />
-              <div>
-                <span className={styles.infoLabel}>Experience</span>
-                <span className={styles.infoValue}>{job.experience_required}</span>
+          {job.skills.length > 0 && (
+            <section className={styles.infoCard}>
+              <h2>Skills</h2>
+              <div className={styles.skillsList}>
+                {job.skills.map(skill => (
+                  <Link key={skill} href={`/jobs?skill=${encodeURIComponent(skill)}`} className={styles.skillTag}>{skill}</Link>
+                ))}
               </div>
-            </div>
-
-            <div className={styles.infoItem}>
-              <GraduationCap size={18} className={styles.infoIcon} />
-              <div>
-                <span className={styles.infoLabel}>Education</span>
-                <span className={styles.infoValue}>{job.education_required}</span>
-              </div>
-            </div>
-
-            <div className={styles.infoItem}>
-              <Clock size={18} className={styles.infoIcon} />
-              <div>
-                <span className={styles.infoLabel}>Job Type</span>
-                <span className={styles.infoValue}>{job.job_type.replace('-', ' ')}</span>
-              </div>
-            </div>
-
-            {job.visa_sponsorship && (
-              <div className={styles.infoItem}>
-                <Globe2 size={18} className={styles.infoIconWarning} />
-                <div>
-                  <span className={styles.infoLabel}>Visa Sponsorship</span>
-                  <span className={styles.infoValueWarning}>Mentioned in source</span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className={styles.infoCard}>
-            <h3 className={styles.infoCardTitle}>Source Verification</h3>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '0.9rem', color: 'var(--color-text)' }}>
-              <li style={{ marginBottom: '0.5rem' }}><strong>Source:</strong> {job.source_name}</li>
-              <li style={{ marginBottom: '0.5rem' }}><strong>Status:</strong> {job.is_expired ? 'Closed' : stale ? 'Check with the employer' : 'Active on last check'}</li>
-              <li style={{ marginBottom: '0.5rem' }}><strong>Source posted (UTC):</strong> {postedDate}</li>
-              <li style={{ marginBottom: '0.5rem' }}><strong>Last seen on source (UTC):</strong> {verifiedDate}</li>
-              {job.source_name === 'Remotive' && (
-                <li style={{ marginTop: '0.75rem' }}>
-                  <span style={{ color: '#d97706', fontSize: '0.85rem', display: 'block', backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: '0.5rem', borderRadius: '4px' }}>
-                    <strong>Disclaimer:</strong> Data may be delayed by up to 24 hours.
-                  </span>
-                </li>
-              )}
-            </ul>
-            {!job.is_expired && (
-              <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
-                <a href={job.application_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.85rem', color: 'var(--color-primary)', textDecoration: 'underline' }}>
-                  Open original listing on {job.source_name} (new tab)
-                </a>
-              </div>
-            )}
-          </div>
-
-          <div className={styles.metaCard}>
-            <div className={styles.metaItem}>
-              <span className={styles.metaLabel}>Source posted (UTC)</span>
-              <span className={styles.metaValue}>{postedDate}</span>
-            </div>
-            <div className={styles.metaItem}>
-              <span className={styles.metaLabel}>Last seen on source (UTC)</span>
-              <span className={styles.metaValueVerified}>
-                <CheckCircle2 size={14} /> {verifiedDate}
-              </span>
-            </div>
-          </div>
-        </div>
+              <JobSkillGapBanner jobSkills={job.skills} jobDescription={job.job_description} />
+            </section>
+          )}
+        </aside>
       </div>
-    </div>
+    </Sky>
   );
 }

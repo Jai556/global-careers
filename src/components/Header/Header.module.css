@@ -1,16 +1,15 @@
 .header {
-  background-color: var(--color-white);
-  border-bottom: 1px solid var(--color-border);
+  background-color: #03060fd9;
+  backdrop-filter: blur(14px);
   position: sticky;
   top: 0;
   z-index: 100;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.02);
 }
 
 .container {
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 0 1.5rem;
+  padding: 0 max(5vw, 18px);
   height: 70px;
   display: flex;
   justify-content: space-between;
@@ -52,6 +51,10 @@
   transition: color 0.2s ease;
 }
 
+.navLink[aria-current='page'] {
+  color: var(--warm);
+}
+
 .navLink:hover {
   color: var(--color-primary);
 }
@@ -82,10 +85,10 @@
   position: absolute;
   top: calc(100% + 0.5rem);
   right: 0;
-  background-color: var(--color-white);
+  background-color: var(--surface);
   border: 1px solid var(--color-border);
   border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+  box-shadow: 0 18px 50px #00000099;
   min-width: 215px;
   max-width: calc(100vw - 1.25rem);
   overflow: hidden;
@@ -96,7 +99,7 @@
 
 .dropdownUserHeader {
   padding: 0.65rem 1rem;
-  background: #f8fafc;
+  background: var(--surface-2);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -104,7 +107,7 @@
   display: block;
   font-size: 0.78rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--ink-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -133,12 +136,12 @@
 }
 
 .dropdownSignOut {
-  color: #dc2626;
+  color: var(--bad);
 }
 
 .dropdownSignOut:hover {
-  background-color: #fef2f2;
-  color: #b91c1c;
+  background-color: var(--bad-soft);
+  color: var(--bad);
 }
 
 .authGroup {
@@ -152,13 +155,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   padding: 0.35rem 0.75rem;
   border-radius: 20px;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #0284c7;
+  color: var(--link);
   text-decoration: none;
   transition: all 0.2s ease;
   min-width: 0;
@@ -171,8 +174,8 @@
 }
 
 .userBadge:hover {
-  background: #e0f2fe;
-  border-color: #bae6fd;
+  background: var(--accent-soft);
+  border-color: var(--line);
 }
 
 .signInBtn {
@@ -180,13 +183,13 @@
 }
 
 .signOutBtn {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 20px;
   padding: 0.35rem 0.7rem;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--ink-3);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -197,9 +200,9 @@
 }
 
 .signOutBtn:hover {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #dc2626;
+  background: var(--bad-soft);
+  border-color: var(--bad-line);
+  color: var(--bad);
 }
 
 .authCompact {
@@ -207,9 +210,9 @@
 }
 
 .currencySelect {
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
-  color: #0f172a;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
   border-radius: 16px;
   padding: 0.32rem 0.55rem;
   font-size: 0.8rem;
@@ -220,15 +223,11 @@
 }
 
 .currencySelect:hover {
-  border-color: #0284c7;
-  background: #f0f9ff;
+  border-color: var(--link);
+  background: var(--accent-soft);
 }
 
 @media (max-width: 960px) {
-  .container {
-    padding: 0 1rem;
-  }
-
   .nav {
     gap: 0.85rem;
   }
@@ -237,7 +236,7 @@
 @media (max-width: 768px) {
   .container {
     height: 58px;
-    padding: 0 0.6rem;
+    padding: 0 14px;
     gap: 0.3rem;
   }
 
@@ -344,84 +343,7 @@
 
 .dropdownNote {
   padding: 0.25rem 1rem 0.65rem;
-  color: #64748b;
+  color: var(--ink-3);
   font-size: 0.72rem;
   line-height: 1.35;
-}
-
-/* Night version, used over the globe on the home page. */
-.home {
-  --color-primary: #ffffff;
-  --color-accent: #8fb6ff;
-  --color-text-secondary: #d5e0fa;
-  --color-border: #8fb6ff33;
-  --color-background-alt: #ffffff14;
-  border-bottom-color: transparent;
-  background-color: #03060fd9;
-  box-shadow: none;
-  font-family: var(--font-orbit), var(--font-family-sans);
-  backdrop-filter: blur(14px);
-}
-
-.home .container {
-  max-width: 1400px;
-  padding-inline: max(5vw, 18px);
-}
-
-.home .currencySelect,
-.home .userBadge,
-.home .signOutBtn {
-  border-color: #8fb6ff59;
-  background: #0b1836;
-  color: #ffffff;
-  font-family: inherit;
-}
-
-.home .currencySelect {
-  color-scheme: dark;
-}
-
-.home .currencySelect:hover,
-.home .userBadge:hover,
-.home .signOutBtn:hover {
-  border-color: #ffc48f;
-}
-
-.home .dropdownMenu {
-  background-color: #0b1836;
-}
-
-.home .dropdownUserHeader {
-  background: #122350;
-}
-
-.home .dropdownUserEmail,
-.home .dropdownNote {
-  color: #c3d3f5;
-}
-
-.home .dropdownItem {
-  font-family: inherit;
-}
-
-.home .dropdownSignOut {
-  color: #ffa8a0;
-}
-
-.home .dropdownSignOut:hover {
-  background-color: #ffffff14;
-  color: #ffc9c4;
-}
-
-.home a:focus-visible,
-.home button:focus-visible,
-.home select:focus-visible {
-  outline: 2px solid #ffc48f;
-  outline-offset: 3px;
-}
-
-@media (max-width: 768px) {
-  .home .container {
-    padding-inline: 14px;
-  }
 }

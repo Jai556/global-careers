@@ -124,18 +124,18 @@ export default function ResumeRecommendationsPanel({
         marginTop: '1.75rem',
         padding: '1.15rem',
         borderRadius: '12px',
-        background: '#f8fafc',
-        border: '1px solid #cbd5e1'
+        background: 'var(--surface-2)',
+        border: '1px solid var(--line)'
       }}
     >
       {/* Header + Action Buttons */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div style={{ flex: '1 1 260px' }}>
-          <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <Sparkles size={17} color="#0284c7" />
+          <h4 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Sparkles size={17} color="var(--link)" />
             Suitable Jobs &amp; Resume Suitability
           </h4>
-          <p style={{ margin: '0.3rem 0 0', fontSize: '0.82rem', color: '#475569', lineHeight: 1.45 }}>
+          <p style={{ margin: '0.3rem 0 0', fontSize: '0.875rem', color: 'var(--ink-2)', lineHeight: 1.45 }}>
             Choose whether to match strictly with your selected choices only, combine your choices with resume skills, or browse broader resume-based tracks separately.
           </p>
         </div>
@@ -144,7 +144,7 @@ export default function ResumeRecommendationsPanel({
           <button
             type="button"
             className={styles.secondaryBtn}
-            style={{ padding: '0.42rem 0.85rem', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+            style={{ padding: '0.42rem 0.85rem', fontSize: '0.875rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
             disabled={analyzing}
             onClick={onRefreshMatches}
           >
@@ -156,7 +156,7 @@ export default function ResumeRecommendationsPanel({
             <button
               type="button"
               className={styles.secondaryBtn}
-              style={{ padding: '0.42rem 0.85rem', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+              style={{ padding: '0.42rem 0.85rem', fontSize: '0.875rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
               disabled={analyzing}
               onClick={onAnalyzeResumeSuggestions}
             >
@@ -211,16 +211,16 @@ export default function ResumeRecommendationsPanel({
                 textAlign: 'left',
                 padding: '0.65rem 0.8rem',
                 borderRadius: '10px',
-                border: active ? '2px solid #0284c7' : '1px solid #cbd5e1',
-                background: active ? '#e0f2fe' : disabled ? '#f1f5f9' : '#ffffff',
-                color: disabled ? '#94a3b8' : '#0f172a',
+                border: active ? '2px solid var(--link)' : '1px solid var(--line)',
+                background: active ? 'var(--accent-soft)' : disabled ? 'var(--surface-2)' : 'var(--surface)',
+                color: disabled ? 'var(--ink-3)' : 'var(--ink)',
                 cursor: disabled ? 'not-allowed' : 'pointer'
               }}
             >
-              <div style={{ fontSize: '0.84rem', fontWeight: 700, color: active ? '#0369a1' : 'inherit' }}>
+              <div style={{ fontSize: '0.875rem', fontWeight: 600, color: active ? 'var(--link)' : 'inherit' }}>
                 {opt.title}
               </div>
-              <div style={{ fontSize: '0.75rem', color: disabled ? '#94a3b8' : '#475569', marginTop: '0.2rem', lineHeight: 1.35 }}>
+              <div style={{ fontSize: '0.8125rem', color: disabled ? 'var(--ink-3)' : 'var(--ink-2)', marginTop: '0.2rem', lineHeight: 1.35 }}>
                 {disabled ? 'Upload or paste resume text above to enable.' : opt.desc}
               </div>
             </button>
@@ -234,19 +234,19 @@ export default function ResumeRecommendationsPanel({
         style={{
           marginTop: '0.85rem',
           padding: '0.65rem 0.85rem',
-          borderRadius: '8px',
-          background: '#ffffff',
-          border: '1px solid #e2e8f0',
-          fontSize: '0.78rem',
-          color: '#334155',
+          borderRadius: '10px',
+          background: 'var(--surface)',
+          border: '1px solid var(--line)',
+          fontSize: '0.8125rem',
+          color: 'var(--ink-2)',
           display: 'flex',
           flexWrap: 'wrap',
           gap: '0.45rem 0.9rem',
           alignItems: 'center'
         }}
       >
-        <span style={{ fontWeight: 700, color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-          <SlidersHorizontal size={13} color="#0284c7" /> Active Criteria:
+        <span style={{ fontWeight: 600, color: 'var(--ink)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+          <SlidersHorizontal size={13} color="var(--link)" /> Active Criteria:
         </span>
         {matchingMode === 'resume_only' ? (
           <span>Broad resume discovery (city &amp; work-mode filters relaxed intentionally)</span>
@@ -288,9 +288,9 @@ export default function ResumeRecommendationsPanel({
             style={{
               border: 'none',
               background: 'transparent',
-              color: '#0284c7',
-              fontWeight: 700,
-              fontSize: '0.77rem',
+              color: 'var(--link)',
+              fontWeight: 600,
+              fontSize: '0.8125rem',
               textDecoration: 'underline',
               cursor: 'pointer',
               padding: 0
@@ -309,20 +309,20 @@ export default function ResumeRecommendationsPanel({
             marginTop: '0.95rem',
             padding: '0.95rem',
             borderRadius: '10px',
-            background: '#eff6ff',
-            border: '1px solid #93c5fd'
+            background: 'var(--accent-soft)',
+            border: '1px solid var(--link)'
           }}
         >
-          <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#1e3a8a' }}>
+          <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: 'var(--link)' }}>
             Resume Suggestions Ready for Review (Your manual choices were preserved)
           </div>
-          <p style={{ margin: '0.25rem 0 0.7rem', fontSize: '0.8rem', color: '#1e40af' }}>
+          <p style={{ margin: '0.25rem 0 0.7rem', fontSize: '0.875rem', color: 'var(--link)' }}>
             Select any suggestions you want to adopt. Nothing changes until you confirm below.
           </p>
 
           <div style={{ display: 'grid', gap: '0.5rem' }}>
             {levelDiffers && (
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', background: '#ffffff', padding: '0.55rem 0.7rem', borderRadius: '8px', border: '1px solid #bfdbfe', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.875rem', background: 'var(--surface)', padding: '0.55rem 0.7rem', borderRadius: '10px', border: '1px solid var(--line)', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={suggestionSelection.experienceLevel}
@@ -335,7 +335,7 @@ export default function ResumeRecommendationsPanel({
             )}
 
             {rolesDiffer && (
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', background: '#ffffff', padding: '0.55rem 0.7rem', borderRadius: '8px', border: '1px solid #bfdbfe', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.875rem', background: 'var(--surface)', padding: '0.55rem 0.7rem', borderRadius: '10px', border: '1px solid var(--line)', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={suggestionSelection.targetRoles}
@@ -348,7 +348,7 @@ export default function ResumeRecommendationsPanel({
             )}
 
             {citiesDiffer && (
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', background: '#ffffff', padding: '0.55rem 0.7rem', borderRadius: '8px', border: '1px solid #bfdbfe', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.875rem', background: 'var(--surface)', padding: '0.55rem 0.7rem', borderRadius: '10px', border: '1px solid var(--line)', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={suggestionSelection.preferredCities}
@@ -361,7 +361,7 @@ export default function ResumeRecommendationsPanel({
             )}
 
             {modesDiffer && (
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', background: '#ffffff', padding: '0.55rem 0.7rem', borderRadius: '8px', border: '1px solid #bfdbfe', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.875rem', background: 'var(--surface)', padding: '0.55rem 0.7rem', borderRadius: '10px', border: '1px solid var(--line)', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={suggestionSelection.workModes}
@@ -378,7 +378,7 @@ export default function ResumeRecommendationsPanel({
             <button
               type="button"
               className={styles.primaryBtn}
-              style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem' }}
+              style={{ padding: '0.45rem 0.9rem', fontSize: '0.875rem' }}
               onClick={onApplySelectedSuggestions}
             >
               Apply Selected Suggestions &amp; Refresh
@@ -386,7 +386,7 @@ export default function ResumeRecommendationsPanel({
             <button
               type="button"
               className={styles.secondaryBtn}
-              style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem' }}
+              style={{ padding: '0.45rem 0.9rem', fontSize: '0.875rem' }}
               onClick={onDismissSuggestions}
             >
               Keep My Current Choices
@@ -397,7 +397,7 @@ export default function ResumeRecommendationsPanel({
 
       {/* Optional Resume Summary when available and not in Preferences Only mode */}
       {aiRecommendation && matchingMode !== 'preferences_only' && (
-        <p style={{ margin: '0.8rem 0 0', fontSize: '0.82rem', color: '#334155', lineHeight: 1.45 }}>
+        <p style={{ margin: '0.8rem 0 0', fontSize: '0.875rem', color: 'var(--ink-2)', lineHeight: 1.45 }}>
           {aiRecommendation.summary} <strong>Notes:</strong> {aiRecommendation.suitabilityAdvice}
         </p>
       )}
@@ -410,11 +410,11 @@ export default function ResumeRecommendationsPanel({
           style={{
             marginTop: '0.9rem',
             padding: '0.85rem 1rem',
-            borderRadius: '8px',
-            background: '#ffffff',
-            border: '1px solid #bae6fd',
-            color: '#0369a1',
-            fontSize: '0.85rem',
+            borderRadius: '10px',
+            background: 'var(--surface)',
+            border: '1px solid var(--line)',
+            color: 'var(--link)',
+            fontSize: '0.875rem',
             fontWeight: 600,
             display: 'flex',
             alignItems: 'center',
@@ -432,11 +432,11 @@ export default function ResumeRecommendationsPanel({
           style={{
             marginTop: '0.9rem',
             padding: '0.85rem 1rem',
-            borderRadius: '8px',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
-            color: '#991b1b',
-            fontSize: '0.84rem',
+            borderRadius: '10px',
+            background: 'var(--bad-soft)',
+            border: '1px solid var(--bad-line)',
+            color: 'var(--bad)',
+            fontSize: '0.875rem',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -448,7 +448,7 @@ export default function ResumeRecommendationsPanel({
           <button
             type="button"
             className={styles.secondaryBtn}
-            style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
+            style={{ padding: '0.35rem 0.75rem', fontSize: '0.8125rem' }}
             onClick={onRefreshMatches}
           >
             Retry Search
@@ -464,14 +464,14 @@ export default function ResumeRecommendationsPanel({
             marginTop: '1rem',
             padding: '1.15rem',
             borderRadius: '10px',
-            background: '#ffffff',
-            border: '1px dashed #94a3b8'
+            background: 'var(--surface)',
+            border: '1px dashed #8fb6ff59'
           }}
         >
-          <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#0f172a' }}>
+          <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: 'var(--ink)' }}>
             No active openings match your current selections
           </div>
-          <p style={{ margin: '0.35rem 0 0.7rem', fontSize: '0.82rem', color: '#475569', lineHeight: 1.45 }}>
+          <p style={{ margin: '0.35rem 0 0.7rem', fontSize: '0.875rem', color: 'var(--ink-2)', lineHeight: 1.45 }}>
             {diagnostics ? (
               <>
                 Checked {diagnostics.totalScanned} active roles without widening outside your selections:
@@ -491,7 +491,7 @@ export default function ResumeRecommendationsPanel({
               <button
                 type="button"
                 className={styles.secondaryBtn}
-                style={{ padding: '0.4rem 0.75rem', fontSize: '0.79rem' }}
+                style={{ padding: '0.4rem 0.75rem', fontSize: '0.8125rem' }}
                 onClick={() => onToggleBroaden('ignoreLocation')}
               >
                 Broaden Search Across All Locations
@@ -501,7 +501,7 @@ export default function ResumeRecommendationsPanel({
               <button
                 type="button"
                 className={styles.secondaryBtn}
-                style={{ padding: '0.4rem 0.75rem', fontSize: '0.79rem' }}
+                style={{ padding: '0.4rem 0.75rem', fontSize: '0.8125rem' }}
                 onClick={() => onToggleBroaden('ignoreSeniority')}
               >
                 Include Other Experience Levels
@@ -511,7 +511,7 @@ export default function ResumeRecommendationsPanel({
               <button
                 type="button"
                 className={styles.secondaryBtn}
-                style={{ padding: '0.4rem 0.75rem', fontSize: '0.79rem' }}
+                style={{ padding: '0.4rem 0.75rem', fontSize: '0.8125rem' }}
                 onClick={() => onToggleBroaden('ignoreWorkMode')}
               >
                 Include All Work Modes
@@ -521,7 +521,7 @@ export default function ResumeRecommendationsPanel({
               <button
                 type="button"
                 className={styles.secondaryBtn}
-                style={{ padding: '0.4rem 0.75rem', fontSize: '0.79rem' }}
+                style={{ padding: '0.4rem 0.75rem', fontSize: '0.8125rem' }}
                 onClick={() => onToggleBroaden('ignoreRoles')}
               >
                 Include Adjacent Role Titles
@@ -534,17 +534,17 @@ export default function ResumeRecommendationsPanel({
       {/* Ranked Job Cards with Matched / Gaps / Unknowns Breakdown */}
       {!analyzing && recommendedJobs.length > 0 && (
         <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
+          <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--ink)' }}>
             Matching Openings ({recommendedJobs.length})
           </div>
 
           {recommendedJobs.slice(0, 8).map(job => {
             const tierColors =
               job.fitTier === 'Strong Alignment'
-                ? { bg: '#dcfce7', text: '#15803d', border: '#86efac' }
+                ? { bg: 'var(--ok-soft)', text: 'var(--ok)', border: 'var(--ok-line)' }
                 : job.fitTier === 'Moderate Alignment'
-                ? { bg: '#e0f2fe', text: '#0369a1', border: '#7dd3fc' }
-                : { bg: '#fef3c7', text: '#92400e', border: '#fde68a' };
+                ? { bg: 'var(--accent-soft)', text: 'var(--link)', border: 'var(--link)' }
+                : { bg: 'var(--warn-soft)', text: 'var(--warn)', border: 'var(--warn-line)' };
 
             return (
               <div
@@ -555,28 +555,28 @@ export default function ResumeRecommendationsPanel({
               >
                 <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <div style={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#0f172a', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
-                      <Link href={`/jobs/${job.job_id}`} style={{ color: 'inherit', textDecoration: 'underline' }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: 'var(--ink)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
+                      <Link href={`/jobs/${encodeURIComponent(job.job_id)}`} style={{ color: 'inherit', textDecoration: 'underline' }}>
                         {job.job_title}
                       </Link>
                       <span
                         style={{
-                          fontSize: '0.74rem',
+                          fontSize: '0.8125rem',
                           background: tierColors.bg,
                           color: tierColors.text,
                           border: `1px solid ${tierColors.border}`,
                           padding: '0.12rem 0.5rem',
                           borderRadius: '12px',
-                          fontWeight: 700
+                          fontWeight: 600
                         }}
                       >
                         {job.scoreLabel} · {job.fitTier}
                       </span>
                       <span
                         style={{
-                          fontSize: '0.72rem',
-                          background: '#f1f5f9',
-                          color: '#475569',
+                          fontSize: '0.8125rem',
+                          background: 'var(--surface-2)',
+                          color: 'var(--ink-2)',
                           padding: '0.12rem 0.45rem',
                           borderRadius: '12px',
                           fontWeight: 600
@@ -586,7 +586,7 @@ export default function ResumeRecommendationsPanel({
                       </span>
                     </div>
 
-                    <div style={{ fontSize: '0.8rem', color: '#334155', marginTop: '0.25rem', lineHeight: 1.4 }}>
+                    <div style={{ fontSize: '0.875rem', color: 'var(--ink-2)', marginTop: '0.25rem', lineHeight: 1.4 }}>
                       <strong>{job.company_name}</strong> • {job.displayLocation} •{' '}
                       <strong>{job.workModeLabel}</strong> • {job.experienceRequired}
                     </div>
@@ -599,7 +599,7 @@ export default function ResumeRecommendationsPanel({
                       rel="noopener noreferrer"
                       onClick={() => onTrackApply(job.company_name, job.job_title, job.application_url)}
                       className={styles.primaryBtn}
-                      style={{ padding: '0.38rem 0.75rem', fontSize: '0.78rem', textDecoration: 'none' }}
+                      style={{ padding: '0.38rem 0.75rem', fontSize: '0.8125rem', textDecoration: 'none' }}
                       title="Opens original job website in a new tab"
                     >
                       Apply on source <ExternalLink size={12} />
@@ -608,7 +608,7 @@ export default function ResumeRecommendationsPanel({
                       type="button"
                       onClick={() => onSaveJob(job.company_name, job.job_title, job.application_url)}
                       className={styles.secondaryBtn}
-                      style={{ padding: '0.38rem 0.75rem', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+                      style={{ padding: '0.38rem 0.75rem', fontSize: '0.8125rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
                     >
                       <Bookmark size={12} /> Save Job
                     </button>
@@ -620,11 +620,11 @@ export default function ResumeRecommendationsPanel({
                     style={{
                       width: '100%',
                       padding: '0.45rem 0.65rem',
-                      borderRadius: '6px',
-                      background: '#fffbeb',
-                      border: '1px solid #fde68a',
-                      color: '#92400e',
-                      fontSize: '0.77rem',
+                      borderRadius: '10px',
+                      background: 'var(--warn-soft)',
+                      border: '1px solid var(--warn-line)',
+                      color: 'var(--warn)',
+                      fontSize: '0.8125rem',
                       display: 'flex',
                       alignItems: 'flex-start',
                       gap: '0.4rem'
@@ -645,51 +645,51 @@ export default function ResumeRecommendationsPanel({
                     display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 195px), 1fr))',
                     gap: '0.5rem',
-                    fontSize: '0.76rem'
+                    fontSize: '0.8125rem'
                   }}
                 >
-                  <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '8px', padding: '0.5rem 0.65rem' }}>
-                    <div style={{ fontWeight: 700, color: '#065f46', display: 'flex', alignItems: 'center', gap: '0.25rem', marginBottom: '0.25rem' }}>
+                  <div style={{ background: 'var(--ok-soft)', border: '1px solid var(--ok-line)', borderRadius: '10px', padding: '0.5rem 0.65rem' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--ok)', display: 'flex', alignItems: 'center', gap: '0.25rem', marginBottom: '0.25rem' }}>
                       <CheckCircle2 size={13} /> Matched Requirements
                     </div>
                     {job.matchedRequirements.length > 0 ? (
-                      <ul style={{ margin: 0, paddingLeft: '1rem', color: '#065f46', display: 'grid', gap: '0.18rem' }}>
+                      <ul style={{ margin: 0, paddingLeft: '1rem', color: 'var(--ok)', display: 'grid', gap: '0.18rem' }}>
                         {job.matchedRequirements.map((item, i) => (
                           <li key={i}>{item}</li>
                         ))}
                       </ul>
                     ) : (
-                      <span style={{ color: '#065f46' }}>None directly verified.</span>
+                      <span style={{ color: 'var(--ok)' }}>None directly verified.</span>
                     )}
                   </div>
 
-                  <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '8px', padding: '0.5rem 0.65rem' }}>
-                    <div style={{ fontWeight: 700, color: '#9a3412', display: 'flex', alignItems: 'center', gap: '0.25rem', marginBottom: '0.25rem' }}>
+                  <div style={{ background: 'var(--warn-soft)', border: '1px solid var(--warn-line)', borderRadius: '10px', padding: '0.5rem 0.65rem' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--warn)', display: 'flex', alignItems: 'center', gap: '0.25rem', marginBottom: '0.25rem' }}>
                       <XCircle size={13} /> Gaps &amp; Restrictions
                     </div>
                     {job.gaps.length > 0 ? (
-                      <ul style={{ margin: 0, paddingLeft: '1rem', color: '#9a3412', display: 'grid', gap: '0.18rem' }}>
+                      <ul style={{ margin: 0, paddingLeft: '1rem', color: 'var(--warn)', display: 'grid', gap: '0.18rem' }}>
                         {job.gaps.map((item, i) => (
                           <li key={i}>{item}</li>
                         ))}
                       </ul>
                     ) : (
-                      <span style={{ color: '#9a3412' }}>No hard preference or skill gaps flagged.</span>
+                      <span style={{ color: 'var(--warn)' }}>No hard preference or skill gaps flagged.</span>
                     )}
                   </div>
 
-                  <div style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '0.5rem 0.65rem' }}>
-                    <div style={{ fontWeight: 700, color: '#334155', display: 'flex', alignItems: 'center', gap: '0.25rem', marginBottom: '0.25rem' }}>
+                  <div style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: '10px', padding: '0.5rem 0.65rem' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--ink-2)', display: 'flex', alignItems: 'center', gap: '0.25rem', marginBottom: '0.25rem' }}>
                       <HelpCircle size={13} /> Unknowns / Verify
                     </div>
                     {job.unknowns.length > 0 ? (
-                      <ul style={{ margin: 0, paddingLeft: '1rem', color: '#475569', display: 'grid', gap: '0.18rem' }}>
+                      <ul style={{ margin: 0, paddingLeft: '1rem', color: 'var(--ink-2)', display: 'grid', gap: '0.18rem' }}>
                         {job.unknowns.map((item, i) => (
                           <li key={i}>{item}</li>
                         ))}
                       </ul>
                     ) : (
-                      <span style={{ color: '#475569' }}>All major source fields disclosed.</span>
+                      <span style={{ color: 'var(--ink-2)' }}>All major source fields disclosed.</span>
                     )}
                   </div>
                 </div>

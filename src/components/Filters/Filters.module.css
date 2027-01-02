@@ -1,47 +1,39 @@
 .filtersWrapper {
-  background-color: var(--color-white);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 1.35rem;
-}
-
-.searchSection {
-  padding-bottom: 1.15rem;
-  margin-bottom: 1.15rem;
-  border-bottom: 1px solid var(--color-border-light);
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #0a1530e6;
 }
 
 .searchHeaderRow {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.45rem;
 }
 
-.searchHeading {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--color-primary);
+.searchHeading,
+.label {
+  display: block;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 .searchingInline {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--color-accent);
+  color: var(--warm);
+  font-size: 0.8125rem;
 }
 
 .spinIcon {
-  animation: spinAnim 0.8s linear infinite;
+  animation: spin 0.8s linear infinite;
 }
 
-@keyframes spinAnim {
-  from {
-    transform: rotate(0deg);
-  }
+@keyframes spin {
   to {
     transform: rotate(360deg);
   }
@@ -55,136 +47,105 @@
 
 .searchFieldIcon {
   position: absolute;
-  left: 0.7rem;
-  color: var(--color-text-muted);
+  left: 0.85rem;
+  color: var(--ink-3);
   pointer-events: none;
 }
 
-.searchInput {
+.searchInput,
+.select {
   width: 100%;
-  padding: 0.62rem 2rem 0.62rem 2.2rem;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  font-size: 0.94rem;
-  color: var(--color-text-primary);
-  background-color: var(--color-background-alt);
+  height: 46px;
+  border: 1px solid #8fb6ff59;
+  border-radius: 12px;
   outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  background-color: var(--surface-2);
+  color: var(--ink);
+  font-size: 1rem;
+  transition: border-color 0.2s;
 }
 
-.searchInput:focus {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.14);
+.searchInput {
+  padding: 0 2.4rem;
+}
+
+.select {
+  padding: 0 0.75rem;
+}
+
+.searchInput:focus,
+.select:focus {
+  border-color: var(--warm);
 }
 
 .searchClearIconBtn {
   position: absolute;
-  right: 0.45rem;
-  border: none;
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  padding: 0.25rem;
+  right: 0.35rem;
   display: inline-flex;
-  align-items: center;
-  border-radius: 4px;
+  padding: 0.6rem;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
 }
 
 .searchClearIconBtn:hover {
-  color: var(--color-primary);
-  background: rgba(15, 23, 42, 0.06);
+  color: var(--ink);
 }
 
 .searchSubmitBtn {
-  margin-top: 0.55rem;
   width: 100%;
-  padding: 0.52rem 0.85rem;
-  border-radius: 8px;
-  border: 1px solid var(--color-accent);
-  background-color: var(--color-accent);
-  color: #ffffff;
-  font-size: 0.85rem;
+  height: 46px;
+  margin-top: 0.6rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--btn);
+  color: var(--on-btn);
+  font-size: 1rem;
   font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.2s;
+  transition: background-color 0.2s;
 }
 
 .searchSubmitBtn:hover {
-  opacity: 0.92;
+  background: var(--btn-hover);
 }
 
-.title {
-  font-size: 1.02rem;
-  font-weight: 600;
-  color: var(--color-primary);
-  margin-bottom: 1rem;
+.toggle {
+  display: none;
 }
 
-.filterGroup {
-  margin-bottom: 1.1rem;
+.fields {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
 }
 
 .label {
-  display: block;
-  font-size: 0.84rem;
-  font-weight: 500;
-  color: var(--color-text-secondary);
   margin-bottom: 0.4rem;
-}
-
-.select, .input {
-  width: 100%;
-  padding: 0.6rem;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  font-size: 0.94rem;
-  color: var(--color-text-primary);
-  background-color: var(--color-background-alt);
-  transition: border-color 0.2s;
-  outline: none;
-}
-
-.select:focus, .input:focus {
-  border-color: var(--color-accent);
 }
 
 .checkboxLabel {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.92rem;
-  font-weight: 500;
-  color: var(--color-text-secondary);
+  gap: 0.6rem;
+  color: var(--ink);
+  font-size: 0.9375rem;
   cursor: pointer;
 }
 
 .clearBtn {
-  width: 100%;
-  padding: 0.7rem;
-  background-color: transparent;
-  color: var(--color-text-muted);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-  margin-top: 0.75rem;
+  height: 44px;
+  border: 1px solid #8fb6ff59;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 
 .clearBtn:hover {
-  background-color: var(--color-background-alt);
-  color: var(--color-primary);
-}
-
-@media (max-width: 900px) {
-  .filtersWrapper {
-    position: static;
-    padding: 1rem;
-  }
-
-  .title {
-    margin-bottom: 0.85rem;
-  }
+  border-color: var(--warm);
 }
 
 .pagination {
@@ -192,11 +153,70 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
-  margin: 1.5rem 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
 }
 
 .pagination a {
-  color: var(--color-primary);
-  text-decoration: underline;
-  padding: 0.5rem 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border: 1px solid #8fb6ff59;
+  border-radius: 12px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.pagination a:hover {
+  border-color: var(--warm);
+}
+
+/* Phones and tablets: jobs come first, filters open on request. */
+@media (max-width: 900px) {
+  .filtersWrapper {
+    padding: 0.9rem;
+  }
+
+  .searchSection {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 0.5rem;
+  }
+
+  .searchHeaderRow {
+    grid-column: 1 / -1;
+  }
+
+  .searchSubmitBtn {
+    width: auto;
+    margin-top: 0;
+    padding: 0 1.1rem;
+  }
+
+  .toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    height: 44px;
+    margin-top: 0.6rem;
+    border: 1px solid #8fb6ff59;
+    border-radius: 12px;
+    background: none;
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .fields {
+    display: none;
+    margin-top: 1rem;
+  }
+
+  .fieldsOpen {
+    display: grid;
+  }
 }

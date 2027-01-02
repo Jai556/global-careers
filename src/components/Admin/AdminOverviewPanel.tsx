@@ -115,11 +115,11 @@ export default function AdminOverviewPanel() {
       <div className={styles.card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Users size={19} color="#0284c7" />
+            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Users size={19} color="var(--link)" />
               Registered Users &amp; Signups
             </h3>
-            <p style={{ margin: '0.25rem 0 0', color: '#64748b', fontSize: '0.84rem' }}>
+            <p style={{ margin: '0.25rem 0 0', color: 'var(--ink-3)', fontSize: '0.875rem' }}>
               Live user accounts registered in PostgreSQL, sorted newest first.
             </p>
           </div>
@@ -143,25 +143,25 @@ export default function AdminOverviewPanel() {
               gap: '0.7rem'
             }}
           >
-            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0284c7' }}>{stats.totalUsers}</div>
-              <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>Total Registered</div>
+            <div style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 600, color: 'var(--link)' }}>{stats.totalUsers}</div>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--ink-3)', fontWeight: 600 }}>Total Registered</div>
             </div>
-            <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#059669' }}>{stats.newLast24h}</div>
-              <div style={{ fontSize: '0.78rem', color: '#065f46', fontWeight: 600 }}>New (Last 24h)</div>
+            <div style={{ background: 'var(--ok-soft)', border: '1px solid var(--ok-line)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 600, color: 'var(--ok)' }}>{stats.newLast24h}</div>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--ok)', fontWeight: 600 }}>New (Last 24h)</div>
             </div>
-            <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#1d4ed8' }}>{stats.newLast7d}</div>
-              <div style={{ fontSize: '0.78rem', color: '#1e40af', fontWeight: 600 }}>New (Last 7d)</div>
+            <div style={{ background: 'var(--accent-soft)', border: '1px solid var(--line)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 600, color: 'var(--link)' }}>{stats.newLast7d}</div>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--link)', fontWeight: 600 }}>New (Last 7d)</div>
             </div>
-            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a' }}>{stats.withResumeCount}</div>
-              <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>With PDF Resume</div>
+            <div style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 600, color: 'var(--ink)' }}>{stats.withResumeCount}</div>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--ink-3)', fontWeight: 600 }}>With PDF Resume</div>
             </div>
-            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#7c3aed' }}>{stats.withTelegramCount}</div>
-              <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>Telegram Linked</div>
+            <div style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 600, color: 'var(--link)' }}>{stats.withTelegramCount}</div>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--ink-3)', fontWeight: 600 }}>Telegram Linked</div>
             </div>
           </div>
         )}
@@ -172,14 +172,14 @@ export default function AdminOverviewPanel() {
               marginTop: '1rem',
               padding: '0.9rem 1rem',
               borderRadius: '10px',
-              border: '1px solid #e2e8f0',
-              background: '#f8fafc'
+              border: '1px solid var(--line)',
+              background: 'var(--surface-2)'
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', marginBottom: '0.45rem' }}>
+            <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--ink)', marginBottom: '0.45rem' }}>
               Privacy-Conscious Discovery Funnel (Last 7d / 30d Aggregate UTC Counts)
             </div>
-            <div style={{ fontSize: '0.78rem', color: '#64748b', marginBottom: '0.65rem' }}>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--ink-3)', marginBottom: '0.65rem' }}>
               No cookies, IP addresses, user IDs, or personal queries. Honors browser DNT and Global Privacy Control.
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: '0.55rem' }}>
@@ -192,11 +192,11 @@ export default function AdminOverviewPanel() {
                   ['Return Days', 'return']
                 ] as const
               ).map(([label, key]) => (
-                <div key={key} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.55rem 0.7rem' }}>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>
-                    {funnelMetrics.totals7d[key]} <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>/ {funnelMetrics.totals30d[key]}</span>
+                <div key={key} style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '10px', padding: '0.55rem 0.7rem' }}>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--ink)' }}>
+                    {funnelMetrics.totals7d[key]} <span style={{ fontSize: '0.8125rem', color: 'var(--ink-3)', fontWeight: 600 }}>/ {funnelMetrics.totals30d[key]}</span>
                   </div>
-                  <div style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 600 }}>{label}</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--ink-3)', fontWeight: 600 }}>{label}</div>
                 </div>
               ))}
             </div>
@@ -223,7 +223,7 @@ export default function AdminOverviewPanel() {
         </form>
 
         {error && (
-          <div style={{ marginTop: '0.85rem', padding: '0.75rem 1rem', borderRadius: '8px', background: '#fee2e2', color: '#991b1b', fontSize: '0.86rem' }}>
+          <div style={{ marginTop: '0.85rem', padding: '0.75rem 1rem', borderRadius: '10px', background: 'var(--bad-soft)', color: 'var(--bad)', fontSize: '0.875rem' }}>
             {error}
           </div>
         )}
@@ -242,7 +242,7 @@ export default function AdminOverviewPanel() {
             <tbody>
               {users.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '1.5rem', color: '#64748b' }}>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--ink-3)' }}>
                     {loading ? 'Loading registered users...' : 'No matching users found.'}
                   </td>
                 </tr>
@@ -250,14 +250,14 @@ export default function AdminOverviewPanel() {
                 users.map((u) => (
                   <tr key={u.id}>
                     <td>
-                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{u.name || 'Unnamed User'}</div>
-                      <div style={{ fontSize: '0.8rem', color: '#0284c7', wordBreak: 'break-all' }}>{u.email}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--ink)' }}>{u.name || 'Unnamed User'}</div>
+                      <div style={{ fontSize: '0.875rem', color: 'var(--link)', wordBreak: 'break-all' }}>{u.email}</div>
                       {u.applicationEmail && u.applicationEmail.toLowerCase() !== u.email.toLowerCase() && (
-                        <div style={{ fontSize: '0.74rem', color: '#64748b' }}>App email: {u.applicationEmail}</div>
+                        <div style={{ fontSize: '0.8125rem', color: 'var(--ink-3)' }}>App email: {u.applicationEmail}</div>
                       )}
                     </td>
                     <td>
-                      <div style={{ fontSize: '0.83rem' }}>{new Date(u.createdAt).toLocaleDateString()}</div>
+                      <div style={{ fontSize: '0.875rem' }}>{new Date(u.createdAt).toLocaleDateString()}</div>
                       <div className={styles.daysAgoText}>{formatDaysAgo(u.createdAt)}</div>
                     </td>
                     <td>
@@ -282,18 +282,18 @@ export default function AdminOverviewPanel() {
                       </div>
                     </td>
                     <td>
-                      <div style={{ fontSize: '0.82rem', color: '#334155' }}>
+                      <div style={{ fontSize: '0.875rem', color: 'var(--ink-2)' }}>
                         {u.experienceLevel ? u.experienceLevel.toUpperCase() : '—'}
                         {u.graduationYear ? ` • ${u.graduationYear}` : ''}
                       </div>
                       {(u.collegeName || u.degreeBranch) && (
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                        <div style={{ fontSize: '0.8125rem', color: 'var(--ink-3)' }}>
                           {[u.collegeName, u.degreeBranch].filter(Boolean).join(' · ')}
                         </div>
                       )}
                     </td>
                     <td>
-                      <div style={{ fontSize: '0.8rem', color: '#334155' }}>
+                      <div style={{ fontSize: '0.875rem', color: 'var(--ink-2)' }}>
                         {u.applicationsCount} app(s) • {u.targetCompaniesCount} companies
                       </div>
                     </td>
@@ -307,11 +307,11 @@ export default function AdminOverviewPanel() {
 
       {/* Latest Contact / Bug Submissions */}
       <div className={styles.card}>
-        <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          <Mail size={18} color="#0284c7" />
+        <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <Mail size={18} color="var(--link)" />
           Latest Bug Reports &amp; Suggestions ({supportMessages.length})
         </h3>
-        <p style={{ margin: '0.25rem 0 0', color: '#64748b', fontSize: '0.84rem' }}>
+        <p style={{ margin: '0.25rem 0 0', color: 'var(--ink-3)', fontSize: '0.875rem' }}>
           Messages submitted via Contact / Report Bug.
         </p>
 
@@ -329,7 +329,7 @@ export default function AdminOverviewPanel() {
             <tbody>
               {supportMessages.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '1.25rem', color: '#64748b' }}>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '1.25rem', color: 'var(--ink-3)' }}>
                     No bug reports or suggestions submitted yet.
                   </td>
                 </tr>
@@ -340,7 +340,7 @@ export default function AdminOverviewPanel() {
                       <div style={{ fontWeight: 600 }}>{msg.senderName}</div>
                       <a
                         href={`mailto:${msg.senderEmail}?subject=${encodeURIComponent(`Re: ${msg.subject}`)}`}
-                        style={{ fontSize: '0.78rem', color: '#0284c7', wordBreak: 'break-all' }}
+                        style={{ fontSize: '0.8125rem', color: 'var(--link)', wordBreak: 'break-all' }}
                       >
                         {msg.senderEmail}
                       </a>
@@ -351,8 +351,8 @@ export default function AdminOverviewPanel() {
                       </span>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600, fontSize: '0.85rem', color: '#0f172a' }}>{msg.subject}</div>
-                      <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.2rem', whiteSpace: 'pre-wrap' }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--ink)' }}>{msg.subject}</div>
+                      <div style={{ fontSize: '0.875rem', color: 'var(--ink-2)', marginTop: '0.2rem', whiteSpace: 'pre-wrap' }}>
                         {msg.message}
                       </div>
                     </td>
@@ -366,7 +366,7 @@ export default function AdminOverviewPanel() {
                       </span>
                     </td>
                     <td>
-                      <div style={{ fontSize: '0.82rem' }}>{new Date(msg.createdAt).toLocaleDateString()}</div>
+                      <div style={{ fontSize: '0.875rem' }}>{new Date(msg.createdAt).toLocaleDateString()}</div>
                       <div className={styles.daysAgoText}>{formatDaysAgo(msg.createdAt)}</div>
                     </td>
                   </tr>
