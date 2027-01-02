@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { enrichNormalizedJob, stripHtml } from '@/lib/ingestion/enrichJob';
 import { greenhousePay, listedPayRanges, payFromText } from '@/lib/ingestion/listedPay';
 import { companyName, experienceLabel, isSoftwareTitle, isTestListing, jobTypeLabel, readExperience } from '@/lib/jobFacts';
-import { jobSearchWhere, SEO_ROLE_LANDINGS } from '@/lib/jobSearch';
+import { fresherWhere, getFresherView, jobSearchWhere, SEO_ROLE_LANDINGS, withoutRepeats } from '@/lib/jobSearch';
 import { approvedSkills, findSkills, jobSkills } from '@/lib/skills';
 import type { NormalizedJob } from '@/lib/sources/types';
 
@@ -125,6 +125,37 @@ describe('test listings and repeats', () => {
     });
     expect(matchedJobs.map(job => job.job_id)).toEqual(['1', '3']);
     expect(JSON.stringify(matchedJobs)).not.toContain('it-jobs');
+  });
+});
+
+describe('French "stage"', () => {
+  it('is an internship, but "early stage" is not', () => {
+    for (const title of ['Stage - Data Analyst', 'Offre de stage développeur', 'Développeur web (Stage 6 mois)', 'stage']) expect(jobTypeLabel(title)).toBe('Internship');
+    for (const title of ['Account Executive, Early Stage - UK&I', 'Early-Stage Account Executive', 'Partner, Growth Stage', 'Stage Manager']) expect(jobTypeLabel(title)).toBe('Not stated');
+  });
+});
+
+describe('/freshers', () => {
+  it('always asks for open jobs in the chosen place', () => {
+    for (const view of ['all', 'india', 'remote', 'interns'] as const) expect(fresherWhere(view).is_expired).toBe(false);
+    const place = (view: 'all' | 'india' | 'remote') => (fresherWhere(view).AND as object[])[0];
+    expect(place('india')).toEqual({ country: 'India' });
+    expect(place('remote')).toEqual({ remote_status: 'remote' });
+    expect(place('all')).toEqual({ OR: [{ country: 'India' }, { remote_status: 'remote' }] });
+  });
+
+  it('never matches a range by the last digit, like 10-12 years', () => {
+    expect(JSON.stringify(fresherWhere('all'))).not.toContain('"contains":"0-"');
+  });
+
+  it('falls back to all jobs for an unknown choice', () => {
+    expect(getFresherView('india')).toBe('india');
+    for (const value of [undefined, 'x', 'toString', ['india']]) expect(getFresherView(value)).toBe('all');
+  });
+
+  it('keeps the first of repeated openings', () => {
+    const job = { job_title: 'Intern', company_name: 'Acme', location: 'Pune' };
+    expect(withoutRepeats([{ ...job, id: 1 }, { ...job, location: ' pune', id: 2 }, { ...job, location: null, id: 3 }]).map(j => j.id)).toEqual([1, 3]);
   });
 });
 

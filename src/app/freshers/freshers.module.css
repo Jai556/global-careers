@@ -1,0 +1,77 @@
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.views a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.views a:hover {
+  color: var(--ink);
+}
+
+.views a[aria-current='page'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.note {
+  margin-bottom: 1rem;
+  color: var(--ink-2);
+}
+
+.note strong {
+  margin-right: 0.35rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.empty {
+  padding: clamp(2rem, 5vw, 4rem) 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.empty h2 {
+  margin-bottom: 0.75rem;
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.empty a {
+  color: var(--warm);
+  font-weight: 600;
+}
+
+@media (max-width: 400px) {
+  .views a {
+    padding: 0 0.8rem;
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 340px) {
+  .views {
+    gap: 0.35rem;
+  }
+
+  .views a {
+    padding: 0 0.65rem;
+  }
+}

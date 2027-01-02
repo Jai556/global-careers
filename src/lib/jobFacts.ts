@@ -15,7 +15,7 @@ export type JobTypeKey = keyof typeof JOB_TYPES;
 /** Maps any source wording, including German and French, to one of five job types. */
 export function jobTypeKey(raw?: string | null): JobTypeKey {
   const text = (raw || '').toLowerCase().replace(/[-_]+/g, ' ');
-  if (/\bintern(?:ship)?s?\b|\bco op\b|\bpraktik|\bstage\b|\bstagiaire|werkstudent|working student|student college|\/ student/.test(text)) return 'internship';
+  if (/\bintern(?:ship)?s?\b|\bco op\b|\bpraktik|(?<!\b(?:early|late|later|growth|mid|seed|multi|any|every|first|next|final|on|main|of|series [a-f]) )\bstage\b(?! (?:manager|hand|tech|design|lead|compan|startup|gate))|\bstagiaire|werkstudent|working student|student college|\/ student/.test(text)) return 'internship';
   if (/full or part|full ?time.*part ?time|part ?time.*full ?time/.test(text)) return 'not-stated';
   if (/part ?time|teilzeit|temps partiel|minijob/.test(text)) return 'part-time';
   if (/freelance|(?<!un)befristet|fixed term|\bcdd\b|dur[ée]e d[ée]termin|contractor|\bcontract(?:ual)?$|temporary|\btemp\b/.test(text.trim())) return 'contract';

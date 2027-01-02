@@ -104,6 +104,31 @@ const graduate: Prisma.JobWhereInput = {
   ]
 };
 
+export const FRESHER_VIEWS = { all: 'All', india: 'India', remote: 'Remote', interns: 'Internships' } as const;
+export type FresherView = keyof typeof FRESHER_VIEWS;
+
+export function getFresherView(value: unknown): FresherView {
+  return typeof value === 'string' && Object.hasOwn(FRESHER_VIEWS, value) ? (value as FresherView) : 'all';
+}
+
+/** Jobs in India or remote that accept no experience: graduate roles, internships and ranges that start at 0. */
+export function fresherWhere(view: FresherView): Prisma.JobWhereInput {
+  const india: Prisma.JobWhereInput = { country: 'India' };
+  const remote: Prisma.JobWhereInput = { remote_status: 'remote' };
+  const place = view === 'india' ? india : view === 'remote' ? remote : { OR: [india, remote] };
+  const level = view === 'interns' ? intern : { OR: [graduate, intern, ...experienceStartsWith('0-')] };
+  return { is_expired: false, AND: [place, level] };
+}
+
+/** Companies often post one opening several times. Keeps the first of each, so pass newest first. */
+export function withoutRepeats<T extends { job_title: string; company_name: string; location: string | null }>(jobs: T[]): T[] {
+  const seen = new Set<string>();
+  return jobs.filter(job => {
+    const key = [job.job_title, job.company_name, job.location ?? ''].map(part => part.trim().toLowerCase()).join('|');
+    return !seen.has(key) && seen.add(key);
+  });
+}
+
 const titleHas = (words: string[]) => words.map(word => ({ job_title: { contains: word, mode: 'insensitive' as const } }));
 /** Database form of `isSoftwareTitle`, so it also covers jobs saved before the rule existed. */
 const softwareOnly: Prisma.JobWhereInput = {
