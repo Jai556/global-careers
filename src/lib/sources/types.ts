@@ -45,6 +45,11 @@ export type NormalizedJob = {
 export type AdapterResult = {
   jobs: NormalizedJob[];
   warnings: string[];
+  /**
+   * Companies whose listings could not be read in full. Boards that set this let the sync
+   * clean up every other company; without it, any warning pauses clean-up for the source.
+   */
+  missedCompanies?: string[];
 };
 
 export type SourceContext = {

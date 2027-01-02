@@ -36,6 +36,7 @@ export const GreenhouseAdapter: JobSourceAdapter = {
   async fetchAndNormalize(context: SourceContext): Promise<AdapterResult> {
     const warnings: string[] = [];
     const jobs: NormalizedJob[] = [];
+    const missed = new Set<string>();
 
     const batchSize = 5;
     for (let i = 0; i < GREENHOUSE_COMPANIES.length; i += batchSize) {
@@ -54,6 +55,7 @@ export const GreenhouseAdapter: JobSourceAdapter = {
             cleanup();
 
             if (!response.ok) {
+              missed.add(company.name);
               localWarnings.push(`Greenhouse: ${company.name} responded ${response.status} - skipping`);
               return { jobs: localJobs, warnings: localWarnings };
             }
@@ -114,12 +116,14 @@ export const GreenhouseAdapter: JobSourceAdapter = {
                   })
                 );
               } catch (e) {
+                missed.add(company.name);
                 localWarnings.push(`Greenhouse: Error parsing job ${rawJob.id} for ${company.name}: ${getErrorMessage(e)}`);
               }
             }
           } catch (e) {
             cleanup();
             if (context.signal?.aborted) throw e;
+            missed.add(company.name);
             localWarnings.push(`Greenhouse: Failed to fetch ${company.name}: ${getErrorMessage(e)}`);
           }
           return { jobs: localJobs, warnings: localWarnings };
@@ -138,6 +142,6 @@ export const GreenhouseAdapter: JobSourceAdapter = {
       }
     }
 
-    return { jobs, warnings };
+    return { jobs, warnings, missedCompanies: [...missed] };
   }
 };

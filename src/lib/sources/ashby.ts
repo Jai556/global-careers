@@ -13,7 +13,6 @@ const ASHBY_COMPANIES = [
   { name: 'Supabase', slug: 'supabase', website: 'supabase.com' },
   { name: 'Replit', slug: 'replit', website: 'replit.com' },
   { name: 'ElevenLabs', slug: 'elevenlabs', website: 'elevenlabs.io' },
-  { name: 'Deel', slug: 'deel', website: 'deel.com' },
   { name: 'PostHog', slug: 'posthog', website: 'posthog.com' },
   { name: 'Vanta', slug: 'vanta', website: 'vanta.com' },
   { name: 'Modal', slug: 'modal', website: 'modal.com' }
@@ -26,6 +25,7 @@ export const AshbyAdapter: JobSourceAdapter = {
   async fetchAndNormalize(context: SourceContext): Promise<AdapterResult> {
     const warnings: string[] = [];
     const jobs: NormalizedJob[] = [];
+    const missed = new Set<string>();
 
     const batchSize = 5;
     for (let i = 0; i < ASHBY_COMPANIES.length; i += batchSize) {
@@ -45,6 +45,7 @@ export const AshbyAdapter: JobSourceAdapter = {
             cleanup();
 
             if (!response.ok) {
+              missed.add(company.name);
               localWarnings.push(`Ashby: ${company.name} responded ${response.status} - skipping`);
               return { jobs: localJobs, warnings: localWarnings };
             }
@@ -99,6 +100,7 @@ export const AshbyAdapter: JobSourceAdapter = {
           } catch (e) {
             cleanup();
             if (context.signal?.aborted) throw e;
+            missed.add(company.name);
             localWarnings.push(`Ashby: Failed ${company.name}: ${getErrorMessage(e) || e}`);
           }
           return { jobs: localJobs, warnings: localWarnings };
@@ -113,6 +115,6 @@ export const AshbyAdapter: JobSourceAdapter = {
       }
     }
 
-    return { jobs, warnings };
+    return { jobs, warnings, missedCompanies: [...missed] };
   }
 };

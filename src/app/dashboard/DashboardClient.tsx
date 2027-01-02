@@ -18,6 +18,7 @@ import ContactSupportForm from '../../components/Contact/ContactSupportForm';
 import { inferCompanyWebsiteFromNameOrUrl } from '../../lib/companyLogo';
 import { getErrorMessage } from '@/lib/errorMessage';
 import type { SyncRun } from '@prisma/client';
+import { syncReason } from '@/lib/syncReason';
 import type { JobIngestionSummary } from '@/lib/ingestion/syncJobs';
 
 const AdminRunnerTools = dynamic(
@@ -458,9 +459,10 @@ function DashboardContent() {
                     </div>
                   </div>
                   {syncResult.sources?.map((s) => (
-                    <div key={s.name} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderTop: '1px solid var(--ok-line)', fontSize: '0.875rem' }}>
+                    <div key={s.name} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', padding: '0.4rem 0', borderTop: '1px solid var(--ok-line)', fontSize: '0.875rem' }}>
                       <span style={{ fontWeight: 600 }}>{s.name} ({s.status})</span>
                       <span style={{ color: 'var(--ok)' }}>{s.fetched} fetched · {s.created} new · {s.updated} updated · {s.expired} expired</span>
+                      {s.warnings.length > 0 && <span className={styles.syncReason} style={{ flexBasis: '100%' }}>{syncReason(s.warnings.join(' | '))}</span>}
                     </div>
                   ))}
                 </div>
@@ -486,7 +488,10 @@ function DashboardContent() {
                       {syncLogs.map((log) => (
                         <tr key={log.id}>
                           <td>{new Date(log.startedAt).toLocaleString('en-US')}</td>
-                          <td>{log.sourceName}</td>
+                          <td>
+                            {log.sourceName}
+                            {log.errorMessage && <p className={styles.syncReason}>{syncReason(log.errorMessage)}</p>}
+                          </td>
                           <td>
                             <span className={log.status === 'SUCCESS' ? styles.statusSuccess : log.status === 'FAILED' ? styles.statusFailed : styles.statusRunning}>
                               {log.status}

@@ -11,7 +11,6 @@ const LEVER_COMPANIES = [
   { name: 'Meesho', slug: 'meesho', website: 'meesho.com', isStartup: true },
   { name: 'Paytm', slug: 'paytm', website: 'paytm.com', isStartup: false },
   { name: 'Anchorage Digital', slug: 'anchorage', website: 'anchorage.com', isStartup: true },
-  { name: 'Anyscale', slug: 'anyscale', website: 'anyscale.com', isStartup: true },
 ];
 
 export const LeverAdapter: JobSourceAdapter = {
@@ -21,6 +20,7 @@ export const LeverAdapter: JobSourceAdapter = {
   async fetchAndNormalize(context: SourceContext): Promise<AdapterResult> {
     const warnings: string[] = [];
     const jobs: NormalizedJob[] = [];
+    const missed = new Set<string>();
 
     for (const company of LEVER_COMPANIES) {
       if (context.signal?.aborted) break;
@@ -30,6 +30,7 @@ export const LeverAdapter: JobSourceAdapter = {
         cleanup();
 
         if (!response.ok) {
+          missed.add(company.name);
           warnings.push(`Lever: ${company.name} (${company.slug}) responded ${response.status}`);
           continue;
         }
@@ -37,6 +38,7 @@ export const LeverAdapter: JobSourceAdapter = {
         const rawJobs = await response.json();
 
         if (!Array.isArray(rawJobs)) {
+          missed.add(company.name);
           warnings.push(`Lever: ${company.name} returned non-array`);
           continue;
         }
@@ -81,6 +83,7 @@ export const LeverAdapter: JobSourceAdapter = {
               })
             );
           } catch (e) {
+            missed.add(company.name);
             warnings.push(`Lever: parse error job ${rawJob.id} for ${company.name}: ${getErrorMessage(e)}`);
           }
         }
@@ -89,10 +92,11 @@ export const LeverAdapter: JobSourceAdapter = {
       } catch (e) {
         cleanup();
         if (context.signal?.aborted) throw e;
+        missed.add(company.name);
         warnings.push(`Lever: Failed ${company.name}: ${getErrorMessage(e)}`);
       }
     }
 
-    return { jobs, warnings };
+    return { jobs, warnings, missedCompanies: [...missed] };
   }
 };

@@ -137,7 +137,12 @@ export function extractNormalizedSkills(
  * normalizes visa sponsorship, experience requirement, skills, and description formatting.
  */
 export function enrichNormalizedJob(job: NormalizedJob): NormalizedJob {
-  const boundedDescription = (job.jobDescription || '').slice(0, 6000);
+  // Cutting at a fixed length can split an emoji in half, which the database refuses to store.
+  const boundedDescription = (job.jobDescription || '')
+    .replace(/\0/g, '')
+    .slice(0, 6000)
+    .toWellFormed()
+    .replace(/\uFFFD$/, '');
   const visaSponsorship = detectVisaSponsorship(
     job.jobTitle,
     boundedDescription,

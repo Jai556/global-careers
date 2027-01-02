@@ -194,6 +194,15 @@
   text-transform: uppercase;
 }
 
+.syncReason {
+  min-width: 9.5rem;
+  margin: 0.25rem 0 0;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .statusSuccess {
   color: var(--ok);
   background: var(--ok-soft);

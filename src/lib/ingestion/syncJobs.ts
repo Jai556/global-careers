@@ -11,6 +11,11 @@ const TOUCH_CHUNK_SIZE = 500;
 const DEFAULT_ADAPTER_TIMEOUT_MS = 45000;
 const STALE_WINDOW_MS = 24 * 60 * 60 * 1000;
 const ROLLING_STALE_WINDOW_MS = 5 * 24 * 60 * 60 * 1000;
+/** Jobs of a company we could not read stay open this long, in case its board is only briefly down. */
+const MISSED_BOARD_STALE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+/** The server stops a sync at 300s, so stop ourselves first and record why. */
+export const SYNC_TIME_BUDGET_MS = 260 * 1000;
+const MIN_SOURCE_TIME_MS = 45 * 1000;
 const EXPIRED_PRUNE_AGE_MS = 5 * 24 * 60 * 60 * 1000;
 const STALE_SYNC_RUN_AGE_MS = 20 * 60 * 1000;
 const SYNC_RUN_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
@@ -104,6 +109,8 @@ export interface RunJobIngestionOptions {
   sourceFilter?: string | null;
   adapters?: JobSourceAdapter[];
   adapterTimeoutMs?: number;
+  /** Stop starting sources and saving jobs once this much time has passed. */
+  timeBudgetMs?: number;
   now?: Date;
   ratesSnapshot?: ForexRatesSnapshot;
   acquireAdvisoryLock?: () => Promise<boolean>;
@@ -123,6 +130,7 @@ export async function runJobIngestion(
     throw new Error(`Unsupported source filter "${options.sourceFilter}".`);
   }
 
+  const deadline = Date.now() + (options.timeBudgetMs ?? Infinity);
   let lease: DbLeaseHandle | null = null;
 
   const acquireLock =
@@ -209,7 +217,24 @@ export async function runJobIngestion(
         continue;
       }
 
-      await prisma.jobSource.update({ where: { id: source.id }, data: { lastAttemptAt: runNow } });
+      const startedAt = options.now || new Date();
+      if (deadline - Date.now() < MIN_SOURCE_TIME_MS) {
+        adapterStats.status = 'FAILED';
+        adapterStats.warnings.push('Not started: the sync ran out of time before reaching this source');
+        await prisma.syncRun.create({
+          data: {
+            sourceName: adapter.name,
+            status: 'FAILED',
+            errorMessage: adapterStats.warnings[0],
+            startedAt,
+            finishedAt: startedAt
+          }
+        });
+        results.push(adapterStats);
+        continue;
+      }
+
+      await prisma.jobSource.update({ where: { id: source.id }, data: { lastAttemptAt: startedAt } });
       const previousActiveCount = await prisma.job.count({
         where: { sourceId: source.id, is_expired: false }
       });
@@ -219,13 +244,13 @@ export async function runJobIngestion(
         data: {
           sourceName: adapter.name,
           status: 'RUNNING',
-          startedAt: runNow
+          startedAt
         }
       });
 
       try {
         const fetchedAt = options.now || new Date();
-        const { jobs, warnings } = await runAdapterWithTimeout(
+        const { jobs, warnings, missedCompanies } = await runAdapterWithTimeout(
           adapter,
           source.id,
           fetchedAt,
@@ -234,6 +259,8 @@ export async function runJobIngestion(
 
         adapterStats.warnings.push(...warnings);
         if (warnings.length) adapterStats.status = 'PARTIAL';
+        const unsavedIds: string[] = [];
+        let outOfTime = false;
 
         // Deduplicate by sourceJobId within a single feed batch
         const uniqueMap = new Map<string, NormalizedJob>();
@@ -309,6 +336,7 @@ export async function runJobIngestion(
             } catch (err) {
               adapterStats.skipped += idChunk.length;
               totalSkipped += idChunk.length;
+              unsavedIds.push(...idChunk);
               adapterStats.warnings.push(
                 `DB touch error for ${adapter.name}: ${err instanceof Error ? err.message : 'Unknown error'}`
               );
@@ -316,6 +344,16 @@ export async function runJobIngestion(
           }
 
           for (let i = 0; i < fullUpsertJobs.length; i += UPSERT_CHUNK_SIZE) {
+            if (Date.now() >= deadline) {
+              const left = fullUpsertJobs.length - i;
+              outOfTime = true;
+              adapterStats.skipped += left;
+              totalSkipped += left;
+              adapterStats.warnings.push(
+                `Ran out of time: ${left} of ${uniqueJobs.length} jobs were not saved and wait for the next sync`
+              );
+              break;
+            }
             const chunk = fullUpsertJobs.slice(i, i + UPSERT_CHUNK_SIZE);
             const settled = await Promise.allSettled(
               chunk.map(job => upsertJob(job, forexSnapshot))
@@ -334,6 +372,7 @@ export async function runJobIngestion(
               } else {
                 adapterStats.skipped++;
                 totalSkipped++;
+                unsavedIds.push(String(target.sourceJobId));
                 adapterStats.warnings.push(
                   `DB Error on job ${target.sourceJobId}: ${outcome.reason?.message || 'Unknown error'}`
                 );
@@ -360,14 +399,24 @@ export async function runJobIngestion(
           adapterStats.warnings.push(
             `Circuit breaker triggered: fetched ${adapterStats.fetched} < 30% floor (${minExpectedFloor}) of ${previousActiveCount} active jobs; expiration skipped.`
           );
-        } else if (adapterStats.fetched > 0 && !warnings.length && adapterStats.skipped === 0) {
+        } else if (adapterStats.fetched > 0 && !outOfTime && (!warnings.length || missedCompanies)) {
           const staleWindow = isRollingFeed ? ROLLING_STALE_WINDOW_MS : STALE_WINDOW_MS;
           const staleDate = new Date(fetchedAt.getTime() - staleWindow);
           const expiredRes = await prisma.job.updateMany({
             where: {
               sourceId: source.id,
               lastSeenAt: { lt: staleDate },
-              is_expired: false
+              is_expired: false,
+              // Jobs still listed but not saved this time must stay open.
+              ...(unsavedIds.length ? { sourceJobId: { notIn: unsavedIds } } : {}),
+              ...(missedCompanies?.length
+                ? {
+                    OR: [
+                      { company_name: { notIn: missedCompanies } },
+                      { lastSeenAt: { lt: new Date(fetchedAt.getTime() - MISSED_BOARD_STALE_WINDOW_MS) } }
+                    ]
+                  }
+                : {})
             },
             data: { is_expired: true }
           });

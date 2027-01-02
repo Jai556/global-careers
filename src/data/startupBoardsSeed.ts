@@ -43,7 +43,6 @@ export const STARTUP_BOARDS_SEED: StartupBoardSeed[] = [
 
   // Lever — India & Global Startups
   { companyName: 'Meesho', website: 'meesho.com', atsType: 'lever', boardToken: 'meesho', boardUrl: 'https://jobs.lever.co/meesho', countryHint: 'India', tier: 1 },
-  { companyName: 'Anyscale', website: 'anyscale.com', atsType: 'lever', boardToken: 'anyscale', boardUrl: 'https://jobs.lever.co/anyscale', countryHint: 'United States', tier: 1 },
   { companyName: 'Anchorage Digital', website: 'anchorage.com', atsType: 'lever', boardToken: 'anchorage', boardUrl: 'https://jobs.lever.co/anchorage', countryHint: 'United States', tier: 1 },
   { companyName: 'CRED', website: 'cred.club', atsType: 'lever', boardToken: 'cred', boardUrl: 'https://jobs.lever.co/cred', countryHint: 'India', tier: 1 },
   { companyName: 'Groww', website: 'groww.in', atsType: 'lever', boardToken: 'groww', boardUrl: 'https://jobs.lever.co/groww', countryHint: 'India', tier: 1 },
@@ -58,7 +57,6 @@ export const STARTUP_BOARDS_SEED: StartupBoardSeed[] = [
   { companyName: 'Supabase', website: 'supabase.com', atsType: 'ashby', boardToken: 'supabase', boardUrl: 'https://jobs.ashbyhq.com/supabase', countryHint: 'Singapore', tier: 1 },
   { companyName: 'Replit', website: 'replit.com', atsType: 'ashby', boardToken: 'replit', boardUrl: 'https://jobs.ashbyhq.com/replit', countryHint: 'United States', tier: 1 },
   { companyName: 'ElevenLabs', website: 'elevenlabs.io', atsType: 'ashby', boardToken: 'elevenlabs', boardUrl: 'https://jobs.ashbyhq.com/elevenlabs', countryHint: 'United Kingdom', tier: 1 },
-  { companyName: 'Deel', website: 'deel.com', atsType: 'ashby', boardToken: 'deel', boardUrl: 'https://jobs.ashbyhq.com/deel', countryHint: 'Worldwide', tier: 1 },
   { companyName: 'PostHog', website: 'posthog.com', atsType: 'ashby', boardToken: 'posthog', boardUrl: 'https://jobs.ashbyhq.com/posthog', countryHint: 'United Kingdom', tier: 1 },
   { companyName: 'Vanta', website: 'vanta.com', atsType: 'ashby', boardToken: 'vanta', boardUrl: 'https://jobs.ashbyhq.com/vanta', countryHint: 'United States', tier: 1 },
   { companyName: 'Modal', website: 'modal.com', atsType: 'ashby', boardToken: 'modal', boardUrl: 'https://jobs.ashbyhq.com/modal', countryHint: 'United States', tier: 1 },
