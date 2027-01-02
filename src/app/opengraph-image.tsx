@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export const alt = 'Global Careers — Verified Global, Startup & Visa-Sponsored Tech Jobs';
+export const alt = 'Global Careers: global and startup tech jobs';
 export const size = {
   width: 1200,
   height: 630,
@@ -52,15 +52,15 @@ export default async function OpenGraphImage() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           <div style={{ fontSize: '56px', fontWeight: 800, lineHeight: 1.12, maxWidth: '980px' }}>
-            Verified Global &amp; Startup Tech Jobs — Normalized in ₹ INR
+            Global &amp; startup tech jobs, with pay in your currency
           </div>
           <div style={{ fontSize: '26px', color: '#bae6fd', lineHeight: 1.35 }}>
-            Graduate &amp; Visa Filters • Real-Time Greenhouse / Lever / Ashby Alerts • AI Resume Readiness
+            Graduate and visa filters • Telegram job alerts • AI resume help
           </div>
         </div>
 
         <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-          {['Visa Sponsored', 'Graduate / Fresher', 'Telegram Startup Alerts', 'ATS Skill Gap'].map(tag => (
+          {['Remote', 'Graduate / Fresher', 'Startups', 'Internships'].map(tag => (
             <div
               key={tag}
               style={{

@@ -1,18 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireUserSession } from '@/lib/authGuard';
+import { requireAdminSession } from '@/lib/authGuard';
 import { generateRunnerApiKey } from '@/lib/runnerAuth';
 import { checkRateLimit, createRateLimitHeaders } from '@/lib/rateLimit';
 import { getErrorMessage } from '@/lib/errorMessage';
 
 /**
  * POST /api/user/runner-key
- * Requires ToS + automation consent before generating/rotating RUNNER_API_KEY.
+ * Admins only, like the page that offers it. Requires ToS + automation consent before generating/rotating RUNNER_API_KEY.
  * Enforces max 5 rotations per hour per user.
  */
 export async function POST() {
   try {
-    const { userId, user: sessionUser, errorResponse } = await requireUserSession();
+    const { userId, user: sessionUser, errorResponse } = await requireAdminSession();
     if (errorResponse || !sessionUser) return errorResponse!;
 
     if (!sessionUser.tosAcceptedAt || !sessionUser.automationConsentGivenAt) {

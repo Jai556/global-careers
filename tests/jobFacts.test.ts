@@ -1,7 +1,8 @@
+import { filterAndRankCandidateJobs } from '@/lib/resume/analyzeResume';
 import { describe, expect, it } from 'vitest';
 import { enrichNormalizedJob, stripHtml } from '@/lib/ingestion/enrichJob';
 import { greenhousePay, listedPayRanges, payFromText } from '@/lib/ingestion/listedPay';
-import { companyName, experienceLabel, isSoftwareTitle, jobTypeLabel, readExperience } from '@/lib/jobFacts';
+import { companyName, experienceLabel, isSoftwareTitle, isTestListing, jobTypeLabel, readExperience } from '@/lib/jobFacts';
 import { jobSearchWhere, SEO_ROLE_LANDINGS } from '@/lib/jobSearch';
 import { approvedSkills, findSkills, jobSkills } from '@/lib/skills';
 import type { NormalizedJob } from '@/lib/sources/types';
@@ -106,6 +107,24 @@ describe('job type, company and software roles', () => {
 
   it('limits every software role page to software jobs', () => {
     for (const role of SEO_ROLE_LANDINGS) expect(JSON.stringify(jobSearchWhere(role.filterParams))).toContain('software engineer');
+  });
+});
+
+describe('test listings and repeats', () => {
+  it('skips test listings but keeps real testing jobs', () => {
+    for (const title of ['SJ_TEST_BUG_BASH_LEVER', 'Kritika Bug Bash Job 2', 'sgupta13_test_job', 'TEst', 'Dummy job']) expect(isTestListing(title)).toBe(true);
+    for (const title of ['Software Test Engineer', 'Test Automation Lead', 'Engineer in Test (SDET)', 'Test Infrastructure']) expect(isTestListing(title)).toBe(false);
+  });
+
+  it('shows a repeated opening once, and keeps the same role in another place', () => {
+    const base = { job_title: 'Software Engineer', company_name: 'Acme', country: 'India', remote_status: 'onsite', application_url: 'https://a.test', skills: ['it-jobs', 'Python'], job_description: 'Python work', experience_required: '', job_type: 'full-time' };
+    const jobs = [['1', 'Pune'], ['2', 'pune '], ['3', 'Delhi']].map(([job_id, location]) => ({ ...base, job_id, location }));
+    const { matchedJobs } = filterAndRankCandidateJobs(jobs as never, {
+      resumeText: 'Python developer', matchingMode: 'resume_only',
+      preferences: { targetRoles: ['Software Engineer'], preferredCities: [], workModes: [], experienceLevel: 'entry', minSalary: null, minStipend: null, visaOnly: false }
+    });
+    expect(matchedJobs.map(job => job.job_id)).toEqual(['1', '3']);
+    expect(JSON.stringify(matchedJobs)).not.toContain('it-jobs');
   });
 });
 

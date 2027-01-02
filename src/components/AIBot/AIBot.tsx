@@ -113,6 +113,7 @@ export default function AIBot({ job }: { job: Job }) {
         <div className={styles.launcherContent}>
           <h2>Ask AI about this job</h2>
           <p>See how your resume fits and what to check before you apply.</p>
+          <p className={styles.disclaimer}>Not run by the employer.</p>
         </div>
         <button className={styles.launcherBtn} onClick={() => setIsOpen(true)}>
           <MessageSquare size={16} /> Ask a question
@@ -186,6 +187,7 @@ export default function AIBot({ job }: { job: Job }) {
             </button>
           ))}
         </div>
+        <p className={styles.disclaimer}>This AI is not run by the employer. Check visa and pay with them.</p>
         <form className={styles.inputRow} onSubmit={e => { e.preventDefault(); void sendPrompt(input); }}>
           <input
             type="text"

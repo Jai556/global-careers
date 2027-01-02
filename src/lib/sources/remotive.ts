@@ -74,7 +74,7 @@ export const RemotiveAdapter: JobSourceAdapter = {
             salaryPeriod: 'not_disclosed',
             
             experienceRequired: 'Experience Required',
-            educationRequired: 'Degree Preferred',
+            educationRequired: 'Not stated',
             skills: Array.isArray(rawJob.tags) ? rawJob.tags : [],
             jobType: rawJob.job_type || '',
             jobDescription: rawJob.description || '',

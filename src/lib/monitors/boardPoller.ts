@@ -1,3 +1,4 @@
+import { isTestListing } from '@/lib/jobFacts';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { STARTUP_BOARDS_SEED } from '@/data/startupBoardsSeed';
@@ -170,7 +171,7 @@ export async function pollWatchedBoardsBatch(
             requireComplete: true
           });
           const contentHash = computeBoardJobsHash(items);
-          const candidates = Array.from(new Map(items.map(item => {
+          const candidates = Array.from(new Map(items.filter(item => !isTestListing(item.title)).map(item => {
             const ids = buildDeterministicBoardJobId(board.boardToken, board.atsType, item);
             return [ids.sourceJobId, { item, ids }];
           })).values());
@@ -219,7 +220,7 @@ export async function pollWatchedBoardsBatch(
                   salaryPeriod: 'not_disclosed',
                   ...item.compensation,
                   experienceRequired: 'Experience Required',
-                  educationRequired: 'Degree Preferred',
+                  educationRequired: 'Not stated',
                   skills: [],
                   jobType: item.employmentType || '',
                   jobDescription: item.description || '',

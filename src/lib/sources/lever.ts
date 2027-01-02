@@ -7,7 +7,6 @@ import { getErrorMessage } from '@/lib/errorMessage';
 
 // VERIFIED working Lever slugs (tested live 2026-08-14)
 const LEVER_COMPANIES = [
-  { name: 'LinkedIn', slug: 'linkedin', website: 'linkedin.com', isStartup: false },
   { name: 'Meesho', slug: 'meesho', website: 'meesho.com', isStartup: true },
   { name: 'Paytm', slug: 'paytm', website: 'paytm.com', isStartup: false },
   { name: 'Anchorage Digital', slug: 'anchorage', website: 'anchorage.com', isStartup: true },
@@ -72,7 +71,7 @@ export const LeverAdapter: JobSourceAdapter = {
                 remoteStatus,
                 ...leverCompensation(rawJob.salaryRange),
                 experienceRequired: 'Experience Required',
-                educationRequired: 'Degree Preferred',
+                educationRequired: 'Not stated',
                 skills: [],
                 jobType: commitment,
                 jobDescription: rawDescription,

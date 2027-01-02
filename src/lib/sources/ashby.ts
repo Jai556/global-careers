@@ -81,7 +81,7 @@ export const AshbyAdapter: JobSourceAdapter = {
                   remoteStatus,
                   ...ashbyCompensation(rawJob.compensation),
                   experienceRequired: 'Experience Required',
-                  educationRequired: 'Degree Preferred',
+                  educationRequired: 'Not stated',
                   skills: [],
                   jobType: rawJob.employmentType || '',
                   jobDescription: description,

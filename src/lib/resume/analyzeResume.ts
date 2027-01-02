@@ -1070,13 +1070,19 @@ export function filterAndRankCandidateJobs(
   }
 
   passing.sort((a, b) => b.matchScore - a.matchScore);
-  const matchedJobs = passing.slice(0, options.limit ?? 10);
+  // Employers often post one opening several times. Show the best match once.
+  const shown = new Set<string>();
+  const distinct = passing.filter(job => {
+    const key = [job.job_title, job.company_name, job.location].map(part => (part || '').toLowerCase().replace(/\s+/g, ' ').trim()).join('|');
+    return !shown.has(key) && Boolean(shown.add(key));
+  });
+  const matchedJobs = distinct.slice(0, options.limit ?? 10);
 
   return {
     matchedJobs,
     diagnostics: {
       totalScanned: candidateJobs.length,
-      strictMatchedCount: passing.length,
+      strictMatchedCount: distinct.length,
       excludedByLocation,
       excludedByWorkMode,
       excludedBySeniority,

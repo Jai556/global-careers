@@ -84,7 +84,8 @@ export default async function JobDetailPage({
 
   const facts = [
     ['Experience', experienceLabel(job.experience_required)],
-    ['Education', job.education_required],
+    // Older listings carry "Degree Preferred", which no source ever said.
+    ['Education', !job.education_required || job.education_required === 'Degree Preferred' ? 'Not stated' : job.education_required],
     ['Job type', jobTypeLabel(job.job_type)],
     ['Work model', locationTrust.workMode.label],
     ['Eligibility', locationTrust.trustBadge],

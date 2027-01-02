@@ -1,3 +1,4 @@
+import { isTestListing } from '@/lib/jobFacts';
 import { prisma } from '../prisma';
 import { acquireDbLease, type DbLeaseHandle } from '../rateLimit';
 import { adapters as defaultAdapters } from '../sources';
@@ -264,7 +265,7 @@ export async function runJobIngestion(
         // Deduplicate by sourceJobId within a single feed batch
         const uniqueMap = new Map<string, NormalizedJob>();
         for (const item of jobs) {
-          if (item?.sourceJobId) {
+          if (item?.sourceJobId && !isTestListing(item.jobTitle)) {
             uniqueMap.set(String(item.sourceJobId), item);
           }
         }

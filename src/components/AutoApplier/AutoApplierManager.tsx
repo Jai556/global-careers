@@ -128,6 +128,8 @@ export default function AutoApplierManager({
   const profileEmail = session?.user?.email;
   const [loadedProfileEmail, setLoadedProfileEmail] = useState<string | null>();
   const profileLoading = profileEmail !== loadedProfileEmail;
+  const [profileFailed, setProfileFailed] = useState(false);
+  const [profileAttempt, setProfileAttempt] = useState(0);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   useEffect(() => {
@@ -217,8 +219,10 @@ export default function AutoApplierManager({
       if (res.ok) {
         const data = await res.json();
         setApplications(data.applications || []);
+        return;
       }
     } catch {}
+    setMessage({ text: 'Could not load your saved jobs. Please refresh the page.', type: 'error' });
   }, []);
 
   // Kept apart from the form fields, so changing the email never discards unsaved edits.
@@ -281,7 +285,6 @@ export default function AutoApplierManager({
     broadenOverride: BroadenOptions;
     analyzeResumeOverride: boolean;
     offerSuggestionReview?: boolean;
-    silentError?: boolean;
   }) => {
     setAnalyzingAi(true);
     setRecommendationError(null);
@@ -300,9 +303,7 @@ export default function AutoApplierManager({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (!opts.silentError) {
-          setRecommendationError(data.error || `Could not search suitable jobs (HTTP ${res.status}).`);
-        }
+        setRecommendationError(data.error || `Could not search suitable jobs (HTTP ${res.status}).`);
         return;
       }
       if (data.recommendation) {
@@ -324,9 +325,7 @@ export default function AutoApplierManager({
         setRecommendationDiagnostics(data.diagnostics);
       }
     } catch (err) {
-      if (!opts.silentError) {
-        setRecommendationError(getErrorMessage(err) || 'Could not reach the matching service right now.');
-      }
+      setRecommendationError(getErrorMessage(err) || 'Could not reach the matching service right now.');
     } finally {
       setAnalyzingAi(false);
     }
@@ -342,7 +341,6 @@ export default function AutoApplierManager({
         if (data.readinessReport) {
           setReadinessReport(data.readinessReport);
         }
-        loadApplications();
         const savedPrefs: UserPreferences | null | undefined = data.user?.preferences;
         const parsedResume = (data.user?.resumeParsedText || '').trim();
         const initialMode: MatchingMode = parsedResume ? 'resume_and_preferences' : 'preferences_only';
@@ -374,26 +372,26 @@ export default function AutoApplierManager({
               },
           broadenOverride: {},
           analyzeResumeOverride: false,
-          offerSuggestionReview: false,
-          silentError: true
+          offerSuggestionReview: false
         });
+        return;
       }
-    } catch {
-      // ignore initial transient error
-    }
-  }, [applyUserPayload, loadApplications, loadRecommendations]);
+    } catch {}
+    if (!signal.aborted) setProfileFailed(true);
+  }, [applyUserPayload, loadRecommendations]);
 
   useEffect(() => {
     if (sessionStatus !== 'authenticated') return;
     const request = new AbortController();
-    fetch('/api/user/profile', { signal: request.signal })
+    const profile = fetch('/api/user/profile', { signal: request.signal })
       .then(res => loadUserData(res, request.signal))
-      .catch(() => {})
+      .catch(() => { if (!request.signal.aborted) setProfileFailed(true); });
+    Promise.all([profile, Promise.resolve().then(loadApplications)])
       .finally(() => {
         if (!request.signal.aborted) setLoadedProfileEmail(profileEmail);
       });
     return () => request.abort();
-  }, [profileEmail, sessionStatus, loadUserData]);
+  }, [profileEmail, sessionStatus, loadUserData, loadApplications, profileAttempt]);
 
   const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -952,6 +950,28 @@ export default function AutoApplierManager({
     );
   }
 
+  // Never show default choices here: saving them would replace the person's real ones.
+  if (profileLoading) return <p role="status" className={styles.card}>Loading your profile, choices and saved jobs…</p>;
+  if (profileFailed) {
+    return (
+      <div role="alert" className={styles.card}>
+        <p>Could not load your profile. Your saved details are safe.</p>
+        <button
+          type="button"
+          className={styles.secondaryBtn}
+          style={{ marginTop: '0.75rem' }}
+          onClick={() => {
+            setProfileFailed(false);
+            setLoadedProfileEmail(undefined);
+            setProfileAttempt(attempt => attempt + 1);
+          }}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   // Merge DB ApplicationRecord items + local manual clicks seamlessly
   const mergedApplications = (() => {
     const dbUrls = new Set(applications.map(a => a.url).filter(Boolean));
@@ -996,7 +1016,7 @@ export default function AutoApplierManager({
             <div>
               <h2 className={styles.cardTitle}>Profile &amp; Resume</h2>
               <p style={{ color: 'var(--ink-3)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
-                Signed in as <strong>{session.user.email}</strong>. Your contact details and resume are completely private.
+                Signed in as <strong>{session.user.email}</strong>. Your contact details and resume are private to your account.
               </p>
             </div>
             {hasUploadedPdf && (
@@ -1138,7 +1158,7 @@ export default function AutoApplierManager({
                     className={styles.primaryBtn}
                     style={{ padding: '0.45rem 0.9rem', fontSize: '0.875rem' }}
                     onClick={() => handleLockApplicationEmail(emailChoice || session?.user?.email || '')}
-                    disabled={loading || profileLoading}
+                    disabled={loading}
                   >
                     <Lock size={14} /> Confirm Email
                   </button>
@@ -1304,7 +1324,7 @@ export default function AutoApplierManager({
               <Sparkles size={15} style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} />
               {analyzingAi ? 'Finding jobs…' : 'Find jobs that suit me'}
             </button>
-            <button className={styles.primaryBtn} onClick={saveProfileAndPreferences} disabled={loading || profileLoading}>
+            <button className={styles.primaryBtn} onClick={saveProfileAndPreferences} disabled={loading}>
               <ShieldCheck size={16} /> Save Profile &amp; Preferences
             </button>
           </div>

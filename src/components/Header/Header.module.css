@@ -364,11 +364,11 @@
   }
 
   .userName,
-  .signedIn .dashboardNavLink {
+  .dashboardNavLink {
     display: none;
   }
 
-  .signedIn .currencySelect {
+  .currencySelect {
     max-width: 62px;
   }
 }

@@ -418,7 +418,14 @@ describe('Comprehensive Security, IDOR, Rate-Limit, Crypto & DPDP/GDPR Suite', (
     );
     expect(grantRes.status).toBe(200);
 
+    // Runner keys are for admins only.
+    const adminEmails = process.env.ADMIN_EMAILS;
+    process.env.ADMIN_EMAILS = '';
+    expect((await rotateRunnerKey()).status).toBe(403);
+    process.env.ADMIN_EMAILS = emailLifecycle;
     const keyRes = await rotateRunnerKey();
+    if (adminEmails === undefined) delete process.env.ADMIN_EMAILS;
+    else process.env.ADMIN_EMAILS = adminEmails;
     expect(keyRes.status).toBe(200);
     const { key: lifecycleKey } = await keyRes.json();
     expect(lifecycleKey.startsWith('gc_run_')).toBe(true);

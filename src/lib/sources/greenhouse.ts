@@ -101,7 +101,7 @@ export const GreenhouseAdapter: JobSourceAdapter = {
                     salaryPeriod: 'not_disclosed',
                     ...greenhousePay(rawJob.pay_input_ranges, countryCode),
                     experienceRequired: 'Experience Required',
-                    educationRequired: 'Degree Preferred',
+                    educationRequired: 'Not stated',
                     skills: [],
                     jobType: rawJob.metadata?.find(m => /^(?:employment|time|job) type$/i.test(m.name))?.value || '',
                     jobDescription: rawJob.content || '',

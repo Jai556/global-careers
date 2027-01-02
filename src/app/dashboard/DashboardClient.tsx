@@ -98,7 +98,7 @@ function DashboardContent() {
 
   const { status: sessionStatus } = useSession();
   const isAdmin = sessionStatus === 'authenticated' && hasAdminSession;
-  const { recentlyViewed, appliedJobs, savedCompaniesCount } = useUserActivity();
+  const { recentlyViewed, appliedJobs, savedCompaniesCount, activityReady } = useUserActivity();
   const tab = searchParams.get('tab');
   let activeTab: DashboardTab = 'profile';
   if (tab === 'companies' || tab === 'applied' || tab === 'viewed' || tab === 'insights' || tab === 'privacy' || tab === 'contact') {
@@ -355,7 +355,7 @@ function DashboardContent() {
           {stats.map(stat => (
             <div key={stat.label}>
               <dt>{stat.label}</dt>
-              <dd className={stat.value > 0 ? styles.lit : undefined}>{stat.value}</dd>
+              <dd className={stat.value > 0 ? styles.lit : undefined}>{activityReady ? stat.value : '–'}</dd>
             </div>
           ))}
         </dl>
@@ -368,14 +368,16 @@ function DashboardContent() {
           />
         )}
 
-        {activeTab === 'viewed' && (
+        {!activityReady && (activeTab === 'viewed' || activeTab === 'insights') && <p role="status">Loading your activity…</p>}
+
+        {activityReady && activeTab === 'viewed' && (
           <div>
             <h2 className={styles.sectionTitle}>Recently viewed</h2>
             {renderViewedList(viewedGroups, 'Jobs you open will be listed here.')}
           </div>
         )}
 
-        {activeTab === 'insights' && (
+        {activityReady && activeTab === 'insights' && (
           <div className={styles.insightsGrid}>
             <section className={`${styles.chartCard} ${styles.wideChart}`}>
               <h2>Your last 14 days</h2>

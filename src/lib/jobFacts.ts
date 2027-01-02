@@ -103,6 +103,11 @@ export function readExperience(title: string, text: string, level: JobLevel | nu
     : EXPERIENCE_NOT_STATED;
 }
 
+/** Spots listings an employer made to try out its job board, such as "SJ_TEST_BUG_BASH_LEVER". */
+export function isTestListing(title: string): boolean {
+  return /bug[\s_]?bash|(?:^|[a-z0-9])_test(?:_|$)|^test_|^\W*test(?:ing)?(?:\s*\d+)?\W*$|\b(?:test|dummy|fake) (?:job|posting|listing|requisition)\b/i.test(title);
+}
+
 const JOB_WORD = /\b(?:engineer|developer|manager|analyst|designer|consultant|specialist|intern|technician)\b/i;
 const COMPANY_WORD = /\b(?:gmbh|inc|ltd|llc|ag|se|b\.?v|plc|group|solutions|recruitment|services|consulting|labs?|company|co|kg|sa|sas|pte|limited|corp)\b/i;
 

@@ -88,7 +88,7 @@ export const AdzunaAdapter: JobSourceAdapter = {
                   : 'not_disclosed',
 
               experienceRequired: 'Experience Required',
-              educationRequired: 'Degree Preferred',
+              educationRequired: 'Not stated',
               skills: [],
               jobType: [rawJob.contract_time, rawJob.contract_type].filter(Boolean).join(' '),
               jobDescription: rawJob.description || '',

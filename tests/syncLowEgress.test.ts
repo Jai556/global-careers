@@ -96,7 +96,7 @@ describe('Low-egress search and resilient job sync pipeline', () => {
       remoteStatus: 'remote',
       salaryDisclosed: false,
       experienceRequired: 'Experience Required',
-      educationRequired: 'Degree Preferred',
+      educationRequired: 'Not stated',
       skills: [],
       jobType: 'full-time',
       jobDescription: oversized,

@@ -26,6 +26,12 @@
   line-height: 1.45;
 }
 
+.launcherContent .disclaimer,
+.disclaimer {
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}
+
 .launcherBtn {
   display: flex;
   grid-column: 1 / -1;

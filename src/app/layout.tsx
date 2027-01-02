@@ -16,24 +16,24 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: 'Global Careers',
   title: {
-    default: 'Global Careers | Verified Global & Startup Tech Jobs',
+    default: 'Global Careers | Global & Startup Tech Jobs',
     template: '%s | Global Careers',
   },
   description:
-    'For software engineers, graduates, and interns worldwide comparing verified remote, visa-friendly, and startup jobs with source-checked location eligibility, multi-currency pay conversions, saved searches, and opt-in alerts.',
+    'Tech and startup jobs around the world for software engineers, graduates and interns. See the original listing, the date it was last seen, and pay in your currency when the employer shares it.',
   openGraph: {
     type: 'website',
     siteName: 'Global Careers',
-    title: 'Global Careers | Verified Global & Startup Tech Jobs',
+    title: 'Global Careers | Global & Startup Tech Jobs',
     description:
-      'For software engineers, graduates, and interns comparing global & remote startup jobs with verified location eligibility, multi-currency pay conversions, and direct source links.',
+      'Tech and startup jobs around the world, with a link to the original listing and pay in your currency when the employer shares it.',
     url: SITE_URL,
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Global Careers | Verified Global & Startup Tech Jobs',
+    title: 'Global Careers | Global & Startup Tech Jobs',
     description:
-      'Verified global & startup tech jobs with source-checked location eligibility, multi-currency pay conversions, saved searches, and opt-in alerts.',
+      'Tech and startup jobs around the world, with a link to the original listing and pay in your currency when the employer shares it.',
   },
 };
 
