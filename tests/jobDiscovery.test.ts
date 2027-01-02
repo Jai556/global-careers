@@ -24,6 +24,7 @@ import {
 import { inferMappedLocation, inferRemoteStatus } from '@/lib/sources/locationMapper';
 import {
   assessJobLocationTrust,
+  findEligibilityNote,
   formatDisplayLocation,
   formatLocationAndWorkMode,
   formatUtcShortDate,
@@ -87,6 +88,35 @@ describe('Job discovery release', () => {
     const where = JSON.stringify(jobSearchWhere({ experience: 'graduate' }));
     expect(where).toContain('"startsWith":"0 years"');
     expect(where).not.toContain('"contains":"0 years"');
+  });
+
+  it('notes who may apply in full sentences, and ignores where an office happens to be', () => {
+    const ignored = [
+      'This role is based in our Gurgaon office, and can work in a hybrid fashion and will report to the Senior Engineering Manager also based in our Gurgaon office.',
+      'Our office is located in the Aerospace Innovation Hub on the TU Delft campus.',
+      'Comprehensive benefits for candidates based in Germany: health cover and a pension.',
+      'Location: Tokyo, Japan',
+      'We can sponsor your visa.'
+    ];
+    for (const text of ignored) expect(findEligibilityNote(`<p>${text}</p>`)).toBeNull();
+
+    const kept = [
+      'Candidates must be based in the European Union.',
+      'This role is based in the UK and requires an existing right to work in the UK.',
+      'We do not sponsor visas.',
+      'For this role, we can only hire candidates based in Germany, the UK, Poland, or Austria.'
+    ];
+    for (const text of kept) expect(findEligibilityNote(`<p>We build maps.</p><p>${text} Join us.</p>`)).toBe(text);
+
+    const long = findEligibilityNote(`You must be based in Spain ${'and enjoy travel '.repeat(40)}`);
+    expect(long?.length).toBeLessThanOrEqual(261);
+    expect(long).toMatch(/(?:and|enjoy|travel)…$/);
+
+    const worldwide = assessJobLocationTrust({
+      country: 'Worldwide', location: 'Remote', remote_status: 'remote', job_description: 'Location: Berlin'
+    });
+    expect(worldwide.isWorldwideClaimedButRestricted).toBe(true);
+    expect(worldwide.eligibilityNote).toContain('Berlin');
   });
 
   it('distinguishes an empty board snapshot from failed or malformed provider responses', async () => {

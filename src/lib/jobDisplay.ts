@@ -133,6 +133,63 @@ export function formatDisplayLocation(job: DisplayJobLocationInput): string {
   return deduped.join(', ');
 }
 
+const BASED = String.raw`(?:based|located|resid(?:e|es|ing)|liv(?:e|es|ing)|work(?:ing)?)\s+(?:in|within|from|out of)\b`;
+const PERSON = String.raw`(?:candidates?|applicants?|employees|you(?:[’']ll)?)\b`;
+/** Wording that says who may apply, as opposed to where an office or a team happens to be. */
+const ELIGIBILITY_RULES = [
+  new RegExp(String.raw`\b${PERSON}[^.!?]{0,40}\b(?:must|required|expected|eligible|needs?)\b[^.!?]{0,25}\b${BASED}`, 'i'),
+  new RegExp(String.raw`\brequires?\b[^.!?]{0,30}\b(?:candidate|applicant)s?\b[^.!?]{0,20}\b${BASED}`, 'i'),
+  new RegExp(String.raw`\b(?:candidates|applicants|people|someone)\s+(?:who\s+(?:are|is|live)|currently|already)\s+(?:currently\s+|already\s+)?(?:${BASED}|in\b)`, 'i'),
+  new RegExp(String.raw`\bmust\s+(?:currently\s+|already\s+)?(?:be\s+)?(?:currently\s+|already\s+)?${BASED}`, 'i'),
+  /\b(?:right|authoriz(?:ed|ation)|authoris(?:ed|ation)|eligible|eligibility|permit|permitted)\s+to\s+(?:live\s+and\s+)?work\s+(?:in|within)\b/i,
+  /\bmust\s+(?:be|hold|have)\s+(?:an?\s+)?[\w .]{0,30}\b(?:citizen(?:s|ship)?|permanent resident)\b/i,
+  /\b(?:not|cannot|can[’']t|don[’']t|unable to|no)\b[^.!?]{0,40}\b(?:visa sponsorship|sponsorship|sponsor)\b/i,
+  /\bwork permit\s*:/i,
+  /\bonly\s+(?:hire|hiring|accept|accepting|consider|considering)\b[^.!?]{0,60}\b(?:in|from|within)\b/i
+];
+/** Perks and equal-opportunity text mention applicants and places without limiting who may apply. */
+const NOT_A_RULE = /\b(?:benefits?|perks|insurance|regardless of|equal opportunity|accommodations?|privacy)\b/i;
+const MAX_NOTE_LENGTH = 260;
+/** Some feeds drop the punctuation between lines, so a heading or a new statement can only be seen by its first words. */
+const RUN_ON_HEADING = /\s+(?=(?:What (?:you|we|[A-Z]\w*)|Who (?:you|we)|About (?:us|the|you)|Why (?:you|we|join))\b)/;
+const STATEMENT_START = /(?:^|\s)(?:This (?:role|position|job)|Please note|Work permit|Must|Candidates|Applicants|You|We|Some)\b/g;
+
+/** Finds whole sentences that state who may apply. Returns null when the listing has none. */
+export function findEligibilityNote(description?: string | null): string | null {
+  const sentences = decodeSourceMarkupToText(description)
+    .split('\n')
+    .filter(line => !line.startsWith('## '))
+    .flatMap(line => line.replace(/^•\s*/, '').split(/(?<=[.!?])(?<!\b(?:[A-Z]|e\.g|i\.e|etc)\.)\s+(?=\S)/))
+    .flatMap(sentence => sentence.split(RUN_ON_HEADING))
+    .map(sentence => sentence.replace(/[\s\u200b]+/g, ' ').replace(/ ([.,])/g, '$1').trim());
+
+  const found: string[] = [];
+  for (const sentence of sentences) {
+    if (NOT_A_RULE.test(sentence)) continue;
+    const hit = ELIGIBILITY_RULES.map(rule => sentence.match(rule)).find(Boolean);
+    if (!hit) continue;
+    const statement = dropLeadIn(sentence, hit.index ?? 0);
+    const text = shorten(statement);
+    if (found.includes(text)) continue;
+    if (found.length && found.join(' ').length + text.length > MAX_NOTE_LENGTH) break;
+    found.push(text);
+    if (found.length === 2) break;
+  }
+  return found.join(' ') || null;
+}
+
+/** Removes unrelated text that a feed ran together with the start of the statement. */
+function dropLeadIn(sentence: string, index: number): string {
+  const starts = [...sentence.matchAll(STATEMENT_START)].map(match => match.index).filter(start => start <= index);
+  const start = starts.at(-1);
+  return start && index > 40 ? sentence.slice(start).trim() : sentence;
+}
+
+function shorten(text: string): string {
+  if (text.length <= MAX_NOTE_LENGTH) return text;
+  return text.slice(0, text.lastIndexOf(' ', MAX_NOTE_LENGTH)).replace(/[\s,;:–-]+$/, '') + '…';
+}
+
 /**
  * Verifies source eligibility directly against the source location and description
  * without ever trusting an unverified Worldwide tag.
@@ -142,6 +199,7 @@ export function assessJobLocationTrust(job: DisplayJobLocationInput): JobTrustAs
   const rawLoc = (job.location || job.locationTextOriginal || '').trim();
   const country = (job.country || '').trim();
   const descInfo = extractDescriptionEligibility(job.job_description);
+  const note = findEligibilityNote(job.job_description);
   const claimsWorldwide = /\bworldwide\b/i.test(country) || /\b(worldwide|anywhere)\b/i.test(rawLoc);
   const isGenericRemote =
     /^(?:remote|remote job|remote \(region unspecified\)|distributed)$/i.test(rawLoc || country) ||
@@ -161,7 +219,7 @@ export function assessJobLocationTrust(job: DisplayJobLocationInput): JobTrustAs
     return {
       displayLocation: placeSummary ? `${placeSummary} (${effectiveModeSuffix})` : baseLocation,
       trustBadge: 'Eligibility restricted in source description',
-      eligibilityNote: descInfo.clause || `Source text specifies: ${placeSummary}`,
+      eligibilityNote: note || (placeSummary ? `The listing names these places: ${placeSummary}.` : 'The listing names a location. Check it before you apply.'),
       restrictedPlaces: descInfo.places,
       isWorldwideClaimedButRestricted: true,
       workMode
@@ -187,7 +245,7 @@ export function assessJobLocationTrust(job: DisplayJobLocationInput): JobTrustAs
     return {
       displayLocation: placeSummary ? `${placeSummary} (${effectiveModeSuffix})` : baseLocation,
       trustBadge: 'Location eligibility extracted from source description',
-      eligibilityNote: descInfo.clause,
+      eligibilityNote: note,
       restrictedPlaces: descInfo.places,
       isWorldwideClaimedButRestricted: false,
       workMode
@@ -207,8 +265,8 @@ export function assessJobLocationTrust(job: DisplayJobLocationInput): JobTrustAs
 
   return {
     displayLocation: baseLocation,
-    trustBadge: descInfo.clause ? 'Location eligibility noted in source' : 'Location from source',
-    eligibilityNote: descInfo.clause,
+    trustBadge: note ? 'Location eligibility noted in source' : 'Location from source',
+    eligibilityNote: note,
     restrictedPlaces: descInfo.places,
     isWorldwideClaimedButRestricted: false,
     workMode
